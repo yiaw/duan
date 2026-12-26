@@ -928,6 +928,8 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn ghost" id="copyMineBtn">Salin link saya</button>
     <button class="btn ghost" id="hematDataBtn" aria-pressed="false">Hemat data: mati</button>
     <p class="note">Hemat data bikin foto yang kamu kirim lebih kecil, dan foto yang masuk tidak diunduh otomatis sampai kamu ketuk. Ukuran fotonya ditampilkan dulu sebelum unduh, jadi kuota yang keluar ketahuan.</p>
+    <button class="btn ghost" id="exportChatBtn">Ekspor riwayat chat (.txt)</button>
+    <p class="note">Ekspor dibuat di perangkat ini dari riwayat yang tersimpan di sini (maksimal 500 pesan terakhir). File hasilnya teks biasa dan tidak terenkripsi, jadi simpan baik-baik dan jangan dibagikan sembarangan. Foto, stiker, dan suara ditulis sebagai penanda, bukan ikut di file.</p>
     <button class="btn ghost" id="backupLinkBtn">Unduh cadangan link ruangan</button>
     <button class="btn ghost" id="restoreLinkBtn">Pulihkan dari file cadangan</button>
     <input type="file" id="restoreLinkInput" accept=".txt,.json,text/plain,application/json" class="sr" aria-label="Pilih file cadangan link ruangan">
@@ -1398,6 +1400,66 @@ $("copyInviteBtn").addEventListener("click", copyInvite);
 $("copyMineBtn").addEventListener("click", () => copyText(myLink(), "link saya tersalin"));
 $("menuCopyInvite").addEventListener("click", copyInvite);
 $("menuCopyMine").addEventListener("click", () => copyText(myLink(), "link saya tersalin"));
+function barisEkspor(m) {
+  const d = new Date(m.ts);
+  const pad = (n) => String(n).padStart(2, "0");
+  const waktu = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
+    " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+  const siapa = String(m.from === clientId ? (myName || "Saya") : (m.name || partner.name || "Dia")).replace(/\s+/g, " ").trim() || "Tanpa nama";
+  const isi = [];
+  if (m.quote && m.quote.text) isi.push("(membalas: " + String(m.quote.text).replace(/\s+/g, " ").slice(0, 80) + ")");
+  if (m.text) isi.push(m.text);
+  if (m.imgId && !m.sticker) isi.push("[foto" + (m.fileSize ? " " + Math.max(1, Math.round(m.fileSize / 1024)) + " KB" : "") + "]");
+  if (m.sticker || m.stickerPhoto) isi.push("[stiker]");
+  if (m.voice) isi.push("[pesan suara" + (m.dur ? " " + Math.round(m.dur) + " detik" : "") + "]");
+  if (m.fileName) isi.push("[file: " + m.fileName + "]");
+  if (!isi.length) isi.push("[pesan]");
+  // baris lanjutan pesan multi-baris diindentasi, biar tidak
+  // terlihat seperti pesan baru (masukan Ullr)
+  let baris = "[" + waktu + "] " + siapa + ": " + isi.join(" ").replace(/\n/g, "\n    ");
+  if (Array.isArray(m.reactions) && m.reactions.length) baris += "  (reaksi: " + m.reactions.join(" ") + ")";
+  if (m.status === "antre" || m.status === "mengirim") baris += "  (belum terkirim)";
+  return baris;
+}
+function exportChat() {
+  const arr = [...messages.values()].sort((a, b) => a.ts - b.ts || String(a.id).localeCompare(String(b.id)));
+  if (!arr.length) { toast("belum ada riwayat chat di perangkat ini"); return; }
+  if (!confirm("Ekspor " + arr.length + " pesan jadi file teks? File hasilnya tidak terenkripsi.")) return;
+  const isi = [
+    "Riwayat chat Duan",
+    "Diekspor " + new Date().toLocaleString("id-ID") + " dari perangkat ini (UTF-8, jam lokal UTC" +
+      (-new Date().getTimezoneOffset() >= 0 ? "+" : "") + (-new Date().getTimezoneOffset() / 60) + ").",
+    "Foto, stiker, dan suara ditulis sebagai penanda; file medianya tidak ikut diekspor.",
+    "File ini teks biasa dan tidak terenkripsi. Simpan baik-baik.",
+    "",
+    ...arr.map(barisEkspor),
+    "",
+  ].join("\n");
+  const d = new Date(), pad = (n) => String(n).padStart(2, "0");
+  const namaFile = "duan-riwayat-" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + ".txt";
+  const blob = new Blob([isi], { type: "text/plain;charset=utf-8" });
+  // Browser yang tidak mendukung atribut download (sebagian
+  // browser dalam aplikasi/iOS): pakai share sheet, terakhir
+  // salin teksnya (masukan Hlin).
+  if (!("download" in document.createElement("a"))) {
+    const file = new File([blob], namaFile, { type: "text/plain" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file] }).then(
+        () => toast("riwayat chat dibagikan sebagai file teks"),
+        () => toast("ekspor dibatalkan"));
+    } else {
+      copyText(isi, "browser ini tidak bisa mengunduh, riwayat tersalin sebagai teks");
+    }
+    return;
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = namaFile;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast("riwayat chat terunduh sebagai file teks, cek folder unduhan ya");
+}
+$("exportChatBtn").addEventListener("click", exportChat);
 $("backupLinkBtn").addEventListener("click", downloadLinkBackup);
 $("restoreLinkBtn").addEventListener("click", () => $("restoreLinkInput").click());
 $("restoreLinkInput").addEventListener("change", (e) => restoreLinkBackup(e.target.files[0]));
