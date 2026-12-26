@@ -858,6 +858,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
       </button>
     </header>
     <div class="banner" id="banner" role="status"></div>
+    <div class="bisubar" id="arsipBar"><span class="bisutext" id="arsipText"></span><button type="button" class="bisuoff" id="arsipOff">Keluarkan</button></div>
     <div class="bisubar" id="bisuBar"><span class="bisutext" id="bisuText"></span><button type="button" class="bisuoff" id="bisuOff">Nyalakan lagi</button></div>
     <div class="pinbar" id="pinBar"><button type="button" class="pintext" id="pinText"></button><button type="button" class="pinx" id="pinX" aria-label="Lepas sematan">×</button></div>
 
@@ -996,6 +997,8 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <input type="file" id="customRingInput" accept="audio/*" class="sr" aria-label="Pilih file nada dering">
     <p class="note">Ketuk pilihan buat dengar contohnya sekalian memilih. Nada deringnya bersama, satu milih dua-duanya ikut. File nada sendiri cuma di perangkat ini.</p>
     <button class="btn" id="notifBtn">Aktifkan notifikasi dan nada dering</button>
+    <button class="btn ghost" id="arsipBtn">Arsipkan ruangan ini di perangkat ini saja</button>
+    <p class="note">Arsip cuma penanda di perangkat ini: pasangan tidak melihatnya, pesan tetap masuk, panggilan tetap berdering, pengingatmu tetap tampil, dan ruangan tidak keluar arsip sendiri saat pesan baru masuk; mengirim pesan dari ruangan ini mengeluarkannya dari arsip. Arsip tidak membisukan notifikasi; itu pengaturan bisu di bawah. Arsip tidak ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <button class="btn ghost" id="bisuBtn">Bisukan notifikasi ruangan ini di perangkat ini saja</button>
     <p class="note">Pesan tetap masuk, tetapi ruangan ini tidak berbunyi atau bergetar selama dibisukan. Panggilan masuk tetap berdering, dan pengingat yang kamu buat sendiri tetap tampil. Pengaturan bisu cuma di perangkat ini, tidak terkirim ke pasangan atau server, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <p class="note">Sesudah diaktifkan, pesan baru dan panggilan masuk tetap berdering walau halaman tertutup. Aktifkan di hp kamu dan hp dia. Di iPhone, tambahkan dulu halaman ini ke layar utama, lalu buka dari ikonnya dan aktifkan di sana.</p>
@@ -1188,6 +1191,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
   </div>
 </dialog>
 <dialog id="menuDlg" class="sheet" aria-label="Menu">
+  <button type="button" class="menuitem" id="menuArsip"><span class="mi">🗄</span><span id="menuArsipLabel">Arsipkan ruangan ini</span></button>
   <button type="button" class="menuitem" id="menuSettings"><span class="mi"><svg><use href="#i-gear"/></svg></span><span>Pengaturan</span></button>
   <button type="button" class="menuitem" id="menuRefresh"><span class="mi"><svg><use href="#i-refresh"/></svg></span><span>Refresh halaman</span></button>
   <button type="button" class="menuitem" id="menuGrupAi"><span class="mi"><svg><use href="#i-spark"/></svg></span><span>Grup bertiga</span></button>
@@ -1757,6 +1761,56 @@ $("menuBisu").addEventListener("click", () => {
   $("menuDlg").close(); renderBisu(); $("bisuDlg").showModal();
 });
 setInterval(renderBisu, 30000); // bisu kedaluwarsa sendiri walau halaman terbuka
+
+/* ---------- arsip ruangan, lokal di perangkat ini saja ---------- */
+// Penanda organisasi saja (putusan Saga 27 Des 04.01): pesan baru
+// tidak mengeluarkan ruangan dari arsip sendiri, panggilan tetap
+// berdering, pengingat sendiri tetap tampil, notifikasi tidak
+// dibisukan arsip (itu bisu, terpisah). Tidak pernah dikirim ke
+// server atau pasangan, tanpa AI. Hapus riwayat tidak menghapus
+// arsip. Nilai rusak = anggap tidak terarsip dan dibersihkan.
+const arsipKey = () => "duan:arsip:" + roomId;
+function parseArsip(raw) {
+  let v;
+  try { v = JSON.parse(raw || "null"); } catch { return null; }
+  if (!v || typeof v !== "object") return null;
+  return typeof v.at === "number" && Number.isFinite(v.at) && v.at > 0 ? { at: v.at } : null;
+}
+function loadArsip() {
+  if (!roomId) return null;
+  let raw = null;
+  try { raw = localStorage.getItem(arsipKey()); } catch {}
+  const a = parseArsip(raw);
+  if (!a && raw) { try { localStorage.removeItem(arsipKey()); } catch {} }
+  return a;
+}
+function renderArsip() {
+  const a = loadArsip();
+  $("arsipBar").classList.toggle("show", !!a);
+  if (a) $("arsipText").textContent =
+    "🗄 Diarsipkan di perangkat ini · pesan tetap masuk, panggilan tetap berdering";
+  $("arsipBtn").textContent = a
+    ? "Keluarkan ruangan ini dari arsip di perangkat ini"
+    : "Arsipkan ruangan ini di perangkat ini saja";
+  $("menuArsipLabel").textContent = a ? "Keluarkan dari arsip" : "Arsipkan ruangan ini";
+}
+function toggleArsip() {
+  if (!roomId) return;
+  if (loadArsip()) {
+    try { localStorage.removeItem(arsipKey()); } catch {}
+    renderArsip();
+    toast("Ruangan dikeluarkan dari arsip di perangkat ini.");
+  } else {
+    try { localStorage.setItem(arsipKey(), JSON.stringify({ at: Date.now() })); } catch {}
+    renderArsip();
+    toast("🗄 Ruangan diarsipkan di perangkat ini saja. Pasangan tidak melihatnya, pesan tetap masuk, dan ruangan tidak keluar arsip sendiri.");
+  }
+}
+$("arsipOff").addEventListener("click", toggleArsip);
+$("arsipBtn").addEventListener("click", toggleArsip);
+$("menuArsip").addEventListener("click", () => { $("menuDlg").close(); toggleArsip(); });
+renderArsip();
+
 function renderPinned() {
   let p = loadPinned();
   if (p && historyLoaded && !messages.has(p.id)) {
@@ -2479,6 +2533,13 @@ $("composer").addEventListener("submit", async (e) => {
 
 /* emoji, stiker, foto */
 async function sendMessage(extra) {
+  // Mengirim pesan = niat melanjutkan percakapan, ruangan keluar
+  // arsip sendiri (Hermes); pesan masuk tidak mengeluarkannya.
+  if (loadArsip()) {
+    try { localStorage.removeItem(arsipKey()); } catch {}
+    renderArsip();
+    toast("Ruangan dikeluarkan dari arsip di perangkat ini karena kamu mengirim pesan.");
+  }
   const m = { id: crypto.randomUUID(), from: clientId, name: myName, text: "", ts: Date.now(), status: "antre", ...extra };
   messages.set(m.id, m);
   render(false); persist();
