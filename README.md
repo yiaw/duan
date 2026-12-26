@@ -1,122 +1,77 @@
+<p align="center"><img src="assets/logo.svg" width="96" alt="Duan logo"></p>
+
 # Duan
 
-Chat ringan buat dua orang. Alternatif WhatsApp buat yang cuma butuh ngobrol
-berdua tanpa aplikasi berat: buka link, langsung chat. Tanpa akun, tanpa
-nomor HP, tanpa install, dan pesan terenkripsi ujung ke ujung.
+Lightweight chat for two people: a WhatsApp alternative for pairs who only need to talk to each other. Open a link and start chatting. No account, no phone number, no install, and messages are end-to-end encrypted.
 
-Duan **tanpa AI sama sekali**. Tidak ada chatbot, tidak ada asisten, tidak
-ada yang membaca obrolanmu di tengah. Server hanya meneruskan ciphertext
-(teks acak hasil enkripsi) dan tidak punya kuncinya.
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
+![Platform: Cloudflare Workers](https://img.shields.io/badge/platform-Cloudflare%20Workers-orange)
+![Encryption: E2EE](https://img.shields.io/badge/encryption-end--to--end-blue)
 
-## Kenapa ringan
+Duan has no AI at all. There is no chatbot and no assistant reading along. The server only relays ciphertext and never holds the key.
 
-- **Tanpa akun dan nomor HP.** Link per orang adalah identitasnya. Klik
-  link, langsung masuk sebagai dirimu, di perangkat mana pun.
-- **Jalan di browser.** HP kentang pun sanggup, tidak ada aplikasi ratusan
-  MB yang harus dipasang. Bisa juga dipasang jadi PWA dari menu browser.
-- **Hemat RAM, baterai, kuota.** Satu halaman web kecil, foto dikompres
-  sebelum kirim, tidak ada proses latar yang jalan terus.
-- **Terenkripsi ujung ke ujung.** Pesan dienkripsi AES-GCM 256-bit di
-  perangkat pengirim, dibuka hanya di perangkat penerima. Kunci ruangan
-  ada di fragment URL (`#k=...`) dan tidak pernah dikirim ke server.
-- **Video call sambil chat.** Telepon suara dan video WebRTC langsung
-  antar perangkat, chat tetap bisa dipakai selama panggilan.
-- **Antre offline.** Pesan yang dikirim saat koneksi putus terkirim sendiri
-  begitu koneksi pulih.
-- **Deploy sendiri.** Servernya Cloudflare Worker + Durable Object + R2
-  punyamu sendiri. Tidak ada server orang lain yang ikut menyimpan.
+## Features
 
-Fitur lain: foto, stiker, voice note, file, reaksi, balas pesan, cari chat,
-tanda mengetik dan dibaca, status online, wallpaper, tema terang/gelap,
-notifikasi push (opsional, pakai kunci VAPID sendiri).
+- No account and no phone number. Each person's link is their identity: open it on any device and you are in as yourself.
+- Runs in the browser, including low-end phones, and can be installed as a PWA from the browser menu.
+- Light on RAM, battery, and data: one small web page, photos compressed before sending, no background process running constantly.
+- End-to-end encryption: messages are encrypted with AES-GCM 256-bit on the sender's device and opened only on the recipient's device. The room key lives in the URL fragment (`#k=...`) and is never sent to the server.
+- Voice and video calls over WebRTC directly between devices, with chat usable during the call.
+- Offline queue: messages sent while disconnected are delivered automatically when the connection returns.
+- Self-hosted: the server is your own Cloudflare Worker, Durable Object, and R2 bucket.
+- Photos, stickers, voice notes, files, reactions, replies, chat search, typing and read indicators, online status, wallpaper, light and dark themes, and optional push notifications with your own VAPID keys.
 
-## Duan lawan WhatsApp, jujur saja
+## Installation
 
-| | Duan | WhatsApp |
-|---|---|---|
-| Akun | Tanpa akun, tanpa nomor HP | Wajib nomor HP |
-| Enkripsi | Ujung ke ujung, server deploy sendiri | Ujung ke ujung, server Meta |
-| Ukuran | Halaman web, tanpa install | Aplikasi besar, update terus |
-| Iklan/tracking | Tidak ada | Metadata dipakai ekosistem Meta |
-| Grup | Ruangan dua orang saja | Grup besar, komunitas, channel |
-| Notifikasi | Push web, terbatas | Push native, andal |
-| Ketersediaan | Deploy sendiri, belum di Play Store | Di mana-mana |
-
-Duan bukan pengganti WhatsApp buat semua hal. Dia menang di satu hal:
-ngobrol berdua yang ringan dan privat tanpa ribet. Buat grup keluarga atau
-jualan, WhatsApp tetap lebih masuk akal.
-
-## Batas yang perlu kamu tahu
-
-- **Siapa pegang link bisa masuk.** Link per orang adalah kuncinya. Kirim
-  ke orangnya saja, jangan disebar, jangan tertukar link kalian.
-- **Ruangan dua orang.** Bukan grup, bukan channel.
-- **Notifikasi push terbatas.** Tanpa kunci VAPID, notifikasi hanya muncul
-  selama halaman terbuka. Dengan VAPID pun push web tidak seandal aplikasi
-  native.
-- **Belum ada di Play Store.** Pakainya lewat browser atau PWA.
-- **Kehilangan link = kehilangan ruangan.** Tidak ada lupa kata sandi,
-  karena memang tidak ada akun. Simpan link kalian baik-baik.
-- Riwayat yang disimpan server adalah ciphertext 1000 pesan terakhir per
-  ruangan, plus salinan di perangkat masing-masing.
-
-## Deploy sendiri ke Cloudflare
-
-Syarat: akun Cloudflare (paket gratis cukup buat dua orang) dan
-[Wrangler](https://developers.cloudflare.com/workers/wrangler/).
+Requirements: a Cloudflare account (the free plan is enough for two people) and [Wrangler](https://developers.cloudflare.com/workers/wrangler/).
 
 ```bash
-# 1. Buat resource
+# 1. Create the resources
 wrangler r2 bucket create duan-foto
 wrangler kv namespace create CADANGAN
 
-# 2. Salin config contoh, isi ID KV hasil langkah 1
+# 2. Copy the example config and fill in the KV ID from step 1
 cp wrangler.example.jsonc wrangler.jsonc
 
-# 3. Pasang secret (lihat .env.example)
+# 3. Set the secret (see .env.example)
 wrangler secret put SERVER_SECRET
 
 # 4. Deploy
 wrangler deploy
 ```
 
-Opsional: `VAPID_PUBLIC`/`VAPID_PRIVATE`/`VAPID_SUBJECT` buat notifikasi
-push, dan `TURN_UID`/`TURN_SECRET` (Cloudflare TURN) supaya video call
-tembus di jaringan yang NAT-nya susah. Tanpa TURN, panggilan tetap jalan
-lewat STUN di kebanyakan jaringan.
+Optional: `VAPID_PUBLIC`, `VAPID_PRIVATE`, and `VAPID_SUBJECT` for push notifications, and `TURN_UID` with `TURN_SECRET` (Cloudflare TURN) so video calls work on networks with difficult NAT. Without TURN, calls still work over STUN on most networks.
 
-Jalan lokal buat pengembangan:
+Local development:
 
 ```bash
 wrangler dev --config wrangler.jsonc --port 8799 --local
 ```
 
-## Cara pakai
+## Usage
 
-1. Buka alamat Duan hasil deploy-mu, buat ruangan, isi nama panggilan.
-2. Salin link undangan, kirim ke pasanganmu. Itu saja, langsung chat.
-3. Link masing-masing jangan tertukar. Buka alamatnya saja di perangkat
-   yang sama tetap masuk ruangan yang sama sebagai orang yang sama.
+1. Open your deployed Duan address, create a room, and set a nickname.
+2. Copy the invite link and send it to your partner. That is all: you can chat right away.
+3. Keep each person's link separate. Opening the address on the same device returns to the same room as the same person.
 
-## Struktur
+## How it works
 
-- `src/worker.js` — relay Cloudflare Worker + Durable Object. Hanya
-  menerima dan menyimpan ciphertext.
-- `public/` — halaman chat (satu file `index.html`), service worker,
-  auth Ed25519, font, stiker.
-- `rust-core/` — inti kripto Rust (Ed25519, AES-GCM, frame WebSocket)
-  dengan binding JNI, buat yang mau bikin klien native sendiri.
-  Tesnya: `cargo test` di folder itu.
+- `src/worker.js`: the Cloudflare Worker and Durable Object relay. It only receives and stores ciphertext.
+- `public/`: the chat page (a single `index.html`), service worker, Ed25519 auth, fonts, and stickers.
+- `rust-core/`: the Rust crypto core (Ed25519, AES-GCM, WebSocket framing) with JNI bindings, for building your own native client. Run its tests with `cargo test` in that folder.
+- Room login uses an Ed25519 challenge, and the server stores only a hash of the session token.
+- Secrets (`SERVER_SECRET`, VAPID, TURN) are set with `wrangler secret put` and are never written into this repository.
 
-## Keamanan
+## Limitations
 
-- Kunci ruangan tidak pernah sampai ke server; server tidak bisa membaca
-  isi chat, foto, atau file.
-- Login ruangan pakai challenge Ed25519; token sesi yang disimpan server
-  hanya hash-nya.
-- Secret (`SERVER_SECRET`, VAPID, TURN) dipasang lewat
-  `wrangler secret put`, tidak pernah ditulis di repo.
-- Duan tanpa AI: tidak ada jalur chatbot, antrean AI, atau bridge apa pun
-  di kode ini.
+- Whoever holds a link can enter. The per-person link is the key, so send it only to its owner and never mix up the two links.
+- Rooms hold exactly two people. This is not a group chat or a channel.
+- Push notifications are limited. Without VAPID keys they only appear while the page is open, and web push is less reliable than native push even with them.
+- Not on the Play Store. Use it through the browser or as a PWA.
+- Losing a link means losing the room. There is no password reset because there is no account.
+- The server keeps the ciphertext of the last 1000 messages per room, plus a copy on each device.
+- Duan is not a WhatsApp replacement for everything. It wins at one thing: light, private chat for two. For family groups or selling, WhatsApp still makes more sense.
 
-Lisensi MIT.
+## License
+
+MIT. See [LICENSE](LICENSE).
