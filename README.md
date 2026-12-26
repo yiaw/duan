@@ -21,6 +21,12 @@ Duan has no AI at all. There is no chatbot and no assistant reading along. The s
 - Self-hosted: the server is your own Cloudflare Worker, Durable Object, and R2 bucket.
 - Photos, stickers, voice notes, files, reactions, replies, chat search, typing and read indicators, online status, wallpaper, light and dark themes, and optional push notifications with your own VAPID keys.
 
+## Deploy in one click
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/yiaw/duan)
+
+Cloudflare clones this repository into your account and provisions the Worker, Durable Object, R2 bucket, and KV namespace from `wrangler.jsonc`. One step remains after the first deploy: set a long random `SERVER_SECRET` in the Worker settings (Settings, Variables and Secrets), then redeploy. Without it, session tokens are derived from an empty secret.
+
 ## Installation
 
 Requirements: a Cloudflare account (the free plan is enough for two people) and [Wrangler](https://developers.cloudflare.com/workers/wrangler/).
