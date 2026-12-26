@@ -894,6 +894,10 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
         <span>↩</span><span class="rtext" id="replyText"></span>
         <button type="button" id="replyCancel" aria-label="Batal membalas">×</button>
       </div>
+      <div class="replybar" id="editBar">
+        <span>✎</span><span class="rtext" id="editText"></span>
+        <button type="button" id="editCancel" aria-label="Batal mengedit">×</button>
+      </div>
       <div class="recbar" id="recBar" role="status" aria-label="Sedang merekam voice note">
         <span class="recdot"></span><span class="rectime" id="recTime">0:00</span>
         <span>ngerekam…</span><span class="spacer"></span>
@@ -1088,6 +1092,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
   <div class="actrow" id="reactRow"></div>
   <div class="stack" style="margin-top:14px">
     <button class="btn" id="actReply">Balas pesan ini</button>
+    <button class="btn ghost" id="actEdit" hidden>Edit pesan</button>
     <button class="btn ghost" id="actCopy">Salin teks</button>
     <button class="btn ghost" id="actStar">Beri bintang</button>
     <button class="btn ghost" id="actPin">Sematkan pesan</button>
@@ -1529,7 +1534,8 @@ function barisEkspor(m) {
   // baris lanjutan pesan multi-baris diindentasi, biar tidak
   // terlihat seperti pesan baru (masukan Ullr)
   let baris = "[" + waktu + "] " + siapa + ": " + isi.join(" ").replace(/\n/g, "\n    ");
-  if (Array.isArray(m.reactions) && m.reactions.length) baris += "  (reaksi: " + m.reactions.join(" ") + ")";
+  if (m.editedAt) baris += "  (diedit)";
+    if (Array.isArray(m.reactions) && m.reactions.length) baris += "  (reaksi: " + m.reactions.join(" ") + ")";
   if (m.status === "antre" || m.status === "mengirim") baris += "  (belum terkirim)";
   return baris;
 }
@@ -1881,6 +1887,7 @@ function render(keepScroll = true) {
   const pengingat = new Map(loadReminders().map((x) => [x.id, x.at]));
   const sidik = arr.map((m) => m.id + ":" + (m.status || "") + ":" +
     (m.ts <= readUpTo ? "1" : "0") + ":" + (m.reactions || []).join("") +
+    ":" + (m.editedAt || 0) + ":" + (m.text || "").length +
     (bintang.has(m.id) ? ":★" : "") + (pengingat.has(m.id) ? ":🔔" + pengingat.get(m.id) : "")).join("|") +
     "#" + renderLimit + "#" + partnerLabel();
   if (sidik === render.sidikTerakhir && inner.children.length) return;
@@ -1914,6 +1921,7 @@ function render(keepScroll = true) {
     const mine = m.from === clientId;
     const sig = [m.status || "", m.ts <= readUpTo ? "dibaca" : "",
       (m.reactions || []).join(""), bintang.has(m.id) ? "★" : "", pengingat.has(m.id) ? "🔔" + pengingat.get(m.id) : "",
+      m.editedAt || 0, (m.text || "").length,
       prev && prev.from === m.from ? "sama" : "beda",
       partnerLabel()].join("|");
     const lama = barisLama.get(m.id);
@@ -2128,6 +2136,7 @@ function render(keepScroll = true) {
     }
     const meta = document.createElement("div"); meta.className = "meta";
     let label = (bintang.has(m.id) ? "★ " : "") + fmtTime(m.ts) +
+      (m.editedAt ? " · diedit" : "") +
       (pengingat.has(m.id) ? " · 🔔 " + fmtReminder(pengingat.get(m.id)) : "");
     if (mine) {
       if (m.status === "antre") label += " · menunggu koneksi";
@@ -2221,7 +2230,7 @@ async function sendSignal(obj) {
   try {
     const data = await seal({ ...obj, from: clientId, role: myRole, name: myName, ts: Date.now() });
     if (wsOpen) ws.send(JSON.stringify({ type:"signal", from: clientId, role: myRole, fromName: myName, hint, data }));
-    if (obj.kind && (obj.kind.startsWith("call-") || obj.kind === "presence" || obj.kind === "ringtone" || obj.kind === "read")) {
+    if (obj.kind && (obj.kind.startsWith("call-") || obj.kind === "presence" || obj.kind === "ringtone" || obj.kind === "read" || obj.kind === "edit")) {
       const paket = JSON.stringify({ id: Math.random().toString(36).slice(2), ts: Date.now(), data });
       fetch("/api/room/" + roomId + "/sinyal", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -2283,15 +2292,23 @@ async function flushQueue() {
   render(); persist();
   } finally { flushing = false; }
 }
-async function handleSealed(data, isHistory = false) {
+async function handleSealed(data, isHistory = false, onlyEdit = false) {
   let obj;
   try { obj = await openSealed(data); } catch { return; }
   if (!obj) return;
+  if (onlyEdit && obj.kind !== "edit") return;
   const punyaSaya = obj.from === clientId;
   if (obj.name && !punyaSaya) partner.name = obj.name;
   if (obj.kind === "chat") {
     const isNew = !messages.has(obj.id);
-    messages.set(obj.id, { id:obj.id, from:obj.from, fromRole:obj.role, name:obj.name, text:obj.text || "", ts:obj.ts, status:"terkirim", imgId:obj.imgId, w:obj.w, h:obj.h, sticker:obj.sticker, imgType:obj.imgType, stickerPhoto:obj.stickerPhoto, voice:obj.voice, dur:obj.dur, quote:obj.quote, fileName:obj.fileName, fileSize:obj.fileSize });
+    const lama = messages.get(obj.id);
+    messages.set(obj.id, { id:obj.id, from:obj.from, fromRole:obj.role, name:obj.name,
+      // riwayat server menyimpan teks asli; hasil edit lokal yang
+      // lebih baru tidak boleh ketimpa teks lama saat muat ulang
+      text: lama && lama.editedAt ? lama.text : (obj.text || ""),
+      editedAt: lama ? lama.editedAt : undefined,
+      editSeq: lama ? lama.editSeq : undefined,
+      ts:obj.ts, status:"terkirim", imgId:obj.imgId, w:obj.w, h:obj.h, sticker:obj.sticker, imgType:obj.imgType, stickerPhoto:obj.stickerPhoto, voice:obj.voice, dur:obj.dur, quote:obj.quote, fileName:obj.fileName, fileSize:obj.fileSize });
     if (!punyaSaya) {
       partner.lastSeen = Math.max(partner.lastSeen, obj.ts);
       // dia balas = pesan kita sebelumnya sudah dibaca
@@ -2345,6 +2362,25 @@ async function handleSealed(data, isHistory = false) {
     shared = obj.shared;
     applyShared();
     if (typeof muatRiwayatAi === "function") muatRiwayatAi();
+  } else if (obj.kind === "edit") {
+    // Edit hanya diterima dari pengirim asli pesan itu, urutan
+    // edit harus naik, dan waktunya dalam batas 15 menit dari
+    // pesan asli (toleransi selisih jam 60 detik, Thor).
+    const target = messages.get(obj.msgId);
+    const teksBaru = typeof obj.text === "string" ? obj.text.trim() : "";
+    if (target && obj.from === target.from && teksBaru && teksBaru.length <= 4000 &&
+        !target.imgId && !target.sticker && !target.voice &&
+        Number(obj.editSeq) > (target.editSeq || 0) &&
+        Number(obj.editedAt) > 0 &&
+        Number(obj.editedAt) - target.ts <= 15 * 60 * 1000 + 60000) {
+      target.text = teksBaru;
+      target.editedAt = Number(obj.editedAt);
+      target.editSeq = Number(obj.editSeq);
+      for (const m of messages.values()) {
+        if (m.quote && m.quote.id === target.id) m.quote.text = teksBaru.slice(0, 120);
+      }
+      persist(); render();
+    }
   } else if (obj.kind === "react") {
     const target = messages.get(obj.msgId);
     if (target) {
@@ -2356,6 +2392,20 @@ async function handleSealed(data, isHistory = false) {
     handleCallSignal(obj);
   }
   setStatus();
+}
+// Sinyal edit tersimpan di server sebagai blob terenkripsi;
+// pasangan yang offline saat edit terjadi mengambilnya di sini
+// sesudah riwayat dimuat. Hanya kind edit yang diproses, sinyal
+// panggilan lama tidak ikut diputar ulang.
+async function ambilSinyalEdit() {
+  try {
+    const sejak = Date.now() - 7 * 24 * 3600 * 1000;
+    let res = await fetch("/api/room/" + roomId + "/sinyal?sejak=" + sejak);
+    if (!res.ok) res = await fetchAsli("/api/room/" + roomId + "/sig2?sejak=" + sejak);
+    if (!res.ok) return;
+    const body = await res.json();
+    for (const row of body.signals || []) await handleSealed(row.data, false, true);
+  } catch {}
 }
 function connect() {
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
@@ -2398,6 +2448,7 @@ function connect() {
       readUpTo = Math.max(readUpTo,
         Number(localStorage.getItem("duan:readUpTo:" + roomId) || 0));
       historyLoaded = true; render(false); scrollBottom(false); setStatus(); sendRead();
+      ambilSinyalEdit();
       (async () => {
         for (let i = sisa.length - 30; i >= -30; i -= 30) {
           const potong = sisa.slice(Math.max(0, i), i + 30);
@@ -2434,6 +2485,7 @@ document.addEventListener("visibilitychange", () => {
 
 /* ---------- kirim ---------- */
 const input = $("input"), sendBtn = $("sendBtn");
+let editingMsg = null, draftSebelumEdit = "";
 function autogrow() {
   input.style.height = "auto";
   input.style.height = Math.min(input.scrollHeight, 140) + "px";
@@ -2458,7 +2510,7 @@ function draftNote(text) {
 }
 function saveDraft() {
   draftTimer = null;
-  if (!roomId) return;
+  if (!roomId || editingMsg) return;
   draftLastSave = Date.now();
   try {
     if (input.value) {
@@ -2473,6 +2525,7 @@ function saveDraft() {
   }
 }
 function scheduleDraft() {
+  if (editingMsg) return;
   if (draftRestored) { draftRestored = false; draftNote(""); }
   const wait = Math.min(350, Math.max(0, 2000 - (Date.now() - draftLastSave)));
   clearTimeout(draftTimer);
@@ -2512,7 +2565,7 @@ input.addEventListener("blur", saveDraft);
 input.addEventListener("input", () => {
   autogrow();
   scheduleDraft();
-  if (input.value.trim() && Date.now() - lastTypingSent > 2500) {
+  if (!editingMsg && input.value.trim() && Date.now() - lastTypingSent > 2500) {
     lastTypingSent = Date.now(); sendSignal({ kind:"typing" });
   }
 });
@@ -2525,6 +2578,7 @@ $("composer").addEventListener("submit", async (e) => {
   e.preventDefault();
   const text = input.value.trim();
   if (!text) return;
+  if (editingMsg) { saveEdit(text); return; }
   input.value = ""; clearDraft(); autogrow(); input.focus();
   const quote = replyingTo;
   clearReply();
@@ -3102,9 +3156,83 @@ function clearReply() {
   $("replyBar").classList.remove("show");
 }
 $("replyCancel").addEventListener("click", clearReply);
+
+/* ---------- edit pesan teks sendiri ---------- */
+// Hanya pesan teks milik sendiri. Pesan antre belum terkirim
+// diedit tanpa penanda (pasangan belum melihat versi lama);
+// pesan terkirim bisa diedit 15 menit sejak terkirim, hasilnya
+// berpenanda "diedit" dan dikirim sebagai sinyal terenkripsi
+// ujung ke ujung seperti reaksi, tersimpan di server sebagai
+// blob terenkripsi biar pasangan offline tetap menerimanya.
+// Pasangan versi lama mengabaikan sinyal ini dan tetap melihat
+// teks lama; tidak ada pesan pengganti yang dikirim diam-diam.
+const EDIT_BATAS_MS = 15 * 60 * 1000;
+function canEditMsg(m) {
+  if (!m || m.from !== clientId || !m.text) return false;
+  if (m.imgId || m.sticker || m.voice || m.fileName) return false;
+  if (m.status === "antre" || m.status === "mengirim") return true;
+  return Date.now() - m.ts <= EDIT_BATAS_MS;
+}
+function startEdit(m) {
+  draftSebelumEdit = input.value;
+  editingMsg = m;
+  clearReply();
+  $("editText").textContent = "Mengedit pesan: " + m.text.slice(0, 80);
+  $("editBar").classList.add("show");
+  input.value = m.text;
+  autogrow(); input.focus();
+}
+function endEdit() {
+  editingMsg = null;
+  $("editBar").classList.remove("show");
+  input.value = draftSebelumEdit;
+  draftSebelumEdit = "";
+  autogrow();
+}
+function cancelEdit() {
+  if (!editingMsg) return;
+  if (input.value.trim() !== editingMsg.text.trim() &&
+      !confirm("Buang perubahan edit ini?")) return;
+  endEdit();
+}
+function saveEdit(text) {
+  const m = editingMsg;
+  if (!m) return;
+  if (text === m.text.trim()) { endEdit(); return; }
+  if (m.status === "antre" || m.status === "mengirim") {
+    m.text = text;
+    persist(); render();
+    endEdit();
+    flushQueue();
+    toast("pesan antre diubah, pasangan belum melihat versi lamanya");
+    return;
+  }
+  if (Date.now() - m.ts > EDIT_BATAS_MS) {
+    endEdit();
+    toast("sudah lewat 15 menit, pesan ini tidak bisa diedit lagi");
+    return;
+  }
+  m.text = text;
+  m.editedAt = Date.now();
+  m.editSeq = (m.editSeq || 0) + 1;
+  for (const x of messages.values()) {
+    if (x.quote && x.quote.id === m.id) x.quote.text = text.slice(0, 120);
+  }
+  persist(); render();
+  sendSignal({ kind: "edit", msgId: m.id, text, editSeq: m.editSeq, editedAt: m.editedAt });
+  endEdit();
+  toast("pesan diedit");
+}
+$("actEdit").addEventListener("click", () => {
+  if (!actionMsg || !canEditMsg(actionMsg)) return;
+  $("msgActions").close();
+  startEdit(actionMsg);
+});
+$("editCancel").addEventListener("click", cancelEdit);
 function openActions(m) {
   actionMsg = m;
   $("actCopy").hidden = !m.text;
+  $("actEdit").hidden = !canEditMsg(m);
   $("actStar").textContent = isStarred(m.id) ? "Hapus bintang" : "Beri bintang";
   $("actPin").textContent = loadPinned()?.id === m.id ? "Lepas sematan" : "Sematkan pesan";
   const pengingatAda = reminderFor(m.id);
