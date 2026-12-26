@@ -25,6 +25,7 @@ Duan has no AI at all. There is no chatbot and no assistant reading along. The s
 - Chat search: search the messages stored on this device (the last 500) from the header button. Matching ignores case and diacritics, photo and voice-note captions are included, results show a snippet around the match with a result count (at most the 50 newest), and tapping a result jumps to the original message. Search runs entirely on this device.
 - Chat lock PIN: optionally set a 4-6 digit PIN in Settings. The chat locks when the app is opened and after a chosen time in the background (immediately, or 30 seconds, 1, 5, 15, or 30 minutes; 1 minute by default, stored only on this device), the preview is blurred in the app switcher, and notifications stop showing message text while the lock is on. This is a screen gate on this device only, not extra encryption: someone who can copy this browser's stored data can still read the local history. The PIN itself is never stored (only a salted, slow PBKDF2 hash on this device, never sent to the server or your partner), wrong attempts get growing delays, and a forgotten PIN cannot be recovered - the way out is erasing this device's local data and joining again with your room link.
 - Pinned message: long-press a message to pin it. One pinned message per room shows in a banner under the header, and tapping the banner jumps back to the original message. The pin is local-only on this device: your partner does not see it, it is never sent to the server, and it is cleared together with this device's history (or silently if the original message is no longer in this device's history).
+- Mute notifications per room: mute a room for 1 hour, 8 hours, until tomorrow 08:00, or until you turn it back on, from the room menu or Settings. Messages still arrive and show in the room; only this device's message notifications and vibration are held back, while calls still ring and your own message reminders still show. The choice is stored only on this device with an absolute end time, expires on its own, and survives clearing this device's history. Push notifications while the page is closed are not muted yet.
 - Message reminders: long-press a message and choose Remind me (1 hour, 3 hours, or tomorrow 08:00). One active reminder per message, up to 50 per room, stored only on this device and never sent to your partner. If the page is closed when it comes due, it shows as overdue when you reopen; with the chat PIN lock on, the notification carries no message text.
 - Chat export: Settings can export the history stored on this device (up to the last 500 messages) as a plain text file with timestamps, sender, media markers, reactions, and unsent markers. The export is made on the device and is not encrypted, so keep it somewhere private.
 - Self-hosted: the server is your own Cloudflare Worker, Durable Object, and R2 bucket.
@@ -32,13 +33,13 @@ Duan has no AI at all. There is no chatbot and no assistant reading along. The s
 
 ## Measured size
 
-Measured from this repository on 26 December 2026. Data-saver photo
-sizes measured the same day on a synthetic 12 MP (4000x3000) gradient
-plus noise image: 425,367 bytes at 1280 px / quality 0.82, 78,509 bytes
-at 800 px / quality 0.6. Page size the chat page
-(`public/index.html`) is 262,981 bytes, 60,562 bytes with gzip -9; the
+Measured from this repository on 27 December 2026. Data-saver photo
+sizes measured on 26 December 2026 on a synthetic 12 MP (4000x3000)
+gradient plus noise image: 425,367 bytes at 1280 px / quality 0.82,
+78,509 bytes at 800 px / quality 0.6. Page size the chat page
+(`public/index.html`) is 273,710 bytes, 63,183 bytes with gzip -9; the
 whole `public/` folder including fonts, stickers, and icons is
-911,093 bytes. The chat page is a single HTML file with no build step
+921,822 bytes. The chat page is a single HTML file with no build step
 and no framework runtime to download.
 
 ## Deploy in one click

@@ -108,6 +108,12 @@ body.pratinjau-buram .app{filter:blur(18px)}
   text-align:left;background:none;border:0;color:inherit;font:inherit;padding:12px 0;cursor:pointer}
 .pinbar .pinx{flex:none;width:44px;height:44px;min-width:44px;min-height:44px;background:none;
   border:0;color:inherit;font-size:1.1rem;cursor:pointer}
+.bisubar{display:none;align-items:center;gap:8px;padding:4px 8px 4px 16px;
+  background:var(--surface2);color:var(--ink);border-bottom:1px solid var(--line);font-size:.9rem}
+.bisubar.show{display:flex}
+.bisubar .bisutext{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:10px 0}
+.bisubar .bisuoff{flex:none;min-height:44px;padding:9px 14px;border:1px solid var(--line);
+  border-radius:999px;background:var(--surface);color:inherit;font:inherit;font-weight:700;cursor:pointer}
 
 main.thread{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:20px 16px 12px;scroll-behavior:smooth;
   background-color:var(--surface)}
@@ -852,6 +858,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
       </button>
     </header>
     <div class="banner" id="banner" role="status"></div>
+    <div class="bisubar" id="bisuBar"><span class="bisutext" id="bisuText"></span><button type="button" class="bisuoff" id="bisuOff">Nyalakan lagi</button></div>
     <div class="pinbar" id="pinBar"><button type="button" class="pintext" id="pinText"></button><button type="button" class="pinx" id="pinX" aria-label="Lepas sematan">×</button></div>
 
     <main class="thread" id="thread" aria-live="polite" aria-label="Pesan">
@@ -989,6 +996,8 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <input type="file" id="customRingInput" accept="audio/*" class="sr" aria-label="Pilih file nada dering">
     <p class="note">Ketuk pilihan buat dengar contohnya sekalian memilih. Nada deringnya bersama, satu milih dua-duanya ikut. File nada sendiri cuma di perangkat ini.</p>
     <button class="btn" id="notifBtn">Aktifkan notifikasi dan nada dering</button>
+    <button class="btn ghost" id="bisuBtn">Bisukan notifikasi ruangan ini di perangkat ini saja</button>
+    <p class="note">Pesan tetap masuk, tetapi ruangan ini tidak berbunyi atau bergetar selama dibisukan. Panggilan masuk tetap berdering, dan pengingat yang kamu buat sendiri tetap tampil. Pengaturan bisu cuma di perangkat ini, tidak terkirim ke pasangan atau server, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <p class="note">Sesudah diaktifkan, pesan baru dan panggilan masuk tetap berdering walau halaman tertutup. Aktifkan di hp kamu dan hp dia. Di iPhone, tambahkan dulu halaman ini ke layar utama, lalu buka dari ikonnya dan aktifkan di sana.</p>
     <button class="btn ghost danger" id="clearBtn">Hapus riwayat di perangkat ini</button>
     <button class="btn ghost" id="resetSessionBtn">Hapus sesi di perangkat ini</button>
@@ -1096,6 +1105,20 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
   </div>
 </dialog>
 
+<dialog id="bisuDlg" aria-label="Bisukan notifikasi">
+  <h2>bisukan notifikasi</h2>
+  <p class="note">Bisukan notifikasi ruangan ini di perangkat ini saja. Pesan tetap masuk, tetapi ruangan ini tidak berbunyi atau bergetar selama dibisukan. Panggilan masuk tetap berdering, dan pengingat yang kamu buat sendiri tetap tampil. Tidak terkirim ke pasangan atau server. Notifikasi push saat halaman tertutup belum ikut dibisukan.</p>
+  <p class="note" id="bisuStatus">Sekarang tidak dibisukan.</p>
+  <div class="stack" style="margin-top:14px">
+    <button class="btn" data-bisu="3600000">1 jam</button>
+    <button class="btn ghost" data-bisu="28800000">8 jam</button>
+    <button class="btn ghost" data-bisu="besok">Sampai besok 08.00</button>
+    <button class="btn ghost" data-bisu="selalu">Selalu sampai dinyalakan lagi</button>
+    <button class="btn ghost danger" id="bisuCancel" hidden>Nyalakan lagi</button>
+    <button class="btn ghost" id="bisuClose">Tutup</button>
+  </div>
+</dialog>
+
 <dialog id="profileDlg" aria-label="Profil">
   <div class="empty" style="padding:6px">
     <div class="arch"><img src="icon-512.png" alt=""></div>
@@ -1172,6 +1195,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
   <button type="button" class="menuitem" id="menuWallpaper"><span class="mi"><svg><use href="#i-foto"/></svg></span><span>Wallpaper</span></button>
   <button type="button" class="menuitem" id="menuNotifTest"><span class="mi"><svg><use href="#i-bell"/></svg></span><span>Tes notifikasi</span></button>
   <button type="button" class="menuitem" id="menuNotif"><span class="mi"><svg><use href="#i-bell"/></svg></span><span>Notifikasi dan nada dering</span></button>
+  <button type="button" class="menuitem" id="menuBisu"><span class="mi"><svg><use href="#i-bell"/></svg></span><span id="menuBisuLabel">Bisukan notifikasi</span></button>
   <button type="button" class="menuitem" id="menuTheme"><span class="mi"><svg><use href="#i-moon"/></svg></span><span>Tema terang / gelap</span></button>
   <button type="button" class="menuitem" id="menuCopyInvite"><span class="mi"><svg><use href="#i-mail"/></svg></span><span>Salin link buat dia</span></button>
   <button type="button" class="menuitem" id="menuInstall"><span class="mi"><svg><use href="#i-install"/></svg></span><span>Pasang jadi aplikasi</span></button>
@@ -1654,6 +1678,85 @@ function checkReminders() {
 }
 setInterval(checkReminders, 30000);
 checkReminders();
+/* ---------- bisukan notifikasi ruangan, lokal di perangkat ini saja ---------- */
+// Waktu berakhir absolut yang disimpan, bukan hitung mundur: dibuka lagi
+// sesudah lewat = bisu mati sendiri, tidak diperpanjang dari waktu buka.
+// "selalu" = sampai dinyalakan lagi. Nilai rusak = anggap tidak bisu.
+// Tidak pernah dikirim ke server atau pasangan, tanpa AI. Yang dibisukan
+// cuma notifikasi + bunyi/getar pesan masuk; panggilan masuk tetap
+// berdering dan pengingat buatan sendiri tetap tampil (jalurnya terpisah,
+// tidak disentuh di sini). Hapus riwayat perangkat tidak menghapus kunci
+// ini: ini pengaturan tampilan perangkat, bukan isi chat.
+const bisuKey = () => "duan:bisu:" + roomId;
+function parseBisu(raw, now) {
+  let v;
+  try { v = JSON.parse(raw || "null"); } catch { return null; }
+  if (!v || typeof v !== "object") return null;
+  if (v.until === "selalu") return { until: "selalu" };
+  if (typeof v.until === "number" && Number.isFinite(v.until) && v.until > now)
+    return { until: v.until };
+  return null; // sudah lewat atau rusak: tidak bisu
+}
+function loadBisu(now = Date.now()) {
+  if (!roomId) return null;
+  let raw = null;
+  try { raw = localStorage.getItem(bisuKey()); } catch {}
+  const b = parseBisu(raw, now);
+  if (!b && raw) { try { localStorage.removeItem(bisuKey()); } catch {} }
+  return b;
+}
+function bisuAktif(now = Date.now()) { return !!loadBisu(now); }
+function bisuSampai(pilihan, now = Date.now()) {
+  if (pilihan === "selalu") return "selalu";
+  if (pilihan === "besok") {
+    const d = new Date(now); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0);
+    return d.getTime();
+  }
+  const ms = Number(pilihan);
+  return Number.isFinite(ms) && ms > 0 ? now + ms : null;
+}
+function fmtBisu(b) {
+  if (!b) return "";
+  return b.until === "selalu" ? "Bisu selalu" : "Bisu s.d. " + fmtReminder(b.until);
+}
+function renderBisu() {
+  const b = loadBisu();
+  $("bisuBar").classList.toggle("show", !!b);
+  if (b) $("bisuText").textContent = "🔕 " + fmtBisu(b) +
+    " · pesan tetap masuk, panggilan tetap berdering";
+  $("bisuBtn").textContent = "Bisukan notifikasi ruangan ini di perangkat ini saja" +
+    (b ? ": " + fmtBisu(b) : "");
+  $("menuBisuLabel").textContent = b ? "🔕 " + fmtBisu(b) : "Bisukan notifikasi";
+  $("bisuStatus").textContent = b
+    ? "Sekarang: " + fmtBisu(b) + " di perangkat ini saja."
+    : "Sekarang tidak dibisukan.";
+  $("bisuCancel").hidden = !b;
+}
+function setBisu(pilihan) {
+  if (!roomId) return;
+  const until = bisuSampai(pilihan);
+  if (until === null) return;
+  try { localStorage.setItem(bisuKey(), JSON.stringify({ until })); } catch {}
+  renderBisu();
+  toast("🔕 " + fmtBisu({ until }) +
+    ". Pesan tetap masuk, tetapi ruangan ini tidak berbunyi atau bergetar selama dibisukan. Panggilan masuk tetap berdering.");
+}
+function clearBisu() {
+  try { localStorage.removeItem(bisuKey()); } catch {}
+  renderBisu();
+  toast("Notifikasi ruangan ini dinyalakan lagi di perangkat ini.");
+}
+$("bisuOff").addEventListener("click", clearBisu);
+$("bisuCancel").addEventListener("click", () => { clearBisu(); $("bisuDlg").close(); });
+$("bisuClose").addEventListener("click", () => $("bisuDlg").close());
+for (const b of document.querySelectorAll("[data-bisu]")) {
+  b.addEventListener("click", () => { setBisu(b.dataset.bisu); $("bisuDlg").close(); });
+}
+$("bisuBtn").addEventListener("click", () => { renderBisu(); $("bisuDlg").showModal(); });
+$("menuBisu").addEventListener("click", () => {
+  $("menuDlg").close(); renderBisu(); $("bisuDlg").showModal();
+});
+setInterval(renderBisu, 30000); // bisu kedaluwarsa sendiri walau halaman terbuka
 function renderPinned() {
   let p = loadPinned();
   if (p && historyLoaded && !messages.has(p.id)) {
@@ -1709,7 +1812,7 @@ thread.addEventListener("scroll", () => {
 $("newPill").addEventListener("click", () => scrollBottom());
 
 function render(keepScroll = true) {
-  renderPinned();
+  renderPinned(); renderBisu();
   if (!keepScroll) renderLimit = 30;
   const oldTop = thread.scrollTop;
   const all = [...messages.values()].sort((a,b) => a.ts-b.ts || a.id.localeCompare(b.id));
@@ -2146,10 +2249,11 @@ async function handleSealed(data, isHistory = false) {
     if (!isHistory) render();
     if (isNew && !isHistory && !punyaSaya) {
       scrollBottom(true);
-      try { navigator.vibrate && navigator.vibrate([180, 80, 180]); } catch {}
+      const bisu = bisuAktif();
+      if (!bisu) { try { navigator.vibrate && navigator.vibrate([180, 80, 180]); } catch {} }
       if (document.hidden) {
         unread++; document.title = "(" + unread + ") Duan";
-        if (Notification.permission === "granted") {
+        if (!bisu && "Notification" in window && Notification.permission === "granted") {
           try { new Notification(partner.name || "dia", { body: pinAktif() ? "Ada pesan baru buatmu" : (obj.text || (obj.imgId ? "mengirim foto" : "mengirim stiker")).slice(0,120) }); } catch {}
         }
       } else sendRead();
@@ -2922,7 +3026,9 @@ $("clearBtn").addEventListener("click", () => {
   if (!confirm("Hapus riwayat chat di perangkat ini? Di perangkat dia tetap ada.")) return;
   localStorage.setItem("duan:cleared:" + roomId, String(Date.now()));
   messages.clear(); localStorage.removeItem(storeKey());
-  localStorage.removeItem(starredKey()); localStorage.removeItem(pinnedKey()); localStorage.removeItem(remindersKey()); clearAllDrafts(); input.value = ""; autogrow(); render(false);
+  localStorage.removeItem(starredKey()); localStorage.removeItem(pinnedKey()); localStorage.removeItem(remindersKey()); clearAllDrafts();
+  // pengaturan bisu (bisuKey) sengaja tidak dihapus: bukan isi chat
+  input.value = ""; autogrow(); render(false);
   toast("riwayat di perangkat ini dihapus. di perangkat dia tetap ada");
   $("settings").close();
 });
