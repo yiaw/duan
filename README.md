@@ -14,7 +14,7 @@ Duan has no AI at all. There is no chatbot and no assistant reading along. The s
 
 - No account and no phone number. Each person's link is their identity: open it on any device and you are in as yourself.
 - Runs in the browser, including low-end phones, and can be installed as a PWA from the browser menu.
-- Light on RAM, battery, and data: one small web page, photos compressed before sending, no background process running constantly.
+- Light on RAM, battery, and data: one small web page, photos compressed before sending, no background process running constantly. A data-saver toggle in Settings sends photos at 800 px / JPEG quality 0.6 instead of 1280 px / 0.82 and holds incoming photos behind a tap-to-download placeholder that shows the file size first; it defaults to your browser's save-data setting.
 - End-to-end encryption: messages are encrypted with AES-GCM 256-bit on the sender's device and opened only on the recipient's device. The room key lives in the URL fragment (`#k=...`) and is never sent to the server.
 - Voice and video calls over WebRTC directly between devices, with chat usable during the call.
 - Offline queue: messages sent while disconnected are delivered automatically when the connection returns.
@@ -24,10 +24,13 @@ Duan has no AI at all. There is no chatbot and no assistant reading along. The s
 
 ## Measured size
 
-Measured from this repository on 26 December 2026: the chat page
-(`public/index.html`) is 232,950 bytes, 51,921 bytes with gzip -9; the
+Measured from this repository on 26 December 2026. Data-saver photo
+sizes measured the same day on a synthetic 12 MP (4000x3000) gradient
+plus noise image: 425,367 bytes at 1280 px / quality 0.82, 78,509 bytes
+at 800 px / quality 0.6. Page size the chat page
+(`public/index.html`) is 234,638 bytes, 52,533 bytes with gzip -9; the
 whole `public/` folder including fonts, stickers, and icons is
-881,062 bytes. The chat page is a single HTML file with no build step
+882,750 bytes. The chat page is a single HTML file with no build step
 and no framework runtime to download.
 
 ## Deploy in one click

@@ -926,6 +926,8 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <p class="note">Nama dia sekarang: <b id="partnerNameNote">-</b>. Nama dia cuma bisa diganti dari pengaturan di hp dia sendiri, begitu juga namamu cuma dari sini. Foto profil dan wallpaper berlaku bersama, diganti satu orang berubah di dua hp.</p>
     <button class="btn" id="copyInviteBtn">Salin link buat dia</button>
     <button class="btn ghost" id="copyMineBtn">Salin link saya</button>
+    <button class="btn ghost" id="hematDataBtn" aria-pressed="false">Hemat data: mati</button>
+    <p class="note">Hemat data bikin foto yang kamu kirim lebih kecil, dan foto yang masuk tidak diunduh otomatis sampai kamu ketuk. Ukuran fotonya ditampilkan dulu sebelum unduh, jadi kuota yang keluar ketahuan.</p>
     <button class="btn ghost" id="backupLinkBtn">Unduh cadangan link ruangan</button>
     <button class="btn ghost" id="restoreLinkBtn">Pulihkan dari file cadangan</button>
     <input type="file" id="restoreLinkInput" accept=".txt,.json,text/plain,application/json" class="sr" aria-label="Pilih file cadangan link ruangan">
@@ -1146,6 +1148,19 @@ const $ = (id) => document.getElementById(id);
 const enc = new TextEncoder(), dec = new TextDecoder();
 
 /* ---------- tema ---------- */
+/* mode hemat data: foto kirim lebih kecil, foto masuk ketuk dulu baru unduh.
+   Bawaan mengikuti save-data browser kalau user belum pernah memilih. */
+let hematData = (() => {
+  const tersimpan = localStorage.getItem("duan:hematData");
+  if (tersimpan !== null) return tersimpan === "1";
+  return !!(navigator.connection && navigator.connection.saveData);
+})();
+function segarkanHematData() {
+  const b = document.getElementById("hematDataBtn");
+  if (!b) return;
+  b.textContent = "Hemat data: " + (hematData ? "nyala" : "mati");
+  b.setAttribute("aria-pressed", String(hematData));
+}
 const savedTheme = localStorage.getItem("duan:theme");
 if (savedTheme) document.documentElement.dataset.theme = savedTheme;
 else if (matchMedia("(prefers-color-scheme: dark)").matches) document.documentElement.dataset.theme = "dark";
@@ -1647,20 +1662,27 @@ function render(keepScroll = true) {
       const ph = document.createElement("div");
       ph.className = "photoload";
       ph.style.aspectRatio = (m.w || 4) + " / " + (m.h || 3);
-      ph.textContent = "memuat foto…";
-      pb.append(ph);
-      pb.addEventListener("click", async () => {
-        const url = await loadPhoto(m.imgId, m.imgType);
-        if (url) { $("photoFullImg").src = url; $("photoFull").showModal(); }
-      });
-      row.append(pb);
-      loadPhoto(m.imgId, m.imgType).then((url) => {
+      const tampilkan = (url) => {
         if (!url || !ph.isConnected) return;
         const img = document.createElement("img");
         img.src = url; img.alt = m.text || "Foto dari chat";
         img.width = m.w || 800; img.height = m.h || 600;
         ph.replaceWith(img);
+      };
+      pb.append(ph);
+      pb.addEventListener("click", async () => {
+        if (hematData && !photoCache.has(m.imgId)) ph.textContent = "mengunduh foto…";
+        const url = await loadPhoto(m.imgId, m.imgType);
+        if (url) { tampilkan(url); $("photoFullImg").src = url; $("photoFull").showModal(); }
       });
+      row.append(pb);
+      if (hematData && !photoCache.has(m.imgId)) {
+        const kb = m.fileSize ? " (" + Math.max(1, Math.round(m.fileSize / 1024)) + " KB)" : "";
+        ph.textContent = "Foto" + kb + " — ketuk buat unduh";
+      } else {
+        ph.textContent = "memuat foto…";
+        loadPhoto(m.imgId, m.imgType).then(tampilkan);
+      }
       if (m.text) {
         const cap = document.createElement("div");
         cap.className = "bubble caption"; cap.textContent = m.text;
@@ -2453,14 +2475,15 @@ $("photoInput").addEventListener("change", async (e) => {
   if (file.size > 15 * 1024 * 1024) { toast("fotonya kegedean, maksimal 15 MB ya"); return; }
   try {
     const bmp = await createImageBitmap(file);
-    const scale = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+    const batasFoto = hematData ? 800 : 1280;
+    const scale = Math.min(1, batasFoto / Math.max(bmp.width, bmp.height));
     const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
     const canvas = document.createElement("canvas");
     canvas.width = w; canvas.height = h;
     const ctx2d = canvas.getContext("2d");
     ctx2d.fillStyle = "#fff7fb"; ctx2d.fillRect(0, 0, w, h);
     ctx2d.drawImage(bmp, 0, 0, w, h);
-    const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.82));
+    const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", hematData ? 0.6 : 0.82));
     pendingPhoto = { blob, w, h };
     $("photoPreviewImg").src = URL.createObjectURL(blob);
     $("captionInput").value = "";
@@ -2479,7 +2502,7 @@ $("sendPhotoBtn").addEventListener("click", async () => {
     const sealed = await sealBytes(await blob.arrayBuffer());
     await uploadBlob(imgId, sealed);
     photoCache.set(imgId, URL.createObjectURL(blob));
-    await sendMessage({ imgId, w, h, text: caption });
+    await sendMessage({ imgId, w, h, text: caption, fileSize: blob.size });
     pendingPhoto = null; $("photoPreview").close();
   } catch { toast("foto gagal terkirim, fotonya masih di sini, coba kirim lagi"); }
   $("sendPhotoBtn").disabled = false;
@@ -2494,6 +2517,14 @@ async function enterRoom() {
 
 /* ---------- pengaturan ---------- */
 $("settingsBtn").addEventListener("click", () => $("menuDlg").showModal());
+segarkanHematData();
+$("hematDataBtn").addEventListener("click", () => {
+  hematData = !hematData;
+  try { localStorage.setItem("duan:hematData", hematData ? "1" : "0"); } catch {}
+  segarkanHematData();
+  toast(hematData ? "hemat data nyala, foto masuk ketuk dulu baru unduh" : "hemat data mati");
+  render(false);
+});
 for (const b of document.querySelectorAll("[data-back]")) {
   b.addEventListener("click", () => $(b.dataset.back).close());
 }
