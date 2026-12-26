@@ -906,6 +906,17 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
   </section>
 </div>
 
+<dialog id="starredDlg" class="page" aria-labelledby="starredTitle">
+  <div class="pagehead">
+    <button type="button" class="backbtn" data-back="starredDlg" aria-label="Kembali">←</button>
+    <h2 id="starredTitle">pesan berbintang</h2>
+  </div>
+  <div class="pagebody">
+    <div id="starredList" style="display:grid;gap:6px"></div>
+    <button class="btn ghost danger" id="starredClearAll" style="margin-top:12px">Hapus semua bintang</button>
+  </div>
+</dialog>
+
 <dialog id="settings" class="page" aria-labelledby="settingsTitle">
   <div class="pagehead">
     <button type="button" class="backbtn" data-back="settings" aria-label="Kembali">←</button>
@@ -928,6 +939,8 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn ghost" id="copyMineBtn">Salin link saya</button>
     <button class="btn ghost" id="hematDataBtn" aria-pressed="false">Hemat data: mati</button>
     <p class="note">Hemat data bikin foto yang kamu kirim lebih kecil, dan foto yang masuk tidak diunduh otomatis sampai kamu ketuk. Ukuran fotonya ditampilkan dulu sebelum unduh, jadi kuota yang keluar ketahuan.</p>
+    <button class="btn ghost" id="starredBtn">Pesan berbintang</button>
+    <p class="note">Tekan lama pesan lalu pilih Beri bintang buat menyimpan pesan penting. Daftarnya cuma di perangkat ini, tidak terkirim ke dia, dan ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <button class="btn ghost" id="exportChatBtn">Ekspor riwayat chat (.txt)</button>
     <p class="note">Ekspor dibuat di perangkat ini dari riwayat yang tersimpan di sini (maksimal 500 pesan terakhir). File hasilnya teks biasa dan tidak terenkripsi, jadi simpan baik-baik dan jangan dibagikan sembarangan. Foto, stiker, dan suara ditulis sebagai penanda, bukan ikut di file.</p>
     <button class="btn ghost" id="backupLinkBtn">Unduh cadangan link ruangan</button>
@@ -1029,6 +1042,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
   <div class="stack" style="margin-top:14px">
     <button class="btn" id="actReply">Balas pesan ini</button>
     <button class="btn ghost" id="actCopy">Salin teks</button>
+    <button class="btn ghost" id="actStar">Beri bintang</button>
     <button class="btn ghost" id="actClose">Tutup</button>
   </div>
 </dialog>
@@ -1485,6 +1499,34 @@ function restore() {
   } catch {}
 }
 
+/* ---------- pesan berbintang, lokal di perangkat ini saja ---------- */
+// Simpan cuplikan juga, bukan id saja: riwayat lokal cuma 500 pesan,
+// pesan lama bisa keluar dari riwayat tapi bintangnya tetap terbaca.
+// Cuplikan teks dibatasi 160 huruf; foto/stiker/suara cuma penanda.
+const starredKey = () => "duan:starred:" + roomId;
+function loadStarred() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(starredKey()) || "[]");
+    return Array.isArray(arr) ? arr.filter((x) => x && x.id) : [];
+  } catch { return []; }
+}
+function saveStarred(arr) {
+  try { localStorage.setItem(starredKey(), JSON.stringify(arr.slice(-200))); } catch {}
+}
+function isStarred(id) { return loadStarred().some((x) => x.id === id); }
+function starLabel(m) {
+  return (m.text || (m.voice ? "voice note" : m.imgId ? "foto" : m.sticker ? "stiker" : "pesan")).slice(0, 160);
+}
+function toggleStar(m) {
+  const arr = loadStarred();
+  const i = arr.findIndex((x) => x.id === m.id);
+  if (i >= 0) { arr.splice(i, 1); saveStarred(arr); return false; }
+  if (arr.length >= 200) return null; // penuh: jangan hapus yang lama diam-diam
+  arr.push({ id: m.id, ts: m.ts, from: m.from, text: starLabel(m) });
+  saveStarred(arr);
+  return true;
+}
+
 /* ---------- render ---------- */
 const thread = $("thread"), inner = $("threadInner");
 function nearBottom() { return thread.scrollHeight - thread.scrollTop - thread.clientHeight < 160; }
@@ -1520,8 +1562,10 @@ function render(keepScroll = true) {
     if (sendiri.length) readUpTo = Math.max(readUpTo, ...sendiri.map((x) => x.ts));
   }
   const arr = all.slice(-renderLimit);
+  const bintang = new Set(loadStarred().map((x) => x.id));
   const sidik = arr.map((m) => m.id + ":" + (m.status || "") + ":" +
-    (m.ts <= readUpTo ? "1" : "0") + ":" + (m.reactions || []).join("")).join("|") +
+    (m.ts <= readUpTo ? "1" : "0") + ":" + (m.reactions || []).join("") +
+    (bintang.has(m.id) ? ":★" : "")).join("|") +
     "#" + renderLimit + "#" + partnerLabel();
   if (sidik === render.sidikTerakhir && inner.children.length) return;
   render.sidikTerakhir = sidik;
@@ -1553,7 +1597,8 @@ function render(keepScroll = true) {
     }
     const mine = m.from === clientId;
     const sig = [m.status || "", m.ts <= readUpTo ? "dibaca" : "",
-      (m.reactions || []).join(""), prev && prev.from === m.from ? "sama" : "beda",
+      (m.reactions || []).join(""), bintang.has(m.id) ? "★" : "",
+      prev && prev.from === m.from ? "sama" : "beda",
       partnerLabel()].join("|");
     const lama = barisLama.get(m.id);
     if (lama && lama.dataset.sig === sig && !m.system) {
@@ -1766,7 +1811,7 @@ function render(keepScroll = true) {
       row.append(rx);
     }
     const meta = document.createElement("div"); meta.className = "meta";
-    let label = fmtTime(m.ts);
+    let label = (bintang.has(m.id) ? "★ " : "") + fmtTime(m.ts);
     if (mine) {
       if (m.status === "antre") label += " · menunggu koneksi";
       else if (m.status === "mengirim") label += " · mengirim";
@@ -2648,7 +2693,8 @@ $("notifBtn").addEventListener("click", async () => {
 $("clearBtn").addEventListener("click", () => {
   if (!confirm("Hapus riwayat chat di perangkat ini? Di perangkat dia tetap ada.")) return;
   localStorage.setItem("duan:cleared:" + roomId, String(Date.now()));
-  messages.clear(); localStorage.removeItem(storeKey()); render(false);
+  messages.clear(); localStorage.removeItem(storeKey());
+  localStorage.removeItem(starredKey()); render(false);
   toast("riwayat di perangkat ini dihapus. di perangkat dia tetap ada");
   $("settings").close();
 });
@@ -2664,6 +2710,7 @@ $("replyCancel").addEventListener("click", clearReply);
 function openActions(m) {
   actionMsg = m;
   $("actCopy").hidden = !m.text;
+  $("actStar").textContent = isStarred(m.id) ? "Hapus bintang" : "Beri bintang";
   $("msgActions").showModal();
 }
 for (const e of ["❤️","🩷","😂","🥺","😘","👍"]) {
@@ -2695,6 +2742,14 @@ $("actCopy").addEventListener("click", async () => {
   if (actionMsg && actionMsg.text) {
     try { await navigator.clipboard.writeText(actionMsg.text); toast("teks tersalin"); } catch {}
   }
+  $("msgActions").close();
+});
+$("actStar").addEventListener("click", () => {
+  if (!actionMsg) return;
+  const kini = toggleStar(actionMsg);
+  toast(kini === null ? "bintang sudah 200, hapus yang lama dulu di pengaturan"
+    : kini ? "pesan diberi bintang, lihat di pengaturan" : "bintang dihapus");
+  render();
   $("msgActions").close();
 });
 $("actClose").addEventListener("click", () => $("msgActions").close());
@@ -3307,6 +3362,65 @@ async function handleCallSignal(obj) {
       callState === "ringing" ? "tak-terjawab" : "selesai");
   }
 }
+function renderStarred() {
+  const box = $("starredList"); box.replaceChildren();
+  const arr = loadStarred().sort((a, b) => b.ts - a.ts);
+  if (!arr.length) {
+    const d = document.createElement("p"); d.className = "note";
+    d.textContent = "belum ada pesan berbintang. tekan lama pesan penting, lalu pilih Beri bintang.";
+    box.append(d); return;
+  }
+  for (const x of arr) {
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:6px;align-items:stretch";
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "menuitem";
+    b.style.cssText = "flex:1;text-align:left";
+    const tx = document.createElement("span");
+    tx.textContent = "★ " + x.text;
+    const sm = document.createElement("small");
+    sm.textContent = (x.from === clientId ? myName : partnerLabel()) + " · " +
+      fmtDay(x.ts) + " " + fmtTime(x.ts) +
+      (messages.has(x.id) ? "" : " · pesan asli sudah tidak ada di riwayat perangkat ini");
+    tx.append(sm); b.append(tx);
+    b.addEventListener("click", () => {
+      if (!messages.has(x.id)) { toast("pesan aslinya sudah tidak ada di riwayat perangkat ini"); return; }
+      $("starredDlg").close();
+      const all = [...messages.values()].sort((a, c) => a.ts - c.ts);
+      const idx = all.findIndex((m) => m.id === x.id);
+      renderLimit = Math.max(30, all.length - idx + 10);
+      render();
+      const el = inner.querySelector('[data-msg-id="' + x.id + '"]');
+      if (el) {
+        el.scrollIntoView({ block: "center" });
+        el.style.transition = "background .3s";
+        el.style.background = "var(--accent-soft)";
+        setTimeout(() => { el.style.background = ""; }, 1600);
+      }
+    });
+    const del = document.createElement("button");
+    del.type = "button"; del.className = "btn ghost";
+    del.textContent = "Hapus";
+    del.setAttribute("aria-label", "Hapus bintang pesan ini");
+    del.addEventListener("click", () => {
+      saveStarred(loadStarred().filter((y) => y.id !== x.id));
+      renderStarred(); render();
+    });
+    row.append(b, del);
+    box.append(row);
+  }
+}
+$("starredClearAll").addEventListener("click", () => {
+  if (!loadStarred().length) { toast("belum ada bintang"); return; }
+  if (!confirm("Hapus semua pesan berbintang di perangkat ini?")) return;
+  saveStarred([]);
+  renderStarred(); render();
+  toast("semua bintang dihapus");
+});
+$("starredBtn").addEventListener("click", () => {
+  renderStarred();
+  $("starredDlg").showModal();
+});
 $("searchBtn").addEventListener("click", () => {
   $("searchDlg").showModal();
   $("searchInput").value = ""; $("searchResults").replaceChildren();
