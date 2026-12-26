@@ -95,6 +95,13 @@ header.bar{
   border-bottom:1px solid var(--line);
 }
 .banner.show{display:block}
+.pinbar{display:none;align-items:center;gap:4px;max-height:56px;padding:4px 8px 4px 16px;
+  background:var(--accent-soft);color:var(--ink);border-bottom:1px solid var(--line);font-size:.9rem}
+.pinbar.show{display:flex}
+.pinbar .pintext{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  text-align:left;background:none;border:0;color:inherit;font:inherit;padding:12px 0;cursor:pointer}
+.pinbar .pinx{flex:none;width:44px;height:44px;min-width:44px;min-height:44px;background:none;
+  border:0;color:inherit;font-size:1.1rem;cursor:pointer}
 
 main.thread{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:20px 16px 12px;scroll-behavior:smooth;
   background-color:var(--surface)}
@@ -839,6 +846,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
       </button>
     </header>
     <div class="banner" id="banner" role="status"></div>
+    <div class="pinbar" id="pinBar"><button type="button" class="pintext" id="pinText"></button><button type="button" class="pinx" id="pinX" aria-label="Lepas sematan">×</button></div>
 
     <main class="thread" id="thread" aria-live="polite" aria-label="Pesan">
       <div class="thread-inner" id="threadInner">
@@ -1044,6 +1052,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn" id="actReply">Balas pesan ini</button>
     <button class="btn ghost" id="actCopy">Salin teks</button>
     <button class="btn ghost" id="actStar">Beri bintang</button>
+    <button class="btn ghost" id="actPin">Sematkan pesan</button>
     <button class="btn ghost" id="actClose">Tutup</button>
   </div>
 </dialog>
@@ -1528,6 +1537,45 @@ function toggleStar(m) {
   return true;
 }
 
+/* ---------- pesan tersemat, lokal di perangkat ini saja ---------- */
+// Satu sematan per ruangan; tidak pernah dikirim ke server atau pasangan.
+const pinnedKey = () => "duan:pinned:" + roomId;
+function loadPinned() {
+  try {
+    const p = JSON.parse(localStorage.getItem(pinnedKey()) || "null");
+    return p && p.id ? p : null;
+  } catch { return null; }
+}
+function renderPinned() {
+  let p = loadPinned();
+  if (p && historyLoaded && !messages.has(p.id)) {
+    localStorage.removeItem(pinnedKey()); p = null;
+  }
+  $("pinBar").classList.toggle("show", !!p);
+  if (p) $("pinText").textContent = "📌 Disematkan di perangkat ini: " + (p.text || "");
+}
+function unpin() {
+  localStorage.removeItem(pinnedKey());
+  renderPinned();
+  toast("Sematan dilepas dari perangkat ini.");
+}
+$("pinX").addEventListener("click", (e) => { e.stopPropagation(); unpin(); });
+$("pinBar").addEventListener("click", () => {
+  const p = loadPinned();
+  if (!p || !messages.has(p.id)) { renderPinned(); return; }
+  const all = [...messages.values()].sort((a, b) => a.ts - b.ts);
+  const idx = all.findIndex((m) => m.id === p.id);
+  renderLimit = Math.max(30, all.length - idx + 10);
+  render();
+  const el = inner.querySelector('[data-msg-id="' + p.id + '"]');
+  if (el) {
+    el.scrollIntoView({ block: "center" });
+    el.style.transition = "background .3s";
+    el.style.background = "var(--accent-soft)";
+    setTimeout(() => { el.style.background = ""; }, 1600);
+  }
+});
+
 /* ---------- render ---------- */
 const thread = $("thread"), inner = $("threadInner");
 function nearBottom() { return thread.scrollHeight - thread.scrollTop - thread.clientHeight < 160; }
@@ -1553,6 +1601,7 @@ thread.addEventListener("scroll", () => {
 $("newPill").addEventListener("click", () => scrollBottom());
 
 function render(keepScroll = true) {
+  renderPinned();
   if (!keepScroll) renderLimit = 30;
   const oldTop = thread.scrollTop;
   const all = [...messages.values()].sort((a,b) => a.ts-b.ts || a.id.localeCompare(b.id));
@@ -2763,7 +2812,7 @@ $("clearBtn").addEventListener("click", () => {
   if (!confirm("Hapus riwayat chat di perangkat ini? Di perangkat dia tetap ada.")) return;
   localStorage.setItem("duan:cleared:" + roomId, String(Date.now()));
   messages.clear(); localStorage.removeItem(storeKey());
-  localStorage.removeItem(starredKey()); clearAllDrafts(); input.value = ""; autogrow(); render(false);
+  localStorage.removeItem(starredKey()); localStorage.removeItem(pinnedKey()); clearAllDrafts(); input.value = ""; autogrow(); render(false);
   toast("riwayat di perangkat ini dihapus. di perangkat dia tetap ada");
   $("settings").close();
 });
@@ -2780,6 +2829,7 @@ function openActions(m) {
   actionMsg = m;
   $("actCopy").hidden = !m.text;
   $("actStar").textContent = isStarred(m.id) ? "Hapus bintang" : "Beri bintang";
+  $("actPin").textContent = loadPinned()?.id === m.id ? "Lepas sematan" : "Sematkan pesan";
   $("msgActions").showModal();
 }
 for (const e of ["❤️","🩷","😂","🥺","😘","👍"]) {
@@ -2819,6 +2869,23 @@ $("actStar").addEventListener("click", () => {
   toast(kini === null ? "bintang sudah 200, hapus yang lama dulu di pengaturan"
     : kini ? "pesan diberi bintang, lihat di pengaturan" : "bintang dihapus");
   render();
+  $("msgActions").close();
+});
+$("actPin").addEventListener("click", () => {
+  if (!actionMsg) return;
+  const lama = loadPinned();
+  if (lama && lama.id === actionMsg.id) {
+    unpin();
+  } else {
+    if (lama && !confirm("Sudah ada pesan tersemat di ruangan ini. Ganti sematan lama dengan pesan ini?")) return;
+    try {
+      localStorage.setItem(pinnedKey(), JSON.stringify(
+        { id: actionMsg.id, ts: actionMsg.ts, from: actionMsg.from, text: starLabel(actionMsg) }));
+    } catch {}
+    renderPinned();
+    toast(lama ? "Sematan diganti. Sematan lama sudah dilepas."
+      : "Disematkan di perangkat ini. Pasanganmu tidak melihat sematan ini.");
+  }
   $("msgActions").close();
 });
 $("actClose").addEventListener("click", () => $("msgActions").close());
