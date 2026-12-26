@@ -1079,7 +1079,20 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn ghost" id="actCopy">Salin teks</button>
     <button class="btn ghost" id="actStar">Beri bintang</button>
     <button class="btn ghost" id="actPin">Sematkan pesan</button>
+    <button class="btn ghost" id="actRemind">🔔 Ingatkan saya</button>
     <button class="btn ghost" id="actClose">Tutup</button>
+  </div>
+</dialog>
+
+<dialog id="remindDlg" aria-label="Pengingat pesan">
+  <h2>pengingat pesan</h2>
+  <p class="note">Pengingat lokal di perangkat ini saja, tanpa AI, tidak terkirim ke pasangan. Kalau halaman tertutup saat waktunya tiba, pengingat tampil sebagai terlambat saat halaman dibuka lagi.</p>
+  <div class="stack" style="margin-top:14px">
+    <button class="btn" data-remind="3600000">1 jam lagi</button>
+    <button class="btn ghost" data-remind="10800000">3 jam lagi</button>
+    <button class="btn ghost" data-remind="besok">Besok 08.00</button>
+    <button class="btn ghost danger" id="remindCancel" hidden>Batalkan pengingat</button>
+    <button class="btn ghost" id="remindClose">Tutup</button>
   </div>
 </dialog>
 
@@ -1593,6 +1606,54 @@ function loadPinned() {
     return p && p.id ? p : null;
   } catch { return null; }
 }
+/* ---------- pengingat pesan, lokal di perangkat ini saja ---------- */
+// Satu pengingat aktif per pesan, maks 50 per ruangan; tidak pernah
+// dikirim ke server atau pasangan, tanpa AI.
+const remindersKey = () => "duan:reminders:" + roomId;
+function loadReminders() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(remindersKey()) || "[]");
+    return Array.isArray(arr) ? arr.filter((x) => x && x.id && x.at > 0) : [];
+  } catch { return []; }
+}
+function saveReminders(arr) {
+  try { localStorage.setItem(remindersKey(), JSON.stringify(arr.slice(-50))); } catch {}
+}
+function reminderFor(id) { return loadReminders().find((x) => x.id === id) || null; }
+function fmtReminder(at) {
+  const d = new Date(at), now = new Date();
+  const jam = d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+  if (d.toDateString() === now.toDateString()) return jam;
+  const besok = new Date(now); besok.setDate(now.getDate() + 1);
+  if (d.toDateString() === besok.toDateString()) return "besok " + jam;
+  return d.toLocaleDateString("id-ID", { day: "numeric", month: "short" }) + " " + jam;
+}
+function checkReminders() {
+  const arr = loadReminders();
+  if (!arr.length) return;
+  const now = Date.now();
+  const due = arr.filter((x) => x.at <= now);
+  if (!due.length) return;
+  saveReminders(arr.filter((x) => x.at > now));
+  for (const r of due) {
+    const terlambat = now - r.at > 5 * 60000;
+    const asliAda = messages.has(r.id);
+    const isi = !asliAda && historyLoaded
+      ? "Pesan asli sudah tidak ada di riwayat perangkat ini."
+      : (r.text || "Ada pesan yang kamu tandai.");
+    toast((terlambat ? "🔔 Pengingat terlambat: " : "🔔 Pengingat: ") + isi);
+    if ("Notification" in window && Notification.permission === "granted") {
+      try {
+        new Notification("Pengingat Duan", {
+          body: pinAktif() ? "Ada pesan yang kamu tandai" : isi.slice(0, 120),
+        });
+      } catch {}
+    }
+  }
+  render();
+}
+setInterval(checkReminders, 30000);
+checkReminders();
 function renderPinned() {
   let p = loadPinned();
   if (p && historyLoaded && !messages.has(p.id)) {
@@ -1660,9 +1721,10 @@ function render(keepScroll = true) {
   }
   const arr = all.slice(-renderLimit);
   const bintang = new Set(loadStarred().map((x) => x.id));
+  const pengingat = new Map(loadReminders().map((x) => [x.id, x.at]));
   const sidik = arr.map((m) => m.id + ":" + (m.status || "") + ":" +
     (m.ts <= readUpTo ? "1" : "0") + ":" + (m.reactions || []).join("") +
-    (bintang.has(m.id) ? ":★" : "")).join("|") +
+    (bintang.has(m.id) ? ":★" : "") + (pengingat.has(m.id) ? ":🔔" + pengingat.get(m.id) : "")).join("|") +
     "#" + renderLimit + "#" + partnerLabel();
   if (sidik === render.sidikTerakhir && inner.children.length) return;
   render.sidikTerakhir = sidik;
@@ -1694,7 +1756,7 @@ function render(keepScroll = true) {
     }
     const mine = m.from === clientId;
     const sig = [m.status || "", m.ts <= readUpTo ? "dibaca" : "",
-      (m.reactions || []).join(""), bintang.has(m.id) ? "★" : "",
+      (m.reactions || []).join(""), bintang.has(m.id) ? "★" : "", pengingat.has(m.id) ? "🔔" + pengingat.get(m.id) : "",
       prev && prev.from === m.from ? "sama" : "beda",
       partnerLabel()].join("|");
     const lama = barisLama.get(m.id);
@@ -1908,7 +1970,8 @@ function render(keepScroll = true) {
       row.append(rx);
     }
     const meta = document.createElement("div"); meta.className = "meta";
-    let label = (bintang.has(m.id) ? "★ " : "") + fmtTime(m.ts);
+    let label = (bintang.has(m.id) ? "★ " : "") + fmtTime(m.ts) +
+      (pengingat.has(m.id) ? " · 🔔 " + fmtReminder(pengingat.get(m.id)) : "");
     if (mine) {
       if (m.status === "antre") label += " · menunggu koneksi";
       else if (m.status === "mengirim") label += " · mengirim";
@@ -2859,7 +2922,7 @@ $("clearBtn").addEventListener("click", () => {
   if (!confirm("Hapus riwayat chat di perangkat ini? Di perangkat dia tetap ada.")) return;
   localStorage.setItem("duan:cleared:" + roomId, String(Date.now()));
   messages.clear(); localStorage.removeItem(storeKey());
-  localStorage.removeItem(starredKey()); localStorage.removeItem(pinnedKey()); clearAllDrafts(); input.value = ""; autogrow(); render(false);
+  localStorage.removeItem(starredKey()); localStorage.removeItem(pinnedKey()); localStorage.removeItem(remindersKey()); clearAllDrafts(); input.value = ""; autogrow(); render(false);
   toast("riwayat di perangkat ini dihapus. di perangkat dia tetap ada");
   $("settings").close();
 });
@@ -2877,6 +2940,8 @@ function openActions(m) {
   $("actCopy").hidden = !m.text;
   $("actStar").textContent = isStarred(m.id) ? "Hapus bintang" : "Beri bintang";
   $("actPin").textContent = loadPinned()?.id === m.id ? "Lepas sematan" : "Sematkan pesan";
+  const pengingatAda = reminderFor(m.id);
+  $("actRemind").textContent = pengingatAda ? "🔔 Pengingat " + fmtReminder(pengingatAda.at) : "🔔 Ingatkan saya";
   $("msgActions").showModal();
 }
 for (const e of ["❤️","🩷","😂","🥺","😘","👍"]) {
@@ -2935,6 +3000,38 @@ $("actPin").addEventListener("click", () => {
   }
   $("msgActions").close();
 });
+$("actRemind").addEventListener("click", () => {
+  if (!actionMsg) return;
+  $("remindCancel").hidden = !reminderFor(actionMsg.id);
+  $("msgActions").close();
+  $("remindDlg").showModal();
+});
+for (const b of document.querySelectorAll("[data-remind]")) {
+  b.addEventListener("click", () => {
+    if (!actionMsg) return;
+    let at;
+    if (b.dataset.remind === "besok") {
+      const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0);
+      at = d.getTime();
+    } else at = Date.now() + Number(b.dataset.remind);
+    const arr = loadReminders().filter((x) => x.id !== actionMsg.id);
+    if (arr.length >= 50) { toast("pengingat sudah 50, batalkan yang lama dulu"); return; }
+    arr.push({ id: actionMsg.id, at, text: starLabel(actionMsg) });
+    saveReminders(arr);
+    $("remindDlg").close();
+    toast("🔔 Diingatkan " + fmtReminder(at) + ". Pengingat lokal di perangkat ini saja, tidak terkirim ke pasangan." +
+      (("Notification" in window && Notification.permission === "granted") ? "" : " Notifikasi mati, pengingat hanya di aplikasi."));
+    render();
+  });
+}
+$("remindCancel").addEventListener("click", () => {
+  if (!actionMsg) return;
+  saveReminders(loadReminders().filter((x) => x.id !== actionMsg.id));
+  $("remindDlg").close();
+  toast("Pengingat dibatalkan");
+  render();
+});
+$("remindClose").addEventListener("click", () => $("remindDlg").close());
 $("actClose").addEventListener("click", () => $("msgActions").close());
 inner.addEventListener("contextmenu", (e) => {
   const row = e.target.closest(".row[data-msg-id]");
