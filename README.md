@@ -18,8 +18,17 @@ Duan has no AI at all. There is no chatbot and no assistant reading along. The s
 - End-to-end encryption: messages are encrypted with AES-GCM 256-bit on the sender's device and opened only on the recipient's device. The room key lives in the URL fragment (`#k=...`) and is never sent to the server.
 - Voice and video calls over WebRTC directly between devices, with chat usable during the call.
 - Offline queue: messages sent while disconnected are delivered automatically when the connection returns.
+- Link backup: Settings can download a backup file holding your room links and restore from that file later, entirely on your device. Anyone holding the file can enter, so keep it like a room key.
 - Self-hosted: the server is your own Cloudflare Worker, Durable Object, and R2 bucket.
 - Photos, stickers, voice notes, files, reactions, replies, chat search, typing and read indicators, online status, wallpaper, light and dark themes, and optional push notifications with your own VAPID keys.
+
+## Measured size
+
+Measured from this repository on 26 December 2026: the chat page
+(`public/index.html`) is 232,950 bytes, 51,921 bytes with gzip -9; the
+whole `public/` folder including fonts, stickers, and icons is
+881,062 bytes. The chat page is a single HTML file with no build step
+and no framework runtime to download.
 
 ## Deploy in one click
 

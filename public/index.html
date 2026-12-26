@@ -926,6 +926,10 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <p class="note">Nama dia sekarang: <b id="partnerNameNote">-</b>. Nama dia cuma bisa diganti dari pengaturan di hp dia sendiri, begitu juga namamu cuma dari sini. Foto profil dan wallpaper berlaku bersama, diganti satu orang berubah di dua hp.</p>
     <button class="btn" id="copyInviteBtn">Salin link buat dia</button>
     <button class="btn ghost" id="copyMineBtn">Salin link saya</button>
+    <button class="btn ghost" id="backupLinkBtn">Unduh cadangan link ruangan</button>
+    <button class="btn ghost" id="restoreLinkBtn">Pulihkan dari file cadangan</button>
+    <input type="file" id="restoreLinkInput" accept=".txt,.json,text/plain,application/json" class="sr" aria-label="Pilih file cadangan link ruangan">
+    <p class="note">File cadangan ini berisi link ruanganmu. Siapa pun yang punya file ini bisa masuk, jadi simpan seperti kunci ruangan dan jangan dibagikan. Cadangan cuma dibuat dan dibaca di perangkat ini, tidak dikirim ke server.</p>
     <p class="note">Sesi tersimpan di perangkat ini. Besok buka alamat webnya saja tanpa link pun tetap masuk ruangan yang sama sebagai kamu. Link saya buat pindah perangkat.</p>
     <label>Nada dering panggilan, yang kenceng</label>
     <div id="ringList" style="display:grid;gap:8px"></div>
@@ -1331,6 +1335,57 @@ async function copyInvite() {
     document.execCommand("copy"); ta.remove(); toast("link undangan tersalin");
   }
 }
+
+const myLink = () => {
+  const base = location.origin + location.pathname + "#k=" + b64url(keyBytes);
+  return myRole ? base + "&u=" + myRole : base;
+};
+async function copyText(text, okMsg) {
+  try { await navigator.clipboard.writeText(text); toast(okMsg); }
+  catch {
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.append(ta); ta.select();
+    document.execCommand("copy"); ta.remove(); toast(okMsg);
+  }
+}
+function downloadLinkBackup() {
+  if (!keyBytes) { toast("ruangan belum siap, tunggu sebentar ya"); return; }
+  const isi = [
+    "Cadangan link ruangan Duan",
+    "",
+    "File ini berisi link ruanganmu. Siapa pun yang punya file ini bisa masuk,",
+    "jadi simpan seperti kunci ruangan dan jangan dibagikan.",
+    "",
+    "Link saya:",
+    myLink(),
+    "",
+    "Link buat dia:",
+    inviteLink(),
+    "",
+  ].join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([isi], { type: "text/plain" }));
+  a.download = "duan-cadangan-link.txt";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast("cadangan link terunduh, simpan baik-baik ya");
+}
+async function restoreLinkBackup(file) {
+  if (!file || file.size > 65536) { toast("file cadangan tidak kebaca"); return; }
+  const teks = await file.text();
+  const cocok = teks.match(/https?:\/\/[^\s"']+#k=[A-Za-z0-9_-]+(?:&u=(?:aku|pasangan))?/);
+  if (!cocok) { toast("link ruangan tidak ketemu di file itu"); return; }
+  if (!confirm("Buka ruangan dari file cadangan ini? Kamu akan pindah ke ruangan di file itu.")) return;
+  location.href = cocok[0];
+  location.reload();
+}
+$("copyInviteBtn").addEventListener("click", copyInvite);
+$("copyMineBtn").addEventListener("click", () => copyText(myLink(), "link saya tersalin"));
+$("menuCopyInvite").addEventListener("click", copyInvite);
+$("menuCopyMine").addEventListener("click", () => copyText(myLink(), "link saya tersalin"));
+$("backupLinkBtn").addEventListener("click", downloadLinkBackup);
+$("restoreLinkBtn").addEventListener("click", () => $("restoreLinkInput").click());
+$("restoreLinkInput").addEventListener("change", (e) => restoreLinkBackup(e.target.files[0]));
 
 /* ---------- state chat ---------- */
 const messages = new Map();
