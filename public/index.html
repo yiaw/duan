@@ -95,6 +95,12 @@ header.bar{
   border-bottom:1px solid var(--line);
 }
 .banner.show{display:block}
+.pinlock{position:fixed;inset:0;z-index:90;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px}
+.pinlock[hidden]{display:none}
+.pinlock .kartu{width:min(360px,100%);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:24px;display:grid;gap:12px;text-align:center}
+.pinlock input{text-align:center;font-size:1.6rem;letter-spacing:.35em;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface2);width:100%}
+body.terkunci .app{visibility:hidden}
+body.pratinjau-buram .app{filter:blur(18px)}
 .pinbar{display:none;align-items:center;gap:4px;max-height:56px;padding:4px 8px 4px 16px;
   background:var(--accent-soft);color:var(--ink);border-bottom:1px solid var(--line);font-size:.9rem}
 .pinbar.show{display:flex}
@@ -926,6 +932,19 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
   </div>
 </dialog>
 
+<div class="pinlock" id="pinLock" hidden role="dialog" aria-modal="true" aria-labelledby="pinLockTitle">
+  <div class="kartu">
+    <h2 id="pinLockTitle">terkunci</h2>
+    <p class="note" id="pinLockNote">Masukkan PIN buat membuka chat di perangkat ini.</p>
+    <label class="sr" for="pinInput">PIN 4 sampai 6 digit</label>
+    <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]*">
+    <p class="note" id="pinLockError" role="alert"></p>
+    <button class="btn" id="pinSubmitBtn">Buka</button>
+    <button class="btn ghost" id="pinCancelBtn" hidden>Batal</button>
+    <button class="btn ghost danger" id="pinForgotBtn">Lupa PIN</button>
+  </div>
+</div>
+
 <dialog id="settings" class="page" aria-labelledby="settingsTitle">
   <div class="pagehead">
     <button type="button" class="backbtn" data-back="settings" aria-label="Kembali">←</button>
@@ -948,6 +967,10 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn ghost" id="copyMineBtn">Salin link saya</button>
     <button class="btn ghost" id="hematDataBtn" aria-pressed="false">Hemat data: mati</button>
     <p class="note">Hemat data bikin foto yang kamu kirim lebih kecil, dan foto yang masuk tidak diunduh otomatis sampai kamu ketuk. Ukuran fotonya ditampilkan dulu sebelum unduh, jadi kuota yang keluar ketahuan.</p>
+    <button class="btn ghost" id="pinLockBtn">Kunci PIN: mati</button>
+    <button class="btn ghost" id="pinNowBtn" hidden>Kunci sekarang</button>
+    <button class="btn ghost" id="pinOffBtn" hidden>Matikan kunci PIN</button>
+    <p class="note">Kunci PIN 4-6 digit cuma gerbang layar di perangkat ini, bukan enkripsi baru: orang yang bisa menyalin data browser perangkat ini tetap bisa membaca isi lokalnya. PIN tidak disimpan apa adanya (hash lambat bersalt di perangkat ini saja, tidak ke server, tidak ke dia). Lupa PIN tidak bisa dipulihkan; jalan keluarnya hapus data lokal lalu masuk lagi pakai link ruangan. Selama kunci nyala, notifikasi tidak menampilkan isi pesan.</p>
     <button class="btn ghost" id="starredBtn">Pesan berbintang</button>
     <p class="note">Tekan lama pesan lalu pilih Beri bintang buat menyimpan pesan penting. Daftarnya cuma di perangkat ini, tidak terkirim ke dia, dan ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <button class="btn ghost" id="exportChatBtn">Ekspor riwayat chat (.txt)</button>
@@ -2040,7 +2063,7 @@ async function handleSealed(data, isHistory = false) {
       if (document.hidden) {
         unread++; document.title = "(" + unread + ") Duan";
         if (Notification.permission === "granted") {
-          try { new Notification(partner.name || "dia", { body: (obj.text || (obj.imgId ? "mengirim foto" : "mengirim stiker")).slice(0,120) }); } catch {}
+          try { new Notification(partner.name || "dia", { body: pinAktif() ? "Ada pesan baru buatmu" : (obj.text || (obj.imgId ? "mengirim foto" : "mengirim stiker")).slice(0,120) }); } catch {}
         }
       } else sendRead();
     }
@@ -4087,6 +4110,170 @@ function askRoomGuard(incomingRole, savedRole, sameRoom) {
     dlg.showModal();
   });
 }
+
+/* ---------- kunci PIN lokal (gerbang layar, bukan enkripsi) ---------- */
+function pinAktif() { try { return !!localStorage.getItem("duan:pinLock"); } catch { return false; } }
+let pinMode = "buka"; // buka | buat | ulangi | ganti-cek | mati-cek
+let pinBaru = "";
+let pinTerkunci = false;
+let pinSembunyiSejak = 0;
+function pinB64(bytes) { let t = ""; for (const b of bytes) t += String.fromCharCode(b); return btoa(t); }
+function pinDariB64(t) { return Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); }
+async function pinHash(pin, salt, iter) {
+  const kunci = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt, iterations: iter }, kunci, 256);
+  return new Uint8Array(bits);
+}
+async function pinCocok(pin) {
+  try {
+    const d = JSON.parse(localStorage.getItem("duan:pinLock") || "null");
+    if (!d || !d.salt || !d.hash) return false;
+    const hasil = await pinHash(pin, pinDariB64(d.salt), d.iter || 150000);
+    const simpan = pinDariB64(d.hash);
+    if (hasil.length !== simpan.length) return false;
+    let beda = 0;
+    for (let i = 0; i < hasil.length; i++) beda |= hasil[i] ^ simpan[i];
+    return beda === 0;
+  } catch { return false; }
+}
+function pinPercobaan() {
+  try { return JSON.parse(localStorage.getItem("duan:pinAttempts") || '{"n":0,"until":0}'); }
+  catch { return { n: 0, until: 0 }; }
+}
+function pinSalahCatat() {
+  const a = pinPercobaan(); a.n += 1;
+  // jeda bertingkat tersimpan: 5x salah 30 detik, 10x 5 menit,
+  // sesudahnya dobel sampai maks 30 menit (masukan Thor/Lodurr)
+  if (a.n >= 5) {
+    const tingkat = a.n < 10 ? 30000 : Math.min(300000 * 2 ** (a.n - 10), 1800000);
+    a.until = Date.now() + tingkat;
+  }
+  try { localStorage.setItem("duan:pinAttempts", JSON.stringify(a)); } catch {}
+  return a;
+}
+function pinTampil(judul, catatan, tombol, bolehBatal) {
+  $("pinLockTitle").textContent = judul;
+  $("pinLockNote").textContent = catatan;
+  $("pinSubmitBtn").textContent = tombol;
+  $("pinCancelBtn").hidden = !bolehBatal;
+  $("pinForgotBtn").hidden = bolehBatal;
+  $("pinLockError").textContent = "";
+  $("pinInput").value = "";
+  $("pinLock").hidden = false;
+  setTimeout(() => $("pinInput").focus(), 60);
+}
+function pinKunci() {
+  if (!pinAktif()) return;
+  pinMode = "buka"; pinTerkunci = true;
+  document.body.classList.add("terkunci");
+  pinTampil("terkunci", "Masukkan PIN buat membuka chat di perangkat ini.", "Buka", false);
+}
+function pinBukaLayar() {
+  pinTerkunci = false;
+  document.body.classList.remove("terkunci", "pratinjau-buram");
+  $("pinLock").hidden = true;
+  $("pinInput").value = "";
+}
+function segarkanPinBtn() {
+  const nyala = pinAktif();
+  $("pinLockBtn").textContent = nyala ? "Kunci PIN: nyala, ganti PIN" : "Kunci PIN: mati, buat PIN";
+  $("pinNowBtn").hidden = !nyala;
+  $("pinOffBtn").hidden = !nyala;
+}
+async function pinSimpan(pin) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iter = 150000;
+  const hash = await pinHash(pin, salt, iter);
+  localStorage.setItem("duan:pinLock", JSON.stringify({ salt: pinB64(salt), hash: pinB64(hash), iter }));
+  try { localStorage.removeItem("duan:pinAttempts"); } catch {}
+  segarkanPinBtn();
+}
+$("pinLockBtn").addEventListener("click", () => {
+  $("settings").close();
+  if (pinAktif()) {
+    pinMode = "ganti-cek";
+    pinTampil("ganti PIN", "Masukkan PIN sekarang dulu.", "Lanjut", true);
+  } else {
+    pinMode = "buat";
+    pinTampil("buat PIN", "PIN 4-6 digit, cuma buat perangkat ini.", "Lanjut", true);
+  }
+});
+$("pinOffBtn").addEventListener("click", () => {
+  $("settings").close();
+  pinMode = "mati-cek";
+  pinTampil("matikan kunci PIN", "Masukkan PIN sekarang buat mematikan kunci.", "Matikan", true);
+});
+$("pinNowBtn").addEventListener("click", () => { $("settings").close(); pinKunci(); });
+$("pinCancelBtn").addEventListener("click", pinBukaLayar);
+$("pinForgotBtn").addEventListener("click", () => {
+  const ketik = prompt("PIN tidak bisa dipulihkan dan chat terkunci tidak bisa dibuka dari sini. Jalan keluarnya hapus data lokal perangkat ini (sesi ruangan, riwayat, draf, PIN), lalu masuk lagi pakai link ruanganmu. Ketik HAPUS buat menghapus:");
+  if (ketik !== "HAPUS") return;
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith("duan:")) localStorage.removeItem(k);
+  } catch {}
+  try { indexedDB.deleteDatabase("duan-sw"); } catch {}
+  location.reload();
+});
+$("pinSubmitBtn").addEventListener("click", async () => {
+  const pin = $("pinInput").value.trim();
+  const err = (t) => { $("pinLockError").textContent = t; $("pinInput").value = ""; $("pinInput").focus(); };
+  if (!/^\d{4,6}$/.test(pin)) { err("PIN harus 4-6 digit angka."); return; }
+  if (pinMode === "buat") {
+    pinBaru = pin; pinMode = "ulangi";
+    pinTampil("ulangi PIN", "Ketik PIN yang sama sekali lagi.", "Simpan PIN", true);
+    return;
+  }
+  if (pinMode === "ulangi") {
+    if (pin !== pinBaru) { pinMode = "buat"; pinBaru = ""; err("PIN ulangan beda, mulai lagi."); pinTampil("buat PIN", "PIN 4-6 digit, cuma buat perangkat ini.", "Lanjut", true); return; }
+    pinBaru = "";
+    await pinSimpan(pin);
+    pinBukaLayar();
+    toast("kunci PIN nyala di perangkat ini");
+    return;
+  }
+  // mode yang memeriksa PIN sekarang: buka / ganti-cek / mati-cek
+  const a = pinPercobaan();
+  if (a.until > Date.now()) {
+    err("Terlalu banyak salah. Coba lagi " + Math.ceil((a.until - Date.now()) / 1000) + " detik lagi.");
+    return;
+  }
+  if (!(await pinCocok(pin))) {
+    const sesudah = pinSalahCatat();
+    err(sesudah.until > Date.now()
+      ? "PIN salah. Tunggu " + Math.ceil((sesudah.until - Date.now()) / 1000) + " detik sebelum coba lagi."
+      : "PIN salah.");
+    return;
+  }
+  try { localStorage.removeItem("duan:pinAttempts"); } catch {}
+  if (pinMode === "ganti-cek") {
+    pinMode = "buat";
+    pinTampil("buat PIN baru", "PIN 4-6 digit, cuma buat perangkat ini.", "Lanjut", true);
+  } else if (pinMode === "mati-cek") {
+    try { localStorage.removeItem("duan:pinLock"); localStorage.removeItem("duan:pinAttempts"); } catch {}
+    segarkanPinBtn();
+    pinBukaLayar();
+    toast("kunci PIN mati");
+  } else {
+    pinBukaLayar();
+  }
+});
+$("pinInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("pinSubmitBtn").click(); });
+document.addEventListener("visibilitychange", () => {
+  if (!pinAktif()) return;
+  if (document.hidden) {
+    pinSembunyiSejak = Date.now();
+    document.body.classList.add("pratinjau-buram");
+  } else {
+    document.body.classList.remove("pratinjau-buram");
+    // kunci otomatis sesudah 1 menit di latar (masukan Lodurr)
+    if (!pinTerkunci && pinSembunyiSejak && Date.now() - pinSembunyiSejak > 60000) pinKunci();
+    pinSembunyiSejak = 0;
+  }
+});
+segarkanPinBtn();
+if (pinAktif()) pinKunci();
+
 (async () => {
   let bytes = keyFromHash();
   let role = roleFromHash();
