@@ -3562,24 +3562,52 @@ $("searchBtn").addEventListener("click", () => {
   $("searchInput").value = ""; $("searchResults").replaceChildren();
   setTimeout(() => $("searchInput").focus(), 60);
 });
-$("searchInput").addEventListener("input", () => {
-  const q = $("searchInput").value.trim().toLowerCase();
-  const box = $("searchResults"); box.replaceChildren();
-  if (q.length < 2) return;
-  const hits = [...messages.values()]
-    .filter((m) => m.text && m.text.toLowerCase().includes(q))
-    .sort((a, b) => b.ts - a.ts).slice(0, 50);
-  if (!hits.length) {
-    const d = document.createElement("p"); d.className = "note";
-    d.textContent = "ga ketemu, coba kata lain";
-    box.append(d); return;
+// Pencarian lokal: huruf besar/kecil dan diakritik diabaikan
+// (cafe ketemu café), cuplikan di sekitar kata yang cocok,
+// hasil dihitung dan dibatasi 50 terbaru. Tidak ke server.
+function foldText(s) {
+  let t = ""; const map = [];
+  for (let i = 0; i < s.length; i++) {
+    const f = s[i].normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    for (const c of f) { t += c; map.push(i); }
   }
-  for (const m of hits) {
+  return { t, map };
+}
+let searchTimer = null;
+$("searchInput").addEventListener("input", () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(runSearch, 150);
+});
+function runSearch() {
+  const q = foldText($("searchInput").value.trim()).t;
+  const box = $("searchResults"); box.replaceChildren();
+  const note = (txt) => {
+    const d = document.createElement("p"); d.className = "note";
+    d.textContent = txt; box.append(d);
+  };
+  if (q.length < 2) {
+    note("ketik minimal 2 huruf. yang dicari pesan yang tersimpan di perangkat ini saja, maksimal 500 terakhir.");
+    return;
+  }
+  const hits = [];
+  for (const m of messages.values()) {
+    const hay = m.text || (m.voice ? "voice note" : m.imgId ? "foto" : m.sticker ? "stiker" : "");
+    if (!hay) continue;
+    const f = foldText(hay);
+    const at = f.t.indexOf(q);
+    if (at >= 0) hits.push({ m, hay, at: f.map[at] });
+  }
+  hits.sort((a, b) => b.m.ts - a.m.ts);
+  if (!hits.length) { note("ga ketemu, coba kata lain"); return; }
+  note(hits.length + " hasil" + (hits.length > 50 ? ", menampilkan 50 terbaru" : ""));
+  for (const { m, hay, at } of hits.slice(0, 50)) {
     const b = document.createElement("button");
     b.type = "button"; b.className = "menuitem";
-    b.style.cssText = "width:100%;text-align:left";
+    b.style.cssText = "width:100%;text-align:left;min-height:44px";
     const tx = document.createElement("span");
-    tx.textContent = m.text.slice(0, 120);
+    const start = Math.max(0, at - 40);
+    tx.textContent = (start > 0 ? "…" : "") + hay.slice(start, start + 120) +
+      (start + 120 < hay.length ? "…" : "");
     const sm = document.createElement("small");
     sm.textContent = (m.from === clientId ? myName : partnerLabel()) + " · " +
       fmtDay(m.ts) + " " + fmtTime(m.ts);
@@ -3600,7 +3628,7 @@ $("searchInput").addEventListener("input", () => {
     });
     box.append(b);
   }
-});
+}
 $("callBtn").addEventListener("click", () => startCall(false));
 $("videoBtn").addEventListener("click", () => startCall(true));
 $("acceptBtn").addEventListener("click", acceptCall);
