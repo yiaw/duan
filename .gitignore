@@ -1,0 +1,16 @@
+node_modules/
+.wrangler/
+.dev.vars
+.env
+.env.*
+!.env.example
+wrangler.jsonc
+*.apk
+*.aab
+*.pem
+*.key
+*token*
+*secret*
+backups/
+target/
+.DS_Store

@@ -1,0 +1,19 @@
+{
+  // Salin jadi wrangler.jsonc, lalu sesuaikan nama resource punyamu.
+  // wrangler.jsonc aslimu jangan di-commit kalau berisi ID resource pribadi.
+  "name": "duan",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-06-01",
+  "assets": { "binding": "ASSETS", "directory": "public" },
+  "durable_objects": {
+    "bindings": [{ "class_name": "ChatRoom", "name": "CHAT_ROOM" }]
+  },
+  "migrations": [{ "new_sqlite_classes": ["ChatRoom"], "tag": "v1" }],
+  "r2_buckets": [{ "binding": "FOTO", "bucket_name": "duan-foto" }],
+  "kv_namespaces": [{ "binding": "CADANGAN", "id": "GANTI_DENGAN_ID_KV_KAMU" }],
+  "version_metadata": { "binding": "CF_VERSION" },
+  "vars": {
+    // Batas waktu pendaftaran kunci ruangan pertama (epoch ms). 0 = tanpa batas.
+    "ENROLL_DEADLINE_MS": "0"
+  }
+}

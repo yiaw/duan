@@ -1,0 +1,29 @@
+[package]
+name = "duan-core"
+version = "0.1.0"
+edition = "2021"
+description = "Inti Rust prototipe aplikasi Duan: turunan ruangan, bukti Ed25519, AES-GCM, codec frame WebSocket. Format persis web/Java yang sudah jalan."
+license = "MIT"
+
+[lib]
+name = "duan_core"
+crate-type = ["rlib", "cdylib"]
+
+[features]
+default = ["jni"]
+jni = ["dep:jni"]
+
+[dependencies]
+aes-gcm = "0.10"
+base64 = "0.22"
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+getrandom = "0.3"
+jni = { version = "0.21", optional = true }
+sha2 = "0.10"
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
