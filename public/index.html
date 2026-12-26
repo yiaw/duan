@@ -971,7 +971,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn ghost" id="pinNowBtn" hidden>Kunci sekarang</button>
     <button class="btn ghost" id="pinAutoBtn" hidden>Kunci otomatis: 1 menit di latar</button>
     <button class="btn ghost" id="pinOffBtn" hidden>Matikan kunci PIN</button>
-    <p class="note">Kunci PIN 4-6 digit cuma gerbang layar di perangkat ini, bukan enkripsi baru: orang yang bisa menyalin data browser perangkat ini tetap bisa membaca isi lokalnya. PIN tidak disimpan apa adanya (hash lambat bersalt di perangkat ini saja, tidak ke server, tidak ke dia). Lupa PIN tidak bisa dipulihkan; jalan keluarnya hapus data lokal lalu masuk lagi pakai link ruangan. Selama kunci nyala, notifikasi tidak menampilkan isi pesan. Durasi kunci otomatis bisa dipilih (segera, 1, 5, 15, atau 30 menit di latar; bawaannya 1 menit) dan cuma tersimpan di perangkat ini. Pilihan segera mengunci tiap kali aplikasi ke latar, kecuali saat pemilih file sedang terbuka.</p>
+    <p class="note">Kunci PIN 4-6 digit cuma gerbang layar di perangkat ini, bukan enkripsi baru: orang yang bisa menyalin data browser perangkat ini tetap bisa membaca isi lokalnya. PIN tidak disimpan apa adanya (hash lambat bersalt di perangkat ini saja, tidak ke server, tidak ke dia). Lupa PIN tidak bisa dipulihkan; jalan keluarnya hapus data lokal lalu masuk lagi pakai link ruangan. Selama kunci nyala, notifikasi tidak menampilkan isi pesan. Durasi kunci otomatis bisa dipilih (segera, 30 detik, 1, 5, 15, atau 30 menit di latar; bawaannya 1 menit) dan cuma tersimpan di perangkat ini. Pilihan segera mengunci tiap kali aplikasi ke latar, kecuali saat pemilih file sedang terbuka.</p>
     <button class="btn ghost" id="starredBtn">Pesan berbintang</button>
     <p class="note">Tekan lama pesan lalu pilih Beri bintang buat menyimpan pesan penting. Daftarnya cuma di perangkat ini, tidak terkirim ke dia, dan ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <button class="btn ghost" id="exportChatBtn">Ekspor riwayat chat (.txt)</button>
@@ -4121,13 +4121,16 @@ let pinSembunyiSejak = 0;
 // Pilihan durasi kunci otomatis (ms di latar). Bawaan 1 menit,
 // perilaku lama tidak berubah; nilai tersimpan yang rusak atau di
 // luar pilihan jatuh ke bawaan, bukan ke yang paling longgar.
-const PIN_AUTO_PILIHAN = [[0, "segera"], [60000, "1 menit"], [300000, "5 menit"], [900000, "15 menit"], [1800000, "30 menit"]];
+const PIN_AUTO_PILIHAN = [[0, "segera"], [30000, "30 detik"], [60000, "1 menit"], [300000, "5 menit"], [900000, "15 menit"], [1800000, "30 menit"]];
 function pinAutoMs() {
   try {
     const mentah = localStorage.getItem("duan:pinAutoLock");
     if (mentah === null || mentah.trim() === "") return 60000;
     const v = Number(mentah);
-    return PIN_AUTO_PILIHAN.some(([ms]) => ms === v) ? v : 60000;
+    if (PIN_AUTO_PILIHAN.some(([ms]) => ms === v)) return v;
+    // nilai rusak ditimpa bawaan aman, PIN tetap nyala (vonis Fulla)
+    try { localStorage.setItem("duan:pinAutoLock", "60000"); } catch {}
+    return 60000;
   } catch { return 60000; }
 }
 function pinAutoLabel(ms) {
@@ -4281,8 +4284,9 @@ $("pinSubmitBtn").addEventListener("click", async () => {
     pinMode = "buat";
     pinTampil("buat PIN baru", "PIN 4-6 digit, cuma buat perangkat ini.", "Lanjut", true);
   } else if (pinMode === "mati-cek") {
-    // durasi ikut direset: PIN dinyalakan lagi mulai dari bawaan 1 menit
-    try { localStorage.removeItem("duan:pinLock"); localStorage.removeItem("duan:pinAttempts"); localStorage.removeItem("duan:pinAutoLock"); } catch {}
+    // durasi pilihan tetap tersimpan dan tampil lagi saat PIN
+    // dinyalakan ulang, bisa diubah dari pengaturan (vonis Fulla)
+    try { localStorage.removeItem("duan:pinLock"); localStorage.removeItem("duan:pinAttempts"); } catch {}
     segarkanPinBtn();
     pinBukaLayar();
     toast("kunci PIN mati");
