@@ -969,8 +969,9 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <p class="note">Hemat data bikin foto yang kamu kirim lebih kecil, dan foto yang masuk tidak diunduh otomatis sampai kamu ketuk. Ukuran fotonya ditampilkan dulu sebelum unduh, jadi kuota yang keluar ketahuan.</p>
     <button class="btn ghost" id="pinLockBtn">Kunci PIN: mati</button>
     <button class="btn ghost" id="pinNowBtn" hidden>Kunci sekarang</button>
+    <button class="btn ghost" id="pinAutoBtn" hidden>Kunci otomatis: 1 menit di latar</button>
     <button class="btn ghost" id="pinOffBtn" hidden>Matikan kunci PIN</button>
-    <p class="note">Kunci PIN 4-6 digit cuma gerbang layar di perangkat ini, bukan enkripsi baru: orang yang bisa menyalin data browser perangkat ini tetap bisa membaca isi lokalnya. PIN tidak disimpan apa adanya (hash lambat bersalt di perangkat ini saja, tidak ke server, tidak ke dia). Lupa PIN tidak bisa dipulihkan; jalan keluarnya hapus data lokal lalu masuk lagi pakai link ruangan. Selama kunci nyala, notifikasi tidak menampilkan isi pesan.</p>
+    <p class="note">Kunci PIN 4-6 digit cuma gerbang layar di perangkat ini, bukan enkripsi baru: orang yang bisa menyalin data browser perangkat ini tetap bisa membaca isi lokalnya. PIN tidak disimpan apa adanya (hash lambat bersalt di perangkat ini saja, tidak ke server, tidak ke dia). Lupa PIN tidak bisa dipulihkan; jalan keluarnya hapus data lokal lalu masuk lagi pakai link ruangan. Selama kunci nyala, notifikasi tidak menampilkan isi pesan. Durasi kunci otomatis bisa dipilih (segera, 1, 5, 15, atau 30 menit di latar; bawaannya 1 menit) dan cuma tersimpan di perangkat ini. Pilihan segera mengunci tiap kali aplikasi ke latar, kecuali saat pemilih file sedang terbuka.</p>
     <button class="btn ghost" id="starredBtn">Pesan berbintang</button>
     <p class="note">Tekan lama pesan lalu pilih Beri bintang buat menyimpan pesan penting. Daftarnya cuma di perangkat ini, tidak terkirim ke dia, dan ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <button class="btn ghost" id="exportChatBtn">Ekspor riwayat chat (.txt)</button>
@@ -4117,6 +4118,26 @@ let pinMode = "buka"; // buka | buat | ulangi | ganti-cek | mati-cek
 let pinBaru = "";
 let pinTerkunci = false;
 let pinSembunyiSejak = 0;
+// Pilihan durasi kunci otomatis (ms di latar). Bawaan 1 menit,
+// perilaku lama tidak berubah; nilai tersimpan yang rusak atau di
+// luar pilihan jatuh ke bawaan, bukan ke yang paling longgar.
+const PIN_AUTO_PILIHAN = [[0, "segera"], [60000, "1 menit"], [300000, "5 menit"], [900000, "15 menit"], [1800000, "30 menit"]];
+function pinAutoMs() {
+  try {
+    const mentah = localStorage.getItem("duan:pinAutoLock");
+    if (mentah === null || mentah.trim() === "") return 60000;
+    const v = Number(mentah);
+    return PIN_AUTO_PILIHAN.some(([ms]) => ms === v) ? v : 60000;
+  } catch { return 60000; }
+}
+function pinAutoLabel(ms) {
+  const cocok = PIN_AUTO_PILIHAN.find(([m]) => m === ms);
+  return cocok ? cocok[1] : "1 menit";
+}
+let pinPemilihFile = false;
+document.addEventListener("click", (e) => {
+  if (e.target && e.target.matches && e.target.matches('input[type="file"]')) pinPemilihFile = true;
+}, true);
 function pinB64(bytes) { let t = ""; for (const b of bytes) t += String.fromCharCode(b); return btoa(t); }
 function pinDariB64(t) { return Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); }
 async function pinHash(pin, salt, iter) {
@@ -4180,6 +4201,8 @@ function segarkanPinBtn() {
   $("pinLockBtn").textContent = nyala ? "Kunci PIN: nyala, ganti PIN" : "Kunci PIN: mati, buat PIN";
   $("pinNowBtn").hidden = !nyala;
   $("pinOffBtn").hidden = !nyala;
+  $("pinAutoBtn").hidden = !nyala;
+  $("pinAutoBtn").textContent = "Kunci otomatis: " + pinAutoLabel(pinAutoMs()) + (pinAutoMs() === 0 ? "" : " di latar");
 }
 async function pinSimpan(pin) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -4205,6 +4228,14 @@ $("pinOffBtn").addEventListener("click", () => {
   pinTampil("matikan kunci PIN", "Masukkan PIN sekarang buat mematikan kunci.", "Matikan", true);
 });
 $("pinNowBtn").addEventListener("click", () => { $("settings").close(); pinKunci(); });
+$("pinAutoBtn").addEventListener("click", () => {
+  const kini = pinAutoMs();
+  const i = PIN_AUTO_PILIHAN.findIndex(([ms]) => ms === kini);
+  const berikut = PIN_AUTO_PILIHAN[(i + 1) % PIN_AUTO_PILIHAN.length][0];
+  try { localStorage.setItem("duan:pinAutoLock", String(berikut)); } catch {}
+  segarkanPinBtn();
+  toast("kunci otomatis: " + pinAutoLabel(berikut) + (berikut === 0 ? "" : " di latar"));
+});
 $("pinCancelBtn").addEventListener("click", pinBukaLayar);
 $("pinForgotBtn").addEventListener("click", () => {
   const ketik = prompt("PIN tidak bisa dipulihkan dan chat terkunci tidak bisa dibuka dari sini. Jalan keluarnya hapus data lokal perangkat ini (sesi ruangan, riwayat, draf, PIN), lalu masuk lagi pakai link ruanganmu. Ketik HAPUS buat menghapus:");
@@ -4250,7 +4281,8 @@ $("pinSubmitBtn").addEventListener("click", async () => {
     pinMode = "buat";
     pinTampil("buat PIN baru", "PIN 4-6 digit, cuma buat perangkat ini.", "Lanjut", true);
   } else if (pinMode === "mati-cek") {
-    try { localStorage.removeItem("duan:pinLock"); localStorage.removeItem("duan:pinAttempts"); } catch {}
+    // durasi ikut direset: PIN dinyalakan lagi mulai dari bawaan 1 menit
+    try { localStorage.removeItem("duan:pinLock"); localStorage.removeItem("duan:pinAttempts"); localStorage.removeItem("duan:pinAutoLock"); } catch {}
     segarkanPinBtn();
     pinBukaLayar();
     toast("kunci PIN mati");
@@ -4264,10 +4296,14 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     pinSembunyiSejak = Date.now();
     document.body.classList.add("pratinjau-buram");
+    // pilihan segera: kunci begitu ke latar, kecuali pemilih file
+    // yang memang bikin halaman ke latar di tengah alur sendiri
+    if (!pinTerkunci && pinAutoMs() === 0 && !pinPemilihFile) pinKunci();
   } else {
     document.body.classList.remove("pratinjau-buram");
-    // kunci otomatis sesudah 1 menit di latar (masukan Lodurr)
-    if (!pinTerkunci && pinSembunyiSejak && Date.now() - pinSembunyiSejak > 60000) pinKunci();
+    pinPemilihFile = false;
+    const batas = pinAutoMs();
+    if (!pinTerkunci && batas > 0 && pinSembunyiSejak && Date.now() - pinSembunyiSejak > batas) pinKunci();
     pinSembunyiSejak = 0;
   }
 });
