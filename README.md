@@ -21,6 +21,7 @@ Duan has no AI at all. There is no chatbot and no assistant reading along. The s
 - Link backup: Settings can download a backup file holding your room links and restore from that file later, entirely on your device. Anyone holding the file can enter, so keep it like a room key.
 - Message drafts: text you typed but did not send is kept on this device only, per room, and restored when you come back, with a note saying it is a restored draft. Drafts are never sent to the server or your partner, and are deleted once sent, when you clear this device's history, or after 7 days.
 - Starred messages: long-press a message to star it, then open the list from Settings and tap to jump back to it. Stars and a short snippet are stored only on this device (never sent to the other person), capped at 200, and cleared together with this device's history.
+- Chat text size: Settings cycles Small, Medium-small, Normal, Large, and Extra large for message text (and quoted replies), stored only on this device, never sent to the other person or the server. Photos, stickers, and buttons keep their size, and the choice survives clearing this device's history because it is a display preference, not chat content.
 - Chat search: search the messages stored on this device (the last 500) from the header button. Matching ignores case and diacritics, photo and voice-note captions are included, results show a snippet around the match with a result count (at most the 50 newest), and tapping a result jumps to the original message. Search runs entirely on this device.
 - Chat lock PIN: optionally set a 4-6 digit PIN in Settings. The chat locks when the app is opened and after a chosen time in the background (immediately, or 30 seconds, 1, 5, 15, or 30 minutes; 1 minute by default, stored only on this device), the preview is blurred in the app switcher, and notifications stop showing message text while the lock is on. This is a screen gate on this device only, not extra encryption: someone who can copy this browser's stored data can still read the local history. The PIN itself is never stored (only a salted, slow PBKDF2 hash on this device, never sent to the server or your partner), wrong attempts get growing delays, and a forgotten PIN cannot be recovered - the way out is erasing this device's local data and joining again with your room link.
 - Pinned message: long-press a message to pin it. One pinned message per room shows in a banner under the header, and tapping the banner jumps back to the original message. The pin is local-only on this device: your partner does not see it, it is never sent to the server, and it is cleared together with this device's history (or silently if the original message is no longer in this device's history).
@@ -34,9 +35,9 @@ Measured from this repository on 26 December 2026. Data-saver photo
 sizes measured the same day on a synthetic 12 MP (4000x3000) gradient
 plus noise image: 425,367 bytes at 1280 px / quality 0.82, 78,509 bytes
 at 800 px / quality 0.6. Page size the chat page
-(`public/index.html`) is 250,312 bytes, 56,825 bytes with gzip -9; the
+(`public/index.html`) is 262,981 bytes, 60,562 bytes with gzip -9; the
 whole `public/` folder including fonts, stickers, and icons is
-898,424 bytes. The chat page is a single HTML file with no build step
+911,093 bytes. The chat page is a single HTML file with no build step
 and no framework runtime to download.
 
 ## Deploy in one click
