@@ -878,6 +878,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
         <button type="button" id="recCancel">Batal</button>
         <button type="button" class="recsend" id="recSend">Kirim VN</button>
       </div>
+      <div class="replybar" id="draftNote" role="status"><span id="draftNoteText"></span></div>
       <form class="composer" id="composer">
         <button type="button" class="attachbtn" id="photoBtn" aria-label="Buka kamera depan" title="Kamera">
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-kamera"/></svg>
@@ -2124,8 +2125,76 @@ function autogrow() {
   sendBtn.hidden = !hasText;
   $("micBtn").hidden = hasText;
 }
+
+/* ---------- draf pesan, lokal di perangkat ini saja ---------- */
+// Draf tidak pernah dikirim ke server atau pasangan. Disimpan per
+// ruangan, dipulihkan saat ruangan dibuka, dibuang sesudah terkirim,
+// saat teks dikosongkan, saat riwayat perangkat dihapus, dan sesudah
+// 7 hari. Simpan di-debounce 350 ms, dipaksa maksimal tiap 2 detik
+// saat mengetik terus, dan di-flush saat halaman disembunyikan.
+const draftKey = () => "duan:draft:" + roomId;
+let draftTimer = null, draftLastSave = 0, draftRestored = false;
+function draftNote(text) {
+  const bar = $("draftNote");
+  $("draftNoteText").textContent = text || "";
+  bar.classList.toggle("show", !!text);
+}
+function saveDraft() {
+  draftTimer = null;
+  if (!roomId) return;
+  draftLastSave = Date.now();
+  try {
+    if (input.value) {
+      localStorage.setItem(draftKey(),
+        JSON.stringify({ t: input.value.slice(0, 4000), ts: Date.now() }));
+    } else {
+      localStorage.removeItem(draftKey());
+    }
+    if (!draftRestored) draftNote("");
+  } catch {
+    draftNote("Draf tidak tersimpan di perangkat ini");
+  }
+}
+function scheduleDraft() {
+  if (draftRestored) { draftRestored = false; draftNote(""); }
+  const wait = Math.min(350, Math.max(0, 2000 - (Date.now() - draftLastSave)));
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(saveDraft, wait);
+}
+function clearDraft() {
+  clearTimeout(draftTimer); draftTimer = null;
+  draftRestored = false; draftNote("");
+  try { if (roomId) localStorage.removeItem(draftKey()); } catch {}
+}
+function clearAllDrafts() {
+  clearDraft();
+  try {
+    for (const k of Object.keys(localStorage)) {
+      if (k.startsWith("duan:draft:")) localStorage.removeItem(k);
+    }
+  } catch {}
+}
+function restoreDraft() {
+  if (!roomId || input.value) return;
+  try {
+    const d = JSON.parse(localStorage.getItem(draftKey()) || "null");
+    if (!d || !d.t) return;
+    if (Date.now() - (d.ts || 0) > 7 * 24 * 3600 * 1000) {
+      localStorage.removeItem(draftKey());
+      return;
+    }
+    input.value = String(d.t).slice(0, 4000);
+    draftRestored = true;
+    draftNote("Draf tersimpan dari kunjungan sebelumnya, periksa sebelum kirim.");
+    autogrow();
+  } catch {}
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveDraft(); });
+window.addEventListener("pagehide", saveDraft);
+input.addEventListener("blur", saveDraft);
 input.addEventListener("input", () => {
   autogrow();
+  scheduleDraft();
   if (input.value.trim() && Date.now() - lastTypingSent > 2500) {
     lastTypingSent = Date.now(); sendSignal({ kind:"typing" });
   }
@@ -2139,7 +2208,7 @@ $("composer").addEventListener("submit", async (e) => {
   e.preventDefault();
   const text = input.value.trim();
   if (!text) return;
-  input.value = ""; autogrow(); input.focus();
+  input.value = ""; clearDraft(); autogrow(); input.focus();
   const quote = replyingTo;
   clearReply();
   await sendMessage(quote ? { text, quote } : { text });
@@ -2158,7 +2227,7 @@ const emojis = ["❤️","🩷","😂","🥺","😘","🫂","👍","🙏"];
 for (const e of emojis) {
   const b = document.createElement("button");
   b.type = "button"; b.textContent = e; b.setAttribute("aria-label", "Sisipkan emoji " + e);
-  b.addEventListener("click", () => { input.value += e; autogrow(); input.focus(); });
+  b.addEventListener("click", () => { input.value += e; autogrow(); scheduleDraft(); input.focus(); });
   $("emojiRow").append(b);
 }
 for (const code of ["1f319", "1f338", "1f339", "1f381", "1f382", "1f389", "1f399", "1f3ac", "1f48c", "1f490", "1f493", "1f494", "1f495", "1f496", "1f497", "1f498", "1f49d", "1f49e", "1f4c4", "1f4cd", "1f4de", "1f4f7", "1f4f8", "1f4f9", "1f525", "1f602", "1f60a", "1f60d", "1f618", "1f622", "1f634", "1f917", "1f92d", "1f970", "1f973", "1f979", "1f97a", "2728", "2764", "2b50"]) {
@@ -2618,7 +2687,7 @@ $("closePhotoFullBtn").addEventListener("click", () => $("photoFull").close());
 
 /* ---------- langsung chat ---------- */
 async function enterRoom() {
-  restore(); render(false); setStatus(); connect();
+  restore(); restoreDraft(); render(false); setStatus(); connect();
   setTimeout(() => input.focus(), 350);
 }
 
@@ -2694,7 +2763,7 @@ $("clearBtn").addEventListener("click", () => {
   if (!confirm("Hapus riwayat chat di perangkat ini? Di perangkat dia tetap ada.")) return;
   localStorage.setItem("duan:cleared:" + roomId, String(Date.now()));
   messages.clear(); localStorage.removeItem(storeKey());
-  localStorage.removeItem(starredKey()); render(false);
+  localStorage.removeItem(starredKey()); clearAllDrafts(); input.value = ""; autogrow(); render(false);
   toast("riwayat di perangkat ini dihapus. di perangkat dia tetap ada");
   $("settings").close();
 });

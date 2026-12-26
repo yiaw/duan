@@ -19,6 +19,7 @@ Duan has no AI at all. There is no chatbot and no assistant reading along. The s
 - Voice and video calls over WebRTC directly between devices, with chat usable during the call.
 - Offline queue: messages sent while disconnected are delivered automatically when the connection returns.
 - Link backup: Settings can download a backup file holding your room links and restore from that file later, entirely on your device. Anyone holding the file can enter, so keep it like a room key.
+- Message drafts: text you typed but did not send is kept on this device only, per room, and restored when you come back, with a note saying it is a restored draft. Drafts are never sent to the server or your partner, and are deleted once sent, when you clear this device's history, or after 7 days.
 - Starred messages: long-press a message to star it, then open the list from Settings and tap to jump back to it. Stars and a short snippet are stored only on this device (never sent to the other person), capped at 200, and cleared together with this device's history.
 - Chat export: Settings can export the history stored on this device (up to the last 500 messages) as a plain text file with timestamps, sender, media markers, reactions, and unsent markers. The export is made on the device and is not encrypted, so keep it somewhere private.
 - Self-hosted: the server is your own Cloudflare Worker, Durable Object, and R2 bucket.
@@ -30,9 +31,9 @@ Measured from this repository on 26 December 2026. Data-saver photo
 sizes measured the same day on a synthetic 12 MP (4000x3000) gradient
 plus noise image: 425,367 bytes at 1280 px / quality 0.82, 78,509 bytes
 at 800 px / quality 0.6. Page size the chat page
-(`public/index.html`) is 243,495 bytes, 54,834 bytes with gzip -9; the
+(`public/index.html`) is 246,065 bytes, 55,527 bytes with gzip -9; the
 whole `public/` folder including fonts, stickers, and icons is
-891,607 bytes. The chat page is a single HTML file with no build step
+894,177 bytes. The chat page is a single HTML file with no build step
 and no framework runtime to download.
 
 ## Deploy in one click
