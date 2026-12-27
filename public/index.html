@@ -112,6 +112,15 @@ body.pratinjau-buram .app{filter:blur(18px)}
   background:var(--surface2);color:var(--ink);border-bottom:1px solid var(--line);font-size:.9rem}
 .bisubar.show{display:flex}
 .bisubar .bisutext{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:10px 0}
+.pilihbar{display:none;align-items:center;gap:8px;padding:4px 8px 4px 16px;flex-wrap:wrap;
+  background:var(--accent-soft);color:var(--ink);border-bottom:1px solid var(--line);font-size:.9rem}
+.pilihbar.show{display:flex}
+.pilihbar .pilihtext{flex:1;min-width:120px;font-weight:700;padding:10px 0}
+.pilihbar button{flex:none;min-height:44px;padding:9px 14px;border:1px solid var(--line);
+  border-radius:999px;background:var(--surface);color:inherit;font:inherit;font-weight:700;cursor:pointer}
+.pilihbar button:disabled{opacity:.45;cursor:default}
+.row.terpilih .bubble{outline:3px solid var(--accent);outline-offset:2px}
+.pilihcek{font-size:1.05rem;margin:0 6px 3px;color:var(--accent);font-weight:800}
 .bisubar .bisuoff{flex:none;min-height:44px;padding:9px 14px;border:1px solid var(--line);
   border-radius:999px;background:var(--surface);color:inherit;font:inherit;font-weight:700;cursor:pointer}
 
@@ -892,6 +901,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <div class="bisubar" id="arsipBar"><span class="bisutext" id="arsipText"></span><button type="button" class="bisuoff" id="arsipOff">Keluarkan</button></div>
     <div class="bisubar" id="bisuBar"><span class="bisutext" id="bisuText"></span><button type="button" class="bisuoff" id="bisuOff">Nyalakan lagi</button></div>
     <div class="bisubar" id="belumBar" role="status" aria-label="Ruangan ditandai belum dibaca"><span class="bisutext" id="belumText"></span><button type="button" class="bisuoff" id="belumOff" aria-label="Tandai ruangan ini sudah dibaca">Sudah dibaca</button></div>
+    <div class="pilihbar" id="pilihBar" role="toolbar" aria-label="Pilih banyak pesan"><span class="pilihtext" id="pilihText" role="status">Belum ada pesan dipilih</span><button type="button" id="pilihStar" disabled>☆ Beri bintang</button><button type="button" id="pilihDelete" disabled>Hapus dari perangkat ini</button><button type="button" id="pilihCancel" aria-label="Batal memilih pesan">✕ Batal</button></div>
     <div class="pinbar" id="pinBar"><button type="button" class="pintext" id="pinText"></button><button type="button" class="pinx" id="pinX" aria-label="Lepas sematan">×</button></div>
 
     <main class="thread" id="thread" aria-live="polite" aria-label="Pesan">
@@ -1234,6 +1244,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn ghost" id="actEdit" hidden>Edit pesan</button>
     <button class="btn ghost" id="actCopy">Salin teks</button>
     <button class="btn ghost" id="actStar">Beri bintang</button>
+    <button class="btn ghost" id="actSelect" aria-label="Pilih banyak pesan">Pilih pesan</button>
     <button class="btn ghost" id="actPin">Sematkan pesan</button>
     <button class="btn ghost" id="actRemind">🔔 Ingatkan saya</button>
     <button class="btn ghost" id="actInfo" hidden>Info pesan</button>
@@ -3696,6 +3707,7 @@ $("newPill").addEventListener("click", () => scrollBottom());
 
 function render(keepScroll = true) {
   renderPinned(); renderBisu(); renderBelum();
+  if (pilihMode && typeof perbaruiPilihBar === "function") perbaruiPilihBar();
   if (!keepScroll) renderLimit = 30;
   const oldTop = thread.scrollTop;
   const all = [...messages.values()].sort((a,b) => a.ts-b.ts || a.id.localeCompare(b.id));
@@ -3719,7 +3731,8 @@ function render(keepScroll = true) {
     ":" + JSON.stringify(m.lokasi || "") + JSON.stringify(m.kontak || "") +
     (bintang.has(m.id) ? ":★" : "") + (pengingat.has(m.id) ? ":🔔" + pengingat.get(m.id) : "")).join("|") +
     "#" + renderLimit + "#" + partnerLabel() + "#belum:" + (tandaBelum ? tandaBelum.msgId || "-" : "") +
-    "#unduh:" + unduhOtomatis + (hematData ? "H" : "") + jaringanMedia(navigator.connection);
+    "#unduh:" + unduhOtomatis + (hematData ? "H" : "") + jaringanMedia(navigator.connection) +
+    "#pilih:" + (typeof pilihMode !== "undefined" && pilihMode ? [...pilihSet].sort().join(",") : "-");
   if (sidik === render.sidikTerakhir && inner.children.length) return;
   render.sidikTerakhir = sidik;
   const barisLama = new Map();
@@ -3764,7 +3777,7 @@ function render(keepScroll = true) {
         !(m.sticker && stikerStatisDimuat.has(m.sticker))
         ? "unduh:" + unduhOtomatis + (hematData ? "H" : "") + jaringanMedia(navigator.connection) : "",
       prev && prev.from === m.from ? "sama" : "beda",
-      partnerLabel()].join("|");
+      partnerLabel(), typeof pilihMode !== "undefined" && pilihMode ? (pilihSet.has(m.id) ? "pilih1" : "pilih0") : ""].join("|");
     const lama = barisLama.get(m.id);
     if (lama && lama.dataset.sig === sig && !m.system) {
       inner.append(lama); prev = m; continue;
@@ -3808,6 +3821,16 @@ function render(keepScroll = true) {
     }
     row.className = "row " + (mine ? "me" : "them");
     row.dataset.msgId = m.id;
+    if (typeof pilihMode !== "undefined" && pilihMode && bisaDipilih(m)) {
+      if (pilihSet.has(m.id)) row.classList.add("terpilih");
+      const cek = document.createElement("span");
+      cek.className = "pilihcek";
+      cek.textContent = pilihSet.has(m.id) ? "☑" : "☐";
+      cek.setAttribute("role", "checkbox");
+      cek.setAttribute("aria-checked", pilihSet.has(m.id) ? "true" : "false");
+      cek.setAttribute("aria-label", "Pilih pesan dari " + (mine ? myName : partnerLabel()) + ", " + fmtTime(m.ts));
+      row.append(cek);
+    }
     if (!prev || prev.from !== m.from || m.ts - prev.ts > 5*60000) row.classList.add("gap");
     if (!mine && (!prev || prev.from !== m.from)) {
       const sn = document.createElement("div"); sn.className = "sender";
@@ -5653,6 +5676,8 @@ $("clearBtn").addEventListener("click", () => {
 
 /* ---------- aksi pesan: tekan lama buat reaksi, balas, salin ---------- */
 let replyingTo = null, actionMsg = null, pressTimer = null;
+let pilihMode = false;
+const pilihSet = new Set();
 function clearReply() {
   replyingTo = null;
   $("replyBar").classList.remove("show");
@@ -5906,6 +5931,7 @@ function openActions(m) {
   $("actEdit").hidden = !canEditMsg(m);
   $("actDeleteAll").hidden = !canDeleteForAll(m);
   $("actStar").hidden = !!m.sekaliLihat;
+  $("actSelect").hidden = !bisaDipilih(m);
   $("actPin").hidden = !!m.sekaliLihat;
   $("actRemind").hidden = !!m.sekaliLihat;
   $("actInfo").hidden = m.from !== clientId || !!m.deleted;
@@ -6040,6 +6066,7 @@ $("actInfo").addEventListener("click", () => {
 $("infoClose").addEventListener("click", () => $("infoDlg").close());
 $("actClose").addEventListener("click", () => $("msgActions").close());
 inner.addEventListener("contextmenu", (e) => {
+  if (pilihMode) { e.preventDefault(); return; }
   const row = e.target.closest(".row[data-msg-id]");
   if (!row) return;
   e.preventDefault();
@@ -6047,6 +6074,7 @@ inner.addEventListener("contextmenu", (e) => {
   if (m) openActions(m);
 });
 inner.addEventListener("touchstart", (e) => {
+  if (pilihMode) return;
   const row = e.target.closest(".row[data-msg-id]");
   if (!row) return;
   pressTimer = setTimeout(() => {
@@ -6057,6 +6085,145 @@ inner.addEventListener("touchstart", (e) => {
 for (const ev of ["touchend","touchmove","touchcancel"]) {
   inner.addEventListener(ev, () => clearTimeout(pressTimer), { passive: true });
 }
+
+
+/* ---------- pilih banyak pesan, lokal di perangkat ini saja ---------- */
+// Kontrak Saga/Tyr/Fulla 28 Des 04.01: mode pilih dari tekan lama
+// "Pilih pesan", ketuk buat centang, aksi lokal saja hapus dari
+// perangkat ini (pasangan tetap punya salinan, ada Urungkan) dan
+// bintang massal. Sekali lihat belum dibuka dan penanda terhapus
+// tidak bisa dipilih. Pilihan berbasis id terikat ruangan ini;
+// pesan yang hilang/kedaluwarsa keluar pilihan sendiri. Tanpa AI,
+// tidak ke server/pasangan.
+function bisaDipilih(m) {
+  return !!m && !m.deleted && !m.sekaliLihat && !m.system;
+}
+function pesanTerpilih() {
+  return [...pilihSet].map((id) => messages.get(id)).filter(bisaDipilih);
+}
+function perbaruiPilihBar() {
+  for (const id of [...pilihSet]) if (!bisaDipilih(messages.get(id))) pilihSet.delete(id);
+  const n = pilihSet.size;
+  $("pilihBar").classList.toggle("show", pilihMode);
+  $("pilihText").textContent = n ? n + " pesan dipilih"
+    : "Belum ada pesan dipilih · Ketuk pesan untuk memilih.";
+  $("pilihStar").disabled = !n;
+  $("pilihDelete").disabled = !n;
+  if (n) {
+    const semua = pesanTerpilih().every((m) => isStarred(m.id));
+    $("pilihStar").textContent = semua ? "★ Hapus bintang" : "☆ Beri bintang";
+  } else $("pilihStar").textContent = "☆ Beri bintang";
+}
+function masukPilih(m) {
+  pilihMode = true;
+  pilihSet.clear();
+  if (bisaDipilih(m)) pilihSet.add(m.id);
+  perbaruiPilihBar(); render();
+}
+function keluarPilih() {
+  if (!pilihMode) return;
+  pilihMode = false;
+  pilihSet.clear();
+  perbaruiPilihBar(); render();
+}
+$("actSelect").addEventListener("click", () => {
+  if (!actionMsg || !bisaDipilih(actionMsg)) return;
+  $("msgActions").close();
+  masukPilih(actionMsg);
+});
+$("pilihCancel").addEventListener("click", keluarPilih);
+inner.addEventListener("click", (e) => {
+  if (!pilihMode) return;
+  const row = e.target.closest(".row[data-msg-id]");
+  if (!row) return;
+  const m = messages.get(row.dataset.msgId);
+  if (!bisaDipilih(m)) return; // sekali lihat tetap jalur konfirmasinya sendiri
+  e.preventDefault(); e.stopPropagation();
+  if (pilihSet.has(m.id)) pilihSet.delete(m.id); else pilihSet.add(m.id);
+  perbaruiPilihBar(); render();
+}, true);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && pilihMode) keluarPilih();
+});
+$("pilihStar").addEventListener("click", () => {
+  const terpilih = pesanTerpilih();
+  if (!terpilih.length) return;
+  const semua = terpilih.every((m) => isStarred(m.id));
+  if (semua) {
+    const ids = new Set(terpilih.map((m) => m.id));
+    saveStarred(loadStarred().filter((x) => !ids.has(x.id)));
+    keluarPilih();
+    toast("Bintang dihapus dari " + terpilih.length + " pesan");
+    return;
+  }
+  // Batas 200 diperiksa di muka, semua-atau-tidak (Tyr): yang
+  // sudah berbintang tidak makan jatah baru.
+  const baru = terpilih.filter((m) => !isStarred(m.id));
+  const sisa = 200 - loadStarred().length;
+  if (baru.length > sisa) {
+    toast("bintang tidak cukup: " + baru.length + " pesan baru, sisa jatah " +
+      Math.max(0, sisa) + ". Lepas " + (baru.length - Math.max(0, sisa)) +
+      " bintang lama dulu di pengaturan, tidak ada yang diubah.");
+    return;
+  }
+  const arr = loadStarred();
+  for (const m of baru) arr.push({ id: m.id, ts: m.ts, from: m.from, text: starLabel(m) });
+  saveStarred(arr);
+  const n = terpilih.length, x = baru.length;
+  keluarPilih();
+  toast(x === n ? n + " pesan diberi bintang"
+    : x + " dari " + n + " pesan diberi bintang, sisanya sudah berbintang");
+});
+$("pilihDelete").addEventListener("click", () => {
+  const terpilih = pesanTerpilih();
+  if (!terpilih.length) return;
+  const n = terpilih.length;
+  const antre = terpilih.filter((m) => m.status === "antre" || m.status === "mengirim").length;
+  if (!confirm("Hapus " + n + " pesan di perangkat ini saja?\n\n" +
+    n + " pesan ini hanya hilang dari perangkat ini dan tidak bisa dikembalikan sesudah urungkan lewat. " +
+    "Pasanganmu tetap punya salinannya dan tetap bisa melihatnya, tanpa penanda apa pun di sisi pasanganmu." +
+    (antre ? "\n\n" + antre + " pesan di antaranya belum terkirim: menghapus di sini tidak menariknya dari antrean kirim, " +
+      "kalau terlanjur terkirim pasangan tetap menerimanya." : ""))) return;
+  const ids = new Set(terpilih.map((m) => m.id));
+  const potret = {
+    pesan: terpilih.slice(),
+    bintang: loadStarred(),
+    semat: loadPinned(),
+    pengingat: loadReminders(),
+    capDibaca: loadCapDibaca(),
+    kutipan: [...messages.values()]
+      .filter((x) => x.quote && ids.has(x.quote.id))
+      .map((x) => [x.id, x.quote.text]),
+  };
+  for (const m of terpilih) { simpanHapusLokal(m.id); messages.delete(m.id); buangCapDibaca(m.id); }
+  saveStarred(loadStarred().filter((x) => !ids.has(x.id)));
+  const pin = loadPinned();
+  if (pin && ids.has(pin.id)) { try { localStorage.removeItem(pinnedKey()); } catch {} }
+  saveReminders(loadReminders().filter((x) => !ids.has(x.id)));
+  for (const x of messages.values()) {
+    if (x.quote && ids.has(x.quote.id)) x.quote.text = "Pesan tidak tersedia di perangkat ini";
+  }
+  if (replyingTo && ids.has(replyingTo.id)) clearReply();
+  if (editingMsg && ids.has(editingMsg.id)) endEdit();
+  pilihMode = false; pilihSet.clear(); perbaruiPilihBar();
+  persist(); render(); renderPinned();
+  toast(n + " pesan dihapus dari perangkat ini", "Urungkan", () => {
+    for (const m of potret.pesan) { lepasHapusLokal(m.id); messages.set(m.id, m); }
+    saveStarred(potret.bintang);
+    try {
+      if (potret.semat) localStorage.setItem(pinnedKey(), JSON.stringify(potret.semat));
+      else localStorage.removeItem(pinnedKey());
+    } catch {}
+    saveReminders(potret.pengingat);
+    saveCapDibaca(potret.capDibaca);
+    for (const [id, teks] of potret.kutipan) {
+      const x = messages.get(id);
+      if (x && x.quote) x.quote.text = teks;
+    }
+    persist(); render(); renderPinned();
+    toast("penghapusan diurungkan");
+  });
+});
 
 /* ---------- profil dari header ---------- */
 document.querySelector("header.bar .who").addEventListener("click", () => {
@@ -7606,6 +7773,7 @@ function pinKunci() {
   try { if ($("mediaDlg").open) $("mediaDlg").close(); } catch {}
   try { if ($("bersihkanMediaDlg").open) $("bersihkanMediaDlg").close(); } catch {}
   try { if ($("infoDlg").open) $("infoDlg").close(); $("infoIsi").replaceChildren(); } catch {}
+  try { if (typeof keluarPilih === "function") keluarPilih(); } catch {}
   try { if ($("balasanCepatDlg").open) $("balasanCepatDlg").close(); $("balasanCepatList").replaceChildren(); $("balasanCepatInput").value = ""; $("balasanCepatForm").hidden = true; } catch {}
   document.body.classList.add("terkunci");
   pinTampil("terkunci", "Masukkan PIN buat membuka chat di perangkat ini.", "Buka", false);
