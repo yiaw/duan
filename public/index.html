@@ -1220,6 +1220,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn ghost" id="actStar">Beri bintang</button>
     <button class="btn ghost" id="actPin">Sematkan pesan</button>
     <button class="btn ghost" id="actRemind">🔔 Ingatkan saya</button>
+    <button class="btn ghost" id="actInfo" hidden>Info pesan</button>
     <button class="btn ghost danger" id="actDeleteAll" hidden>Hapus untuk semua orang</button>
     <button class="btn ghost danger" id="actDeleteLocal" aria-label="Hapus pesan ini untuk saya saja. Pesan tetap terlihat oleh peserta lain.">Hapus di perangkat ini saja</button>
     <button class="btn ghost" id="actClose">Tutup</button>
@@ -1235,6 +1236,15 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn ghost" data-remind="besok">Besok 08.00</button>
     <button class="btn ghost danger" id="remindCancel" hidden>Batalkan pengingat</button>
     <button class="btn ghost" id="remindClose">Tutup</button>
+  </div>
+</dialog>
+
+<dialog id="infoDlg" aria-label="Info pesan">
+  <h2>Info pesan</h2>
+  <div id="infoIsi" class="stack" style="margin-top:14px"></div>
+  <p class="note">Info ini cuma di perangkat ini, tanpa AI, dan tidak dikirim ke server atau pasangan. Jam dibaca adalah jam tanda dibaca diterima di perangkat ini, dicatat mulai sekarang; pesan lama yang sudah dibaca sebelum pencatatan ini jamnya tidak tercatat.</p>
+  <div class="stack" style="margin-top:14px">
+    <button class="btn ghost" id="infoClose">Tutup</button>
   </div>
 </dialog>
 
@@ -2931,6 +2941,100 @@ function checkReminders() {
 setInterval(checkReminders, 30000);
 checkReminders();
 
+/* ---------- info pesan + cap jam dibaca, lokal saja ---------- */
+// Kontrak Ullr/Hlin 28 Des 01.01 (kepala Odin diam, Saga
+// gagal-cookie): tekan lama pesan sendiri -> Info pesan.
+// Jam terkirim dari ts pesan; status dibaca dari tanda
+// dibaca pasangan yang sudah ada. Jam dibaca persis
+// dicatat lokal mulai sekarang, hanya saat tanda dibaca
+// maju secara langsung selagi halaman terbuka (sinyal
+// read / balasan pasangan yang baru masuk): cap-nya jam
+// tanda itu diterima di perangkat ini, satu jam yang sama
+// buat semua pesan yang dilompati (Ullr). Bacaan lama yang
+// ketahuan dari riwayat/sinkronisasi tidak dicap, labelnya
+// jujur tidak tercatat (Hlin). Cap tidak ke server,
+// pasangan, ekspor, cadangan, atau notifikasi; ikut
+// terhapus bareng riwayat, hapus pesan, dan kedaluwarsa
+// pesan sementara. Sembunyi tanda dibaca nyala: status dan
+// jam dibaca tidak ditampilkan sama sekali. Tanpa AI.
+const capDibacaKey = () => "duan:capDibaca:" + roomId;
+function loadCapDibaca() {
+  try {
+    const obj = JSON.parse(localStorage.getItem(capDibacaKey()) || "{}");
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return {};
+    const bersih = {};
+    for (const [id, at] of Object.entries(obj)) {
+      if (typeof id === "string" && id && Number.isFinite(at) && at > 0) bersih[id] = at;
+    }
+    return bersih;
+  } catch { return {}; }
+}
+function saveCapDibaca(obj) {
+  const entri = Object.entries(obj).sort((a, b) => a[1] - b[1]).slice(-500);
+  try { localStorage.setItem(capDibacaKey(), JSON.stringify(Object.fromEntries(entri))); } catch {}
+}
+function catatCapDibaca(sebelum, sesudah) {
+  if (!roomId || !(sesudah > sebelum)) return;
+  const cap = loadCapDibaca();
+  const kini = Date.now();
+  let berubah = false;
+  for (const m of messages.values()) {
+    if (m.from !== clientId || m.deleted) continue;
+    if (m.status === "antre" || m.status === "mengirim") continue;
+    if (m.ts > sebelum && m.ts <= sesudah && !cap[m.id]) {
+      cap[m.id] = kini; berubah = true;
+    }
+  }
+  if (berubah) saveCapDibaca(cap);
+}
+function buangCapDibaca(id) {
+  const cap = loadCapDibaca();
+  if (cap[id]) { delete cap[id]; saveCapDibaca(cap); }
+}
+function fmtTanggalJam(ts) {
+  const d = new Date(ts);
+  return d.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "short", year: "numeric" }) +
+    " pukul " + d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+}
+// Baris info pesan sebagai data murni biar bisa diuji:
+// [label, isi] berurutan, redaksi Hlin persis.
+function barisInfoPesan(m, cap, sembunyi, bacaSampai) {
+  const antre = m.status === "antre" || m.status === "mengirim";
+  const baris = [];
+  if (antre) {
+    baris.push(["Status", "Menunggu terkirim"]);
+    baris.push(["Terkirim", "Belum terkirim"]);
+  } else {
+    baris.push(["Terkirim", fmtTanggalJam(m.ts)]);
+  }
+  if (sembunyi) {
+    baris.push(["Dibaca", "Tanda dibaca disembunyikan. Jam dibaca tidak ditampilkan selama pengaturan ini menyala."]);
+  } else if (antre) {
+    baris.push(["Dibaca", "Belum dibaca"]);
+  } else if (m.ts <= bacaSampai) {
+    const at = cap[m.id];
+    baris.push(["Dibaca", at && Number.isFinite(at) && at > 0
+      ? fmtTanggalJam(at) + (at < m.ts ? " (jam perangkat berubah, jam ini tidak pasti)" : "")
+      : "Sudah dibaca. Jam dibaca tidak tercatat untuk pesan lama ini."]);
+  } else {
+    baris.push(["Dibaca", "Belum dibaca"]);
+  }
+  if (antre) baris.push(["Keterangan", "Pesan tersimpan di perangkat ini dan akan dikirim saat koneksi tersedia."]);
+  return baris;
+}
+function bukaInfoPesan(m) {
+  const box = $("infoIsi");
+  box.replaceChildren();
+  for (const [label, isi] of barisInfoPesan(m, loadCapDibaca(), sembunyiDibaca, readUpTo)) {
+    const p = document.createElement("p");
+    p.className = "note";
+    const b = document.createElement("b"); b.textContent = label + ": ";
+    p.append(b, document.createTextNode(isi));
+    box.append(p);
+  }
+  $("infoDlg").showModal();
+}
+
 /* ---------- pesan terjadwal, lokal di perangkat ini saja ---------- */
 // Kontrak Hermes/Maat 27 Des 10.01: teks saja, maks 20 per ruangan,
 // tersimpan lokal tanpa AI tidak ke server, pasangan tidak melihat
@@ -3080,6 +3184,9 @@ function segarkanSementara() {
   const pin = loadPinned();
   if (pin && hilang.includes(pin.id)) { try { localStorage.removeItem(pinnedKey()); } catch {} }
   saveReminders(loadReminders().filter((x) => !hilang.includes(x.id)));
+  { const cap = loadCapDibaca(); let capBerubah = false;
+    for (const id of hilang) if (cap[id]) { delete cap[id]; capBerubah = true; }
+    if (capBerubah) saveCapDibaca(cap); }
   for (const m of messages.values()) {
     if (m.quote && hilang.includes(m.quote.id)) m.quote.text = "Pesan sementara kedaluwarsa";
   }
@@ -3962,7 +4069,11 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
       partner.lastSeen = Math.max(partner.lastSeen, obj.ts);
       // dia balas = pesan kita sebelumnya sudah dibaca
       const sendiri = [...messages.values()].filter((x) => x.from === clientId && x.ts <= obj.ts);
-      if (sendiri.length) readUpTo = Math.max(readUpTo, ...sendiri.map((x) => x.ts));
+      if (sendiri.length) {
+        const sebelumBaca = readUpTo;
+        readUpTo = Math.max(readUpTo, ...sendiri.map((x) => x.ts));
+        if (!isHistory) catatCapDibaca(sebelumBaca, readUpTo);
+      }
     }
     if (!isHistory) { persist(); }
     if (isNew && !isHistory) renderLimit = 30;
@@ -4002,7 +4113,9 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
     try { localStorage.setItem("duan:ringtone", ringChoice); } catch {}
     if (typeof renderRingList === "function") renderRingList();
   } else if (obj.kind === "read") {
+    const sebelumBaca = readUpTo;
     readUpTo = Math.max(readUpTo, obj.upTo || 0);
+    catatCapDibaca(sebelumBaca, readUpTo);
     segarkanSementara();
     try { localStorage.setItem("duan:readUpTo:" + roomId, String(readUpTo)); } catch {}
     render();
@@ -5015,7 +5128,7 @@ $("clearBtn").addEventListener("click", () => {
     (nJadwal ? " " + nJadwal + " pesan terjadwal ikut batal dan tidak akan dikirim." : ""))) return;
   localStorage.setItem("duan:cleared:" + roomId, String(Date.now()));
   messages.clear(); localStorage.removeItem(storeKey());
-  localStorage.removeItem(starredKey()); localStorage.removeItem(pinnedKey()); localStorage.removeItem(remindersKey()); try { localStorage.removeItem(jadwalKey()); } catch {} renderJadwal(); try { localStorage.removeItem(terhapusKey()); localStorage.removeItem(hapusLokalKey()); } catch {} clearAllDrafts();
+  localStorage.removeItem(starredKey()); localStorage.removeItem(pinnedKey()); localStorage.removeItem(remindersKey()); try { localStorage.removeItem(capDibacaKey()); } catch {} try { localStorage.removeItem(jadwalKey()); } catch {} renderJadwal(); try { localStorage.removeItem(terhapusKey()); localStorage.removeItem(hapusLokalKey()); } catch {} clearAllDrafts();
   try { localStorage.removeItem(belumKey()); } catch {} renderBelum();
   // nama panggilan lokal ikut terhapus bareng riwayat (Fulla)
   try { localStorage.removeItem(kunciNamaPanggilan(roomId)); } catch {}
@@ -5148,6 +5261,7 @@ function terapkanHapus(m) {
   const pin = loadPinned();
   if (pin && pin.id === m.id) { try { localStorage.removeItem(pinnedKey()); } catch {} }
   saveReminders(loadReminders().filter((x) => x.id !== m.id));
+  buangCapDibaca(m.id);
   for (const x of messages.values()) {
     if (x.quote && x.quote.id === m.id) x.quote.text = "Pesan terhapus";
   }
@@ -5202,6 +5316,7 @@ $("actDeleteLocal").addEventListener("click", () => {
     bintang: loadStarred(),
     semat: loadPinned(),
     pengingat: loadReminders(),
+    capDibaca: loadCapDibaca(),
     kutipan: [...messages.values()]
       .filter((x) => x.quote && x.quote.id === m.id)
       .map((x) => [x.id, x.quote.text]),
@@ -5212,6 +5327,7 @@ $("actDeleteLocal").addEventListener("click", () => {
   const pin = loadPinned();
   if (pin && pin.id === m.id) { try { localStorage.removeItem(pinnedKey()); } catch {} }
   saveReminders(loadReminders().filter((x) => x.id !== m.id));
+  buangCapDibaca(m.id);
   for (const x of messages.values()) {
     if (x.quote && x.quote.id === m.id) x.quote.text = "Pesan tidak tersedia di perangkat ini";
   }
@@ -5227,6 +5343,7 @@ $("actDeleteLocal").addEventListener("click", () => {
       else localStorage.removeItem(pinnedKey());
     } catch {}
     saveReminders(potret.pengingat);
+    saveCapDibaca(potret.capDibaca);
     for (const [id, teks] of potret.kutipan) {
       const x = messages.get(id);
       if (x && x.quote) x.quote.text = teks;
@@ -5281,6 +5398,7 @@ function openActions(m) {
   $("actStar").hidden = !!m.sekaliLihat;
   $("actPin").hidden = !!m.sekaliLihat;
   $("actRemind").hidden = !!m.sekaliLihat;
+  $("actInfo").hidden = m.from !== clientId || !!m.deleted;
   $("actStar").textContent = isStarred(m.id) ? "Hapus bintang" : "Beri bintang";
   $("actPin").textContent = loadPinned()?.id === m.id ? "Lepas sematan" : "Sematkan pesan";
   const pengingatAda = reminderFor(m.id);
@@ -5404,6 +5522,12 @@ $("remindCancel").addEventListener("click", () => {
   render();
 });
 $("remindClose").addEventListener("click", () => $("remindDlg").close());
+$("actInfo").addEventListener("click", () => {
+  if (!actionMsg || actionMsg.from !== clientId || actionMsg.deleted) return;
+  $("msgActions").close();
+  bukaInfoPesan(actionMsg);
+});
+$("infoClose").addEventListener("click", () => $("infoDlg").close());
 $("actClose").addEventListener("click", () => $("msgActions").close());
 inner.addEventListener("contextmenu", (e) => {
   const row = e.target.closest(".row[data-msg-id]");
@@ -6968,6 +7092,7 @@ function pinKunci() {
   try { if ($("jajakDlg").open) $("jajakDlg").close(); bersihkanDialogJajak(); } catch {}
   try { if ($("kontakDlg").open) $("kontakDlg").close(); bersihkanDialogKontak(); } catch {}
   try { if ($("mediaDlg").open) $("mediaDlg").close(); } catch {}
+  try { if ($("infoDlg").open) $("infoDlg").close(); $("infoIsi").replaceChildren(); } catch {}
   try { if ($("balasanCepatDlg").open) $("balasanCepatDlg").close(); $("balasanCepatList").replaceChildren(); $("balasanCepatInput").value = ""; $("balasanCepatForm").hidden = true; } catch {}
   document.body.classList.add("terkunci");
   pinTampil("terkunci", "Masukkan PIN buat membuka chat di perangkat ini.", "Buka", false);
