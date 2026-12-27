@@ -1100,7 +1100,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn ghost" id="actPin">Sematkan pesan</button>
     <button class="btn ghost" id="actRemind">🔔 Ingatkan saya</button>
     <button class="btn ghost danger" id="actDeleteAll" hidden>Hapus untuk semua orang</button>
-    <button class="btn ghost danger" id="actDeleteLocal">Hapus di perangkat ini saja</button>
+    <button class="btn ghost danger" id="actDeleteLocal" aria-label="Hapus pesan ini untuk saya saja. Pesan tetap terlihat oleh peserta lain.">Hapus di perangkat ini saja</button>
     <button class="btn ghost" id="actClose">Tutup</button>
   </div>
 </dialog>
@@ -1307,9 +1307,19 @@ const fromB64url = (s) => {
 };
 const hex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2,"0")).join("");
 let toastTimer;
-function toast(text) {
+function toast(text, aksiLabel, aksiFn) {
   const t = $("toast"); t.textContent = text; t.classList.add("show");
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), Math.max(2600, text.length * 55));
+  if (aksiLabel && aksiFn) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = aksiLabel;
+    b.style.cssText = "margin-left:12px;min-height:44px;padding:0 14px;border:0;border-radius:999px;font:inherit;font-weight:700;cursor:pointer";
+    b.setAttribute("aria-label", aksiLabel);
+    b.addEventListener("click", () => { t.classList.remove("show"); aksiFn(); });
+    t.append(b);
+  }
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"),
+    aksiFn ? 5000 : Math.max(2600, text.length * 55));
 }
 function fmtTime(ts) {
   return new Date(ts).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
@@ -1603,10 +1613,12 @@ function restore() {
   try {
     const tomb = typeof loadHilang === "function" ? loadHilang() : new Set();
     const tombHapus = typeof loadTerhapus === "function" ? loadTerhapus() : new Set();
+    const tombLokal = typeof loadHapusLokal === "function" ? loadHapusLokal() : new Set();
     for (const m of JSON.parse(localStorage.getItem(storeKey()) || "[]")) {
       if (tomb.has(m.id)) continue;
       // hapus lokal: tidak bangkit dari riwayat tersimpan;
       // hapus untuk semua: penanda tetap tampil tanpa isi
+      if (tombLokal.has(m.id)) continue;
       if (tombHapus.has(m.id) && !m.deleted) continue;
       if (m.deleted) { m.text = ""; m.imgId = undefined; m.quote = undefined; }
       if (m.status === "mengirim") m.status = "antre";
@@ -2400,6 +2412,9 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
   if (obj.name && !punyaSaya) partner.name = obj.name;
   if (obj.kind === "chat") {
     if (loadHilang().has(obj.id)) return;
+    // hapus di perangkat ini saja: riwayat server tidak
+    // membangkitkannya, bahkan sebagai penanda (Odin/Freyr)
+    if (loadHapusLokal().has(obj.id)) return;
     const isNew = !messages.has(obj.id);
     const lama = messages.get(obj.id);
     const sudahDihapus = loadTerhapus().has(obj.id) || !!(lama && lama.deleted);
@@ -3263,7 +3278,7 @@ $("clearBtn").addEventListener("click", () => {
   if (!confirm("Hapus riwayat chat di perangkat ini? Di perangkat dia tetap ada.")) return;
   localStorage.setItem("duan:cleared:" + roomId, String(Date.now()));
   messages.clear(); localStorage.removeItem(storeKey());
-  localStorage.removeItem(starredKey()); localStorage.removeItem(pinnedKey()); localStorage.removeItem(remindersKey()); try { localStorage.removeItem(terhapusKey()); } catch {} clearAllDrafts();
+  localStorage.removeItem(starredKey()); localStorage.removeItem(pinnedKey()); localStorage.removeItem(remindersKey()); try { localStorage.removeItem(terhapusKey()); localStorage.removeItem(hapusLokalKey()); } catch {} clearAllDrafts();
   // pengaturan bisu (bisuKey) sengaja tidak dihapus: bukan isi chat
   input.value = ""; autogrow(); render(false);
   toast("riwayat di perangkat ini dihapus. di perangkat dia tetap ada");
@@ -3406,22 +3421,75 @@ $("actDeleteAll").addEventListener("click", () => {
   sendSignal({ kind: "delete", msgId: m.id, deletedAt: Date.now() });
   toast("pesan dihapus untuk semua orang");
 });
+/* ---------- hapus pesan di perangkat ini saja ---------- */
+// Kontrak Odin/Freyr/Ve 27 Des 09.01: pesan siapa saja, tanpa
+// batas waktu, cuma bersih-bersih lokal. Penanda terpisah dari
+// hapus-untuk-semua (terhapusKey): yang ini pesannya hilang
+// sama sekali dan riwayat server tidak membangkitkannya,
+// bahkan sebagai penanda. Pasangan tidak melihat perubahan apa
+// pun, tidak ada sinyal ke server. Bintang, semat, pengingat
+// ikut bersih; kutipan jadi penanda tanpa isi. Penanda maks
+// 1.000 id terakhir; yang lebih tua terbuang dan pesannya bisa
+// tampil lagi kalau riwayat dimuat ulang. Tanpa konfirmasi,
+// tapi ada Urungkan 5 detik (Ve). Tanpa AI sama sekali.
+const hapusLokalKey = () => "duan:hapusLokal:" + roomId;
+function loadHapusLokal() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(hapusLokalKey()) || "[]");
+    return new Set(Array.isArray(arr) ? arr.filter((x) => typeof x === "string") : []);
+  } catch { return new Set(); }
+}
+function simpanHapusLokal(id) {
+  const tomb = loadHapusLokal(); tomb.add(id);
+  try { localStorage.setItem(hapusLokalKey(), JSON.stringify([...tomb].slice(-1000))); } catch {}
+}
+function lepasHapusLokal(id) {
+  const tomb = loadHapusLokal(); tomb.delete(id);
+  try { localStorage.setItem(hapusLokalKey(), JSON.stringify([...tomb])); } catch {}
+}
 $("actDeleteLocal").addEventListener("click", () => {
   const m = actionMsg;
   if (!m) return;
   $("msgActions").close();
-  if (!confirm("Hapus pesan ini di perangkat ini saja? Pasangan tetap melihatnya.")) return;
-  simpanTerhapus(m.id);
+  // Potret buat Urungkan: pesan, bintang, semat, pengingat,
+  // dan teks kutipan yang menunjuk pesan ini.
+  const potret = {
+    pesan: m,
+    bintang: loadStarred(),
+    semat: loadPinned(),
+    pengingat: loadReminders(),
+    kutipan: [...messages.values()]
+      .filter((x) => x.quote && x.quote.id === m.id)
+      .map((x) => [x.id, x.quote.text]),
+  };
+  simpanHapusLokal(m.id);
   messages.delete(m.id);
   saveStarred(loadStarred().filter((x) => x.id !== m.id));
   const pin = loadPinned();
   if (pin && pin.id === m.id) { try { localStorage.removeItem(pinnedKey()); } catch {} }
   saveReminders(loadReminders().filter((x) => x.id !== m.id));
   for (const x of messages.values()) {
-    if (x.quote && x.quote.id === m.id) x.quote.text = "Pesan terhapus";
+    if (x.quote && x.quote.id === m.id) x.quote.text = "Pesan tidak tersedia di perangkat ini";
   }
+  if (replyingTo && replyingTo.id === m.id) clearReply();
+  if (editingMsg && editingMsg.id === m.id) endEdit();
   persist(); render(); renderPinned();
-  toast("pesan dihapus di perangkat ini");
+  toast("Pesan dihapus untuk kamu. Pasangan tetap bisa melihatnya.", "Urungkan", () => {
+    lepasHapusLokal(m.id);
+    messages.set(m.id, potret.pesan);
+    saveStarred(potret.bintang);
+    try {
+      if (potret.semat) localStorage.setItem(pinnedKey(), JSON.stringify(potret.semat));
+      else localStorage.removeItem(pinnedKey());
+    } catch {}
+    saveReminders(potret.pengingat);
+    for (const [id, teks] of potret.kutipan) {
+      const x = messages.get(id);
+      if (x && x.quote) x.quote.text = teks;
+    }
+    persist(); render(); renderPinned();
+    toast("penghapusan diurungkan");
+  });
 });
 function openActions(m) {
   actionMsg = m;
