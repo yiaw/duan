@@ -121,6 +121,7 @@ body.pratinjau-buram .app{filter:blur(18px)}
 .pilihbar button:disabled{opacity:.45;cursor:default}
 .row.terpilih .bubble{outline:3px solid var(--accent);outline-offset:2px}
 .pilihcek{font-size:1.05rem;margin:0 6px 3px;color:var(--accent);font-weight:800}
+.jadwalstrip{width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit}
 .bisubar .bisuoff{flex:none;min-height:44px;padding:9px 14px;border:1px solid var(--line);
   border-radius:999px;background:var(--surface);color:inherit;font:inherit;font-weight:700;cursor:pointer}
 
@@ -947,6 +948,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
         <button type="button" class="recsend" id="recSend">Kirim VN</button>
       </div>
       <div class="replybar" id="draftNote" role="status"><span id="draftNoteText"></span></div>
+      <button type="button" class="replybar jadwalstrip" id="jadwalStrip"><span id="jadwalStripText"></span></button>
       <form class="composer" id="composer">
         <button type="button" class="attachbtn" id="photoBtn" aria-label="Buka kamera depan" title="Kamera">
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-kamera"/></svg>
@@ -1086,7 +1088,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <p class="note">Pesan sementara terhapus otomatis di perangkat ini setelah jangka yang dipilih, dihitung sejak pesan terbaca. Pasangan masih bisa menyimpan, menyalin, atau menangkap layar sebelum terhapus; penghapusan di perangkat pasangan tidak dijamin, dan pesan tidak hilang di perangkat pasangan versi lama. Pengaturan ini berlaku buat pesan baru yang kamu kirim dari perangkat ini; jangka ikut di dalam muatan terenkripsi pesan, server tidak membaca isi atau jangkanya. Pesan yang belum terbaca 30 hari sejak terkirim ikut terhapus di perangkat ini. Tanpa AI.</p>
     <label>Pesan terjadwal</label>
     <div id="jadwalList" style="display:grid;gap:6px"></div>
-    <p class="note">Pesan terjadwal cuma tersimpan di perangkat ini, tanpa AI, tidak ke server. Pasanganmu belum melihat apa pun. Pesan ini baru dicoba dikirim dari perangkat ini saat waktunya tiba, dan halaman ini harus terbuka. Kalau halaman tertutup, pesan tidak akan terkirim sendiri; pesan dikirim saat halaman dibuka lagi. Maksimal 20 pesan teks terjadwal per ruangan, foto tidak bisa dijadwalkan. Ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
+    <p class="note">Pesan terjadwal cuma tersimpan di perangkat ini, tanpa AI, tidak ke server atau pasangan sebelum waktunya. Halaman ini harus terbuka dan tidak terkunci PIN saat waktunya tiba. Kalau halaman tertutup atau terkunci, pesan tidak terkirim sendiri; saat halaman dibuka lagi atau kunci dibuka, kamu diminta memilih kirim sekarang atau batalkan jadwal. Maksimal 20 pesan teks per ruangan, teks maksimal 2000 karakter, terjauh 30 hari. Foto belum bisa dijadwalkan. Kirim sekarang atau jadwalkan teksnya saja. Antre jadwal tidak masuk ekspor chat dan cadangan, dan ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <button class="btn ghost" id="starredBtn">Pesan berbintang</button>
     <p class="note">Tekan lama pesan lalu pilih Beri bintang buat menyimpan pesan penting. Daftarnya cuma di perangkat ini, tidak terkirim ke dia, dan ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <button class="btn ghost" id="balasanCepatBtn">Balasan cepat</button>
@@ -1165,8 +1167,11 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <span><b>Sekali lihat</b><br>
     <span class="note" id="sekaliLihatNote">Penerima membuka foto ini satu kali di Duan, sesudah ditutup foto hilang dari chat perangkat penerima. Tangkapan layar dan foto dari layar lain tidak bisa dicegah. Pasangan yang memakai versi lama akan melihatnya sebagai foto biasa dan tidak hilang. Blob terenkripsi di server tidak bisa ditarik sepihak.</span></span>
   </label>
+  <p class="note" id="jadwalFotoNote" role="status" hidden></p>
   <div class="stack">
     <button class="btn" id="sendPhotoBtn">Kirim foto</button>
+    <button class="btn ghost" id="jadwalFotoBtn">🕐 Jadwalkan</button>
+    <button class="btn ghost" id="jadwalFotoTeksBtn" hidden>Jadwalkan teksnya saja</button>
     <button class="btn ghost" id="cancelPhotoBtn">Batal</button>
   </div>
 </dialog>
@@ -1277,12 +1282,28 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 
 <dialog id="jadwalDlg" aria-label="Jadwalkan kirim">
   <h2>jadwalkan kirim</h2>
-  <p class="note">Pasanganmu belum melihat apa pun. Pesan ini baru dicoba dikirim dari perangkat ini saat waktunya tiba, dan halaman ini harus terbuka. Kalau halaman tertutup, pesan tidak akan terkirim sendiri.</p>
+  <p class="note">Tersimpan di perangkat ini saja, tanpa AI. Pasanganmu belum melihat apa pun sebelum waktunya. Halaman ini harus terbuka dan tidak terkunci PIN saat waktunya tiba; kalau tertutup atau terkunci, pesan tidak terkirim sendiri dan kamu diminta memilih saat halaman dibuka lagi. Teks maksimal 2000 karakter, terjauh 30 hari.</p>
   <div class="stack" style="margin-top:14px">
     <button class="btn" data-jadwal="3600000">Kirim 1 jam lagi</button>
     <button class="btn ghost" data-jadwal="10800000">Kirim 3 jam lagi</button>
     <button class="btn ghost" data-jadwal="besok">Kirim besok 08.00</button>
+    <div>
+      <label for="jadwalWaktu">Pilih jam sendiri</label>
+      <input type="datetime-local" id="jadwalWaktu" style="width:100%;min-height:50px;border:1.5px solid var(--line);border-radius:14px;background:var(--surface2);color:inherit;padding:11px 14px;margin-top:6px">
+    </div>
+    <button class="btn ghost" id="jadwalPilihBtn">Jadwalkan pada jam ini</button>
+    <p class="note" id="jadwalError" role="alert" aria-live="polite"></p>
     <button class="btn ghost" id="jadwalClose">Tutup</button>
+  </div>
+</dialog>
+
+<dialog id="jadwalListDlg" aria-label="Pesan terjadwal">
+  <h2>pesan terjadwal</h2>
+  <p class="note" id="jadwalLewatNote" role="alert" hidden></p>
+  <div id="jadwalListDlgIsi" style="display:grid;gap:6px;margin-top:14px"></div>
+  <p class="note">Antre ini cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan sebelum waktunya, dan tidak masuk ekspor chat atau cadangan. Halaman tertutup atau terkunci PIN berarti pesan tidak terkirim sendiri. Batalkan jadwal mengembalikan teksnya ke kolom ketik sebagai draf.</p>
+  <div class="stack" style="margin-top:14px">
+    <button class="btn ghost" id="jadwalListClose">Tutup</button>
   </div>
 </dialog>
 
@@ -3306,79 +3327,229 @@ function bukaInfoPesan(m) {
 }
 
 /* ---------- pesan terjadwal, lokal di perangkat ini saja ---------- */
-// Kontrak Hermes/Maat 27 Des 10.01: teks saja, maks 20 per ruangan,
-// tersimpan lokal tanpa AI tidak ke server, pasangan tidak melihat
-// apa pun sebelum waktunya. Pengiriman hanya dicoba saat halaman
-// terbuka di perangkat ini; halaman tertutup berarti belum
-// terkirim, lalu dikirim saat dibuka lagi (terlambat ditandai).
-// PIN terkunci menunda pengiriman sampai dibuka. Beda usul Hermes
-// soal status missed yang menunggu pilihan: pesan tetap dikirim
-// terlambat karena label awal sudah jujur halaman harus terbuka.
+// Kontrak Saga 28 Des 05.01: antre teks saja di perangkat ini,
+// maks 20 per ruangan, teks maks 2000 karakter, terjauh 30 hari,
+// tanpa AI, tidak ke server atau pasangan sebelum waktunya, dan
+// tidak masuk ekspor chat atau cadangan. Jatuh tempo selagi
+// halaman terbuka dan tidak terkunci PIN: dikirim lewat jalur
+// kirim teks biasa yang sama seperti kirim manual, dan baru
+// keluar antre sesudah terkirim atau terantre jalur biasa;
+// gagal kirim tetap di antre berlabel jujur. Sudah lewat waktu
+// saat halaman dibuka lagi (toleransi 60 detik) atau jatuh tempo
+// selagi kunci PIN nyala: tidak terkirim diam-diam, pengguna
+// memilih Kirim sekarang atau Batalkan jadwal. Batalkan
+// mengembalikan teks ke kolom ketik sebagai draf. Ikut terhapus
+// bareng riwayat perangkat. Nilai rusak di storage = antre
+// kosong, tidak crash.
+/* JADWAL-MURNI-MULAI */
+const JADWAL_MAKS = 20, JADWAL_TEKS_MAKS = 2000;
+const JADWAL_JAUH_MS = 30 * 24 * 3600 * 1000, JADWAL_TOLERANSI_MS = 60000;
+function jadwalBersih(arr) {
+  if (!Array.isArray(arr)) return [];
+  const terlihat = new Set(), bersih = [];
+  for (const x of arr) {
+    if (!x || typeof x !== "object") continue;
+    if (typeof x.id !== "string" || !x.id || terlihat.has(x.id)) continue;
+    if (typeof x.text !== "string" || !x.text.trim() || x.text.length > 4000) continue;
+    if (!Number.isFinite(x.at) || x.at <= 0) continue;
+    terlihat.add(x.id);
+    const item = { id: x.id, text: x.text, at: x.at };
+    if (x.tahan) item.tahan = true;
+    if (x.gagal) item.gagal = true;
+    bersih.push(item);
+  }
+  return bersih.sort((a, b) => a.at - b.at).slice(0, JADWAL_MAKS);
+}
+function jadwalGalat(text, at, now, jumlah) {
+  if (typeof text !== "string" || !text.trim()) return "kosong";
+  if (text.length > JADWAL_TEKS_MAKS) return "teks";
+  if (!Number.isFinite(at) || at <= now) return "lewat";
+  if (at - now > JADWAL_JAUH_MS) return "jauh";
+  if (jumlah >= JADWAL_MAKS) return "penuh";
+  return null;
+}
+function jadwalTambah(arr, item, now) {
+  const galat = jadwalGalat(item && item.text, item && item.at, now, arr.length);
+  if (galat) return { galat };
+  return { arr: jadwalBersih([...arr, item]) };
+}
+function jadwalBatal(arr, id) { return arr.filter((x) => x.id !== id); }
+// tunggu: belum waktunya. kirim: jatuh tempo selagi halaman
+// terbuka (toleransi 60 detik). tahan: jatuh tempo selagi kunci
+// PIN nyala. lewat: sudah lewat, minta pilihan pengguna.
+function jadwalStatus(x, now, terkunci) {
+  if (x.at > now) return "tunggu";
+  if (terkunci) return "tahan";
+  if (x.tahan || x.gagal) return "lewat";
+  return now - x.at <= JADWAL_TOLERANSI_MS ? "kirim" : "lewat";
+}
+function jadwalBesokDelapan(now) {
+  const d = new Date(now); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0);
+  return d.getTime();
+}
+/* JADWAL-MURNI-SELESAI */
 const jadwalKey = () => "duan:jadwal:" + roomId;
 function loadJadwal() {
   if (!roomId) return [];
-  try {
-    const arr = JSON.parse(localStorage.getItem(jadwalKey()) || "[]");
-    return Array.isArray(arr)
-      ? arr.filter((x) => x && x.id && typeof x.text === "string" && x.text && x.at > 0)
-          .sort((a, b) => a.at - b.at).slice(0, 20)
-      : [];
-  } catch { return []; }
+  try { return jadwalBersih(JSON.parse(localStorage.getItem(jadwalKey()) || "[]")); }
+  catch { return []; }
 }
 function saveJadwal(arr) {
-  try { localStorage.setItem(jadwalKey(), JSON.stringify(arr.slice(0, 20))); } catch {}
+  try { localStorage.setItem(jadwalKey(), JSON.stringify(jadwalBersih(arr))); return true; }
+  catch { return false; }
 }
-function renderJadwal() {
-  const box = $("jadwalList");
-  if (!box) return;
-  box.replaceChildren();
-  const arr = loadJadwal();
-  if (!arr.length) {
-    const d = document.createElement("p"); d.className = "note";
-    d.textContent = "belum ada pesan terjadwal. tulis pesan lalu ketuk tombol jam di samping kolom pesan.";
-    box.append(d); return;
-  }
-  for (const x of arr) {
-    const row = document.createElement("div");
-    row.style.cssText = "display:flex;gap:6px;align-items:stretch";
-    const tx = document.createElement("p"); tx.className = "note";
-    tx.style.cssText = "flex:1;margin:0";
-    const cuplikan = x.text.length > 80 ? x.text.slice(0, 80) + "…" : x.text;
-    tx.textContent = "Kirim " + fmtReminder(x.at) + " · " + cuplikan + " · Menunggu waktunya";
-    const del = document.createElement("button");
-    del.type = "button"; del.className = "btn ghost danger";
-    del.textContent = "Batalkan jadwal";
-    del.addEventListener("click", () => {
-      saveJadwal(loadJadwal().filter((y) => y.id !== x.id));
-      renderJadwal();
-      toast("jadwal dibatalkan, pesan tidak akan dikirim");
-    });
-    row.append(tx, del); box.append(row);
-  }
+let jadwalJalan = false, jadwalTimer = null;
+let jadwalLewatDitampilkan = false, jadwalTandaTerakhir = "";
+function aturTimerJadwal(arr) {
+  clearTimeout(jadwalTimer); jadwalTimer = null;
+  const berikut = arr.find((x) => x.at > Date.now());
+  if (!berikut) return;
+  jadwalTimer = setTimeout(checkJadwal,
+    Math.min(berikut.at - Date.now(), 2000000000));
 }
-let jadwalJalan = false;
-async function checkJadwal() {
-  if (!roomId || jadwalJalan) return;
-  if (document.body.classList.contains("terkunci")) return;
-  const now = Date.now();
-  const arr = loadJadwal();
-  const due = arr.filter((x) => x.at <= now);
-  if (!due.length) return;
+function labelJamJadwal(at) {
+  const label = fmtReminder(at);
+  return label.replace(/(\d{1,2}[.:]\d{2})$/, "pukul $1");
+}
+async function kirimJadwal(x) {
+  if (jadwalJalan) return false;
   jadwalJalan = true;
   try {
-    saveJadwal(arr.filter((x) => x.at > now));
+    // Jalur yang sama persis seperti kirim manual: sendMessage
+    // mengenkripsi dan mengantre seperti pesan biasa. Antre
+    // jadwal baru dibuang sesudah itu berhasil.
+    await sendMessage({ text: x.text });
+    saveJadwal(jadwalBatal(loadJadwal(), x.id));
     renderJadwal();
-    for (const x of due) {
-      try {
-        await sendMessage({ text: x.text });
-        if (now - x.at > 5 * 60000) toast("pesan terjadwal terkirim terlambat karena halaman baru dibuka");
-      } catch {
-        saveJadwal([...loadJadwal(), { ...x, at: Date.now() + 5 * 60000 }]);
-        renderJadwal();
-      }
-    }
+    return true;
+  } catch {
+    saveJadwal(loadJadwal().map((y) => y.id === x.id ? { ...y, gagal: true } : y));
+    renderJadwal();
+    toast("Pesan terjadwal gagal kirim dan masih tersimpan di perangkat ini.");
+    return false;
   } finally { jadwalJalan = false; }
 }
+function batalJadwal(x) {
+  saveJadwal(jadwalBatal(loadJadwal(), x.id));
+  renderJadwal();
+  const kini = input.value;
+  input.value = kini.trim() ? kini.replace(/\s+$/, "") + "\n" + x.text : x.text;
+  autogrow(); saveDraft();
+  if (!document.querySelector("dialog[open]")) input.focus();
+  toast("Jadwal dibatalkan. Pesan tidak terkirim.");
+}
+function renderJadwal() {
+  const arr = loadJadwal();
+  const now = Date.now();
+  const terkunci = document.body.classList.contains("terkunci");
+  const lewat = arr.filter((x) => jadwalStatus(x, now, terkunci) === "lewat");
+  const strip = $("jadwalStrip");
+  if (strip) {
+    strip.classList.toggle("show", arr.length > 0);
+    if (arr.length) {
+      const terdekat = arr[0];
+      $("jadwalStripText").textContent = lewat.length
+        ? "🕐 " + lewat.length + " pesan terjadwal sudah lewat waktunya dan belum terkirim"
+        : "🕐 " + arr.length + " pesan terjadwal untuk " + fmtReminder(terdekat.at);
+      strip.setAttribute("aria-label", lewat.length
+        ? lewat.length + " pesan terjadwal sudah lewat waktunya dan belum terkirim, tersimpan di perangkat ini. Ketuk untuk melihat."
+        : arr.length + " pesan terjadwal untuk " + labelJamJadwal(terdekat.at) +
+          ", tersimpan di perangkat ini. Ketuk untuk melihat.");
+    }
+  }
+  const catatanLewat = $("jadwalLewatNote");
+  if (catatanLewat) {
+    catatanLewat.hidden = !lewat.length;
+    if (lewat.length) catatanLewat.textContent =
+      lewat.length + " pesan terjadwal sudah lewat waktunya dan belum terkirim.";
+  }
+  for (const idBox of ["jadwalList", "jadwalListDlgIsi"]) {
+    const box = $(idBox);
+    if (!box) continue;
+    box.replaceChildren();
+    if (!arr.length) {
+      const d = document.createElement("p"); d.className = "note";
+      d.textContent = "Belum ada pesan terjadwal";
+      box.append(d); continue;
+    }
+    for (const x of arr) {
+      const status = jadwalStatus(x, now, terkunci);
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex;gap:6px;align-items:stretch;flex-wrap:wrap";
+      const tx = document.createElement("p"); tx.className = "note";
+      tx.style.cssText = "flex:1 1 160px;margin:0";
+      const cuplikan = x.text.length > 80 ? x.text.slice(0, 80) + "…" : x.text;
+      tx.textContent = cuplikan + " · " + (x.gagal
+        ? "Gagal kirim · masih tersimpan di perangkat ini · jadwal " + fmtReminder(x.at)
+        : status === "lewat"
+          ? "Sudah lewat waktunya · belum terkirim · jadwal " + fmtReminder(x.at)
+          : status === "tahan"
+            ? "Menunggu kunci dibuka · jadwal " + fmtReminder(x.at)
+            : "Menunggu · kirim " + fmtReminder(x.at));
+      const kirim = document.createElement("button");
+      kirim.type = "button"; kirim.className = "btn ghost";
+      kirim.textContent = "Kirim sekarang";
+      kirim.setAttribute("aria-label",
+        "Kirim sekarang pesan terjadwal untuk " + labelJamJadwal(x.at) + ": " + cuplikan);
+      kirim.addEventListener("click", async () => {
+        kirim.disabled = true;
+        const ok = await kirimJadwal(x);
+        if (ok) toast("Pesan terjadwal sudah masuk jalur kirim biasa.");
+        else kirim.disabled = false;
+      });
+      const del = document.createElement("button");
+      del.type = "button"; del.className = "btn ghost danger";
+      del.textContent = "Batalkan jadwal";
+      del.setAttribute("aria-label",
+        "Batalkan jadwal pesan untuk " + labelJamJadwal(x.at) + ": " + cuplikan);
+      del.addEventListener("click", () => batalJadwal(x));
+      row.append(tx, kirim, del); box.append(row);
+    }
+  }
+  jadwalTandaTerakhir = arr.map((x) =>
+    x.id + ":" + jadwalStatus(x, now, terkunci) + (x.gagal ? ":gagal" : "")).join("|");
+  aturTimerJadwal(arr);
+}
+async function checkJadwal() {
+  if (!roomId || jadwalJalan) return;
+  const now = Date.now();
+  const terkunci = document.body.classList.contains("terkunci");
+  let arr = loadJadwal();
+  if (terkunci) {
+    // Jatuh tempo di balik kunci PIN: tahan dan tandai, jangan
+    // kirim diam-diam. Sesudah kunci dibuka, ini diperlakukan
+    // sebagai lewat waktu yang minta pilihan.
+    if (arr.some((x) => x.at <= now && !x.tahan)) {
+      saveJadwal(arr.map((x) => x.at <= now ? { ...x, tahan: true } : x));
+      renderJadwal();
+    }
+    return;
+  }
+  for (const x of arr.filter((y) => jadwalStatus(y, now, false) === "kirim")) {
+    await kirimJadwal(x);
+  }
+  arr = loadJadwal();
+  const tanda = arr.map((x) =>
+    x.id + ":" + jadwalStatus(x, Date.now(), false) + (x.gagal ? ":gagal" : "")).join("|");
+  if (tanda !== jadwalTandaTerakhir) renderJadwal();
+  const lewat = arr.filter((x) => jadwalStatus(x, Date.now(), false) === "lewat");
+  if (!lewat.length) { jadwalLewatDitampilkan = false; return; }
+  if (!jadwalLewatDitampilkan && !document.querySelector("dialog[open]")) {
+    jadwalLewatDitampilkan = true;
+    renderJadwal();
+    $("jadwalListDlg").showModal();
+  }
+}
+function jadwalSesudahBukaKunci() {
+  jadwalLewatDitampilkan = false;
+  renderJadwal();
+  checkJadwal();
+}
+$("jadwalStrip").addEventListener("click", () => {
+  renderJadwal();
+  $("jadwalListDlg").showModal();
+});
+$("jadwalListClose").addEventListener("click", () => $("jadwalListDlg").close());
 setInterval(checkJadwal, 30000);
 
 /* ---------- pesan sementara, hilang sendiri sesudah terbaca ---------- */
@@ -4774,33 +4945,90 @@ input.addEventListener("keydown", (e) => {
     e.preventDefault(); $("composer").requestSubmit();
   }
 });
-$("jadwalBtn").addEventListener("click", () => {
+let jadwalSumberTeks = null; // null = kolom ketik, "keterangan" = teks keterangan foto
+function teksSumberJadwal() {
+  return jadwalSumberTeks === "keterangan"
+    ? $("captionInput").value.trim() : input.value.trim();
+}
+function nilaiDatetimeLocal(ts) {
+  const d = new Date(ts), pad = (v) => String(v).padStart(2, "0");
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
+    "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+}
+function bukaDialogJadwal(sumber) {
   if (!roomId) return;
-  if (editingMsg) { toast("pesan yang sedang diedit tidak bisa dijadwalkan"); return; }
-  if (replyingTo) { toast("balasan berkutipan tidak bisa dijadwalkan, kirim langsung atau lepas kutipannya"); return; }
-  if (!input.value.trim()) { toast("tulis pesannya dulu, lalu jadwalkan"); input.focus(); return; }
-  if (loadJadwal().length >= 20) { toast("pesan terjadwal sudah 20, batalkan yang lama dulu"); return; }
+  jadwalSumberTeks = sumber;
+  if (sumber === null && pendingPhotos.length) {
+    toast("Foto belum bisa dijadwalkan. Kirim sekarang atau jadwalkan teksnya saja.");
+    return;
+  }
+  if (sumber === null && editingMsg) { toast("pesan yang sedang diedit tidak bisa dijadwalkan"); return; }
+  if (sumber === null && replyingTo) { toast("balasan berkutipan tidak bisa dijadwalkan, kirim langsung atau lepas kutipannya"); return; }
+  const text = teksSumberJadwal();
+  if (!text) { toast("tulis pesannya dulu, lalu jadwalkan"); if (sumber === null) input.focus(); return; }
+  if (text.length > JADWAL_TEKS_MAKS) {
+    toast("Pesan terjadwal maksimal 2000 karakter. Pendekkan dulu atau kirim sekarang.");
+    return;
+  }
+  if (loadJadwal().length >= JADWAL_MAKS) { toast("pesan terjadwal sudah 20, batalkan yang lama dulu"); return; }
+  const pilih = $("jadwalWaktu");
+  pilih.min = nilaiDatetimeLocal(Date.now() + 60000);
+  pilih.max = nilaiDatetimeLocal(Date.now() + JADWAL_JAUH_MS);
+  pilih.value = nilaiDatetimeLocal(Date.now() + 3600000);
+  $("jadwalError").textContent = "";
   $("jadwalDlg").showModal();
-});
+}
+function jadwalkanPada(at) {
+  const text = teksSumberJadwal();
+  const hasil = jadwalTambah(loadJadwal(),
+    { id: crypto.randomUUID(), text, at }, Date.now());
+  if (hasil.galat) {
+    $("jadwalError").textContent = {
+      kosong: "Tulis pesannya dulu, lalu jadwalkan.",
+      teks: "Pesan terjadwal maksimal 2000 karakter. Pendekkan dulu atau kirim sekarang.",
+      lewat: "Pilih jam yang masih akan datang.",
+      jauh: "Terjauh 30 hari dari sekarang.",
+      penuh: "Pesan terjadwal sudah 20, batalkan yang lama dulu.",
+    }[hasil.galat];
+    return;
+  }
+  if (!saveJadwal(hasil.arr)) {
+    $("jadwalError").textContent = "Jadwal tidak tersimpan di perangkat ini. Coba lagi.";
+    return;
+  }
+  renderJadwal();
+  if (jadwalSumberTeks === "keterangan") $("captionInput").value = "";
+  else { input.value = ""; clearDraft(); autogrow(); }
+  jadwalSumberTeks = null;
+  $("jadwalDlg").close();
+  toast("Dijadwalkan untuk " + fmtReminder(at) +
+    ". Tersimpan di perangkat ini saja; halaman ini harus terbuka dan tidak terkunci saat waktunya.");
+}
+$("jadwalBtn").addEventListener("click", () => bukaDialogJadwal(null));
 $("jadwalClose").addEventListener("click", () => $("jadwalDlg").close());
+$("jadwalDlg").addEventListener("close", () => { jadwalSumberTeks = null; });
 for (const b of document.querySelectorAll("[data-jadwal]")) {
   b.addEventListener("click", () => {
-    const text = input.value.trim().slice(0, 4000);
-    if (!text) { $("jadwalDlg").close(); return; }
-    let at;
-    if (b.dataset.jadwal === "besok") {
-      const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0);
-      at = d.getTime();
-    } else at = Date.now() + Number(b.dataset.jadwal);
-    const arr = loadJadwal();
-    if (arr.length >= 20) { toast("pesan terjadwal sudah 20, batalkan yang lama dulu"); return; }
-    arr.push({ id: crypto.randomUUID(), text, at });
-    saveJadwal(arr); renderJadwal();
-    input.value = ""; clearDraft(); autogrow();
-    $("jadwalDlg").close();
-    toast("dijadwalkan kirim " + fmtReminder(at) + ". pasangan belum melihat apa pun, halaman ini harus terbuka saat waktunya");
+    jadwalkanPada(b.dataset.jadwal === "besok"
+      ? jadwalBesokDelapan(Date.now())
+      : Date.now() + Number(b.dataset.jadwal));
   });
 }
+$("jadwalPilihBtn").addEventListener("click", () => {
+  const nilai = $("jadwalWaktu").value;
+  jadwalkanPada(nilai ? new Date(nilai).getTime() : NaN);
+});
+$("jadwalFotoBtn").addEventListener("click", () => {
+  const note = $("jadwalFotoNote");
+  note.textContent = "Foto belum bisa dijadwalkan. Kirim sekarang atau jadwalkan teksnya saja.";
+  note.hidden = false;
+  $("jadwalFotoTeksBtn").hidden = !$("captionInput").value.trim();
+});
+$("captionInput").addEventListener("input", () => {
+  if (!$("jadwalFotoNote").hidden)
+    $("jadwalFotoTeksBtn").hidden = !$("captionInput").value.trim();
+});
+$("jadwalFotoTeksBtn").addEventListener("click", () => bukaDialogJadwal("keterangan"));
 $("composer").addEventListener("submit", async (e) => {
   e.preventDefault();
   const text = input.value.trim();
@@ -5657,7 +5885,7 @@ $("bersihkanMediaJalan").addEventListener("click", () => {
 $("clearBtn").addEventListener("click", () => {
   const nJadwal = loadJadwal().length;
   if (!confirm("Hapus riwayat chat di perangkat ini? Di perangkat dia tetap ada." +
-    (nJadwal ? " " + nJadwal + " pesan terjadwal ikut batal dan tidak akan dikirim." : ""))) return;
+    (nJadwal ? " " + nJadwal + " pesan terjadwal ikut terhapus dan tidak terkirim." : ""))) return;
   localStorage.setItem("duan:cleared:" + roomId, String(Date.now()));
   messages.clear(); localStorage.removeItem(storeKey());
   localStorage.removeItem(starredKey()); localStorage.removeItem(pinnedKey()); localStorage.removeItem(remindersKey()); try { localStorage.removeItem(capDibacaKey()); } catch {} try { localStorage.removeItem(jadwalKey()); } catch {} renderJadwal(); try { localStorage.removeItem(terhapusKey()); localStorage.removeItem(hapusLokalKey()); localStorage.removeItem(mediaDibersihkanKey()); } catch {} clearAllDrafts();
@@ -7773,16 +8001,22 @@ function pinKunci() {
   try { if ($("mediaDlg").open) $("mediaDlg").close(); } catch {}
   try { if ($("bersihkanMediaDlg").open) $("bersihkanMediaDlg").close(); } catch {}
   try { if ($("infoDlg").open) $("infoDlg").close(); $("infoIsi").replaceChildren(); } catch {}
+  try { if ($("jadwalDlg").open) $("jadwalDlg").close(); if ($("jadwalListDlg").open) $("jadwalListDlg").close(); $("jadwalListDlgIsi").replaceChildren(); $("jadwalList").replaceChildren(); } catch {}
   try { if (typeof keluarPilih === "function") keluarPilih(); } catch {}
   try { if ($("balasanCepatDlg").open) $("balasanCepatDlg").close(); $("balasanCepatList").replaceChildren(); $("balasanCepatInput").value = ""; $("balasanCepatForm").hidden = true; } catch {}
   document.body.classList.add("terkunci");
   pinTampil("terkunci", "Masukkan PIN buat membuka chat di perangkat ini.", "Buka", false);
 }
 function pinBukaLayar() {
+  const tadinyaTerkunci = pinTerkunci;
   pinTerkunci = false;
   document.body.classList.remove("terkunci", "pratinjau-buram");
   $("pinLock").hidden = true;
   $("pinInput").value = "";
+  // Jadwal yang jatuh tempo selagi terkunci tidak dikirim
+  // diam-diam: sesudah kunci dibuka, minta pilihan pengguna.
+  if (tadinyaTerkunci && typeof jadwalSesudahBukaKunci === "function")
+    jadwalSesudahBukaKunci();
 }
 function segarkanPinBtn() {
   const nyala = pinAktif();
