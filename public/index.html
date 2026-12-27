@@ -982,6 +982,9 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <p class="note">Ukuran teks cuma mengubah tampilan di perangkat ini, tidak terkirim ke dia dan tidak ke server. Foto, stiker, dan tombol tidak ikut membesar.</p>
     <button class="btn ghost" id="hematDataBtn" aria-pressed="false">Hemat data: mati</button>
     <p class="note">Hemat data bikin foto yang kamu kirim lebih kecil, dan foto yang masuk tidak diunduh otomatis sampai kamu ketuk. Ukuran fotonya ditampilkan dulu sebelum unduh, jadi kuota yang keluar ketahuan.</p>
+    <button class="btn ghost" id="sembunyiDibacaBtn" aria-pressed="false">Sembunyikan tanda dibaca: mati</button>
+    <button class="btn ghost" id="sembunyiOnlineBtn" aria-pressed="false">Sembunyikan terakhir dilihat/online: mati</button>
+    <p class="note">Dua sakelar ini cuma di perangkat ini, tanpa AI, dan tidak disimpan di data bersama server. Menyembunyikan berarti berhenti mengirim sinyalnya, bukan cuma menyembunyikan tampilan: tanda dibaca tidak dikirim dan tidak ditulis ke data bersama, terakhir dilihat/online dan indikator mengetik juga berhenti. Timbal balik: selama kamu menyembunyikan, status pasangan yang sama juga tidak ditampilkan ke kamu. Sinyal yang sudah terkirim sebelum sakelar menyala tidak bisa ditarik, pasangan versi lama mungkin masih menampilkan status terakhir yang sudah mereka terima, dan perangkat lain tetap mengirim sampai sakelar ini dinyalakan di sana. Saat sakelar dimatikan lagi hanya sinyal baru yang berjalan; bacaan selama sembunyi tidak dikirim susulan. Server tetap tahu kapan perangkatmu tersambung dan mengambil pesan, jadi ini menyembunyikan dari pasangan, bukan dari server. Pesan sementara yang kamu kirim dihitung sejak tanda dibaca pasangan diterima; kalau pasangan menyembunyikan tanda dibacanya, pesan itu bisa bertahan sampai batas belum terbaca 30 hari di perangkatmu.</p>
     <button class="btn ghost" id="pinLockBtn">Kunci PIN: mati</button>
     <button class="btn ghost" id="pinNowBtn" hidden>Kunci sekarang</button>
     <button class="btn ghost" id="pinAutoBtn" hidden>Kunci otomatis: 1 menit di latar</button>
@@ -1296,6 +1299,18 @@ function segarkanUkuranTeks() {
   document.documentElement.style.setProperty("--skalaTeks", String(skala));
   const b = document.getElementById("ukuranTeksBtn");
   if (b) b.textContent = "Ukuran teks chat: " + label;
+}
+/* privasi status: dua sakelar per perangkat (Odin/Fulla),
+   lokal saja, tidak pernah masuk data bersama server (Tyr).
+   Sembunyi = berhenti mengirim sinyalnya dan timbal balik
+   tidak menampilkan status pasangan yang sama. */
+let sembunyiDibaca = (() => { try { return localStorage.getItem("duan:sembunyiDibaca") === "1"; } catch { return false; } })();
+let sembunyiOnline = (() => { try { return localStorage.getItem("duan:sembunyiOnline") === "1"; } catch { return false; } })();
+function segarkanPrivasi() {
+  const b1 = document.getElementById("sembunyiDibacaBtn");
+  const b2 = document.getElementById("sembunyiOnlineBtn");
+  if (b1) { b1.textContent = "Sembunyikan tanda dibaca: " + (sembunyiDibaca ? "nyala" : "mati"); b1.setAttribute("aria-pressed", String(sembunyiDibaca)); }
+  if (b2) { b2.textContent = "Sembunyikan terakhir dilihat/online: " + (sembunyiOnline ? "nyala" : "mati"); b2.setAttribute("aria-pressed", String(sembunyiOnline)); }
 }
 segarkanUkuranTeks();
 $("ukuranTeksBtn").addEventListener("click", () => {
@@ -2415,7 +2430,7 @@ function render(keepScroll = true) {
     if (mine) {
       if (m.status === "antre") label += " · menunggu koneksi";
       else if (m.status === "mengirim") label += " · mengirim";
-      else if (m.ts <= readUpTo) label += ' · <span class="ticks read">✓✓</span> dibaca';
+      else if (!sembunyiDibaca && m.ts <= readUpTo) label += ' · <span class="ticks read">✓✓</span> dibaca';
       else label += ' · <span class="ticks">✓</span> terkirim';
     }
     meta.innerHTML = label;
@@ -2428,9 +2443,10 @@ function render(keepScroll = true) {
 
 function setStatus() {
   const el = $("status"), txt = $("statusText");
-  el.classList.toggle("online", wsOpen && partner.online);
-  el.classList.toggle("typing", Date.now() < partner.typingUntil);
+  el.classList.toggle("online", wsOpen && partner.online && !sembunyiOnline);
+  el.classList.toggle("typing", !sembunyiOnline && Date.now() < partner.typingUntil);
   if (!wsOpen && !cadanganHidup) txt.textContent = "menyambung…";
+  else if (sembunyiOnline) txt.textContent = "terhubung";
   else if (!wsOpen) txt.textContent = partner.online ? "online sekarang"
     : partner.lastSeen ? lastSeenText(partner.lastSeen) : "terhubung, menunggu dia masuk";
   else if (Date.now() < partner.typingUntil) txt.textContent = (partner.name || "dia") + " lagi ngetik…";
@@ -2494,7 +2510,7 @@ setInterval(() => {
   }
 }, 30 * 60 * 1000);
 setInterval(() => {
-  $("typingBubble").classList.toggle("show", Date.now() < partner.typingUntil);
+  $("typingBubble").classList.toggle("show", !sembunyiOnline && Date.now() < partner.typingUntil);
   if (partner.typingUntil && Date.now() > partner.typingUntil) setStatus();
 }, 400);
 
@@ -2520,6 +2536,7 @@ async function sendSignal(obj) {
   } catch {}
 }
 function sendPresence(force = false) {
+  if (sembunyiOnline) return;
   if (!force && Date.now() - lastPresenceSent < 4000) return;
   lastPresenceSent = Date.now();
   sendSignal({ kind:"presence" });
@@ -2530,7 +2547,10 @@ function sendRead() {
   if (!arr.length) return;
   const upTo = Math.max(...arr.map((m) => m.ts));
   if (upTo === sendRead.terakhir) return;
+  // Dicatat lokal walau sembunyi (Tyr): sakelar dimatikan lagi
+  // tidak mengirim bacaan masa sembunyi sebagai susulan.
   sendRead.terakhir = upTo;
+  if (sembunyiDibaca) return;
   sendSignal({ kind:"read", upTo });
   shared.readUpToByRole = shared.readUpToByRole || {};
   if (upTo > (shared.readUpToByRole[myRole] || 0)) {
@@ -2864,7 +2884,7 @@ input.addEventListener("blur", saveDraft);
 input.addEventListener("input", () => {
   autogrow();
   scheduleDraft();
-  if (!editingMsg && input.value.trim() && Date.now() - lastTypingSent > 2500) {
+  if (!sembunyiOnline && !editingMsg && input.value.trim() && Date.now() - lastTypingSent > 2500) {
     lastTypingSent = Date.now(); sendSignal({ kind:"typing" });
   }
 });
@@ -3407,6 +3427,24 @@ $("hematDataBtn").addEventListener("click", () => {
   segarkanHematData();
   toast(hematData ? "hemat data nyala, foto masuk ketuk dulu baru unduh" : "hemat data mati");
   render(false);
+});
+segarkanPrivasi();
+$("sembunyiDibacaBtn").addEventListener("click", () => {
+  sembunyiDibaca = !sembunyiDibaca;
+  try { localStorage.setItem("duan:sembunyiDibaca", sembunyiDibaca ? "1" : "0"); } catch {}
+  segarkanPrivasi(); render(false);
+  toast(sembunyiDibaca
+    ? "tanda dibaca disembunyikan dari pasangan, dan tanda dibaca pasangan tidak ditampilkan ke kamu"
+    : "tanda dibaca ditampilkan lagi, hanya bacaan baru yang dikirim");
+});
+$("sembunyiOnlineBtn").addEventListener("click", () => {
+  sembunyiOnline = !sembunyiOnline;
+  try { localStorage.setItem("duan:sembunyiOnline", sembunyiOnline ? "1" : "0"); } catch {}
+  segarkanPrivasi(); setStatus();
+  if (!sembunyiOnline) sendPresence(true);
+  toast(sembunyiOnline
+    ? "terakhir dilihat, online, dan indikator mengetik disembunyikan dari pasangan, status pasangan juga tidak ditampilkan ke kamu"
+    : "terakhir dilihat dan online ditampilkan lagi");
 });
 for (const b of document.querySelectorAll("[data-back]")) {
   b.addEventListener("click", () => $(b.dataset.back).close());
@@ -4879,9 +4917,13 @@ async function gabungSharedServer() {
     shared.names = shared.names || {};
     if (srv.names && srv.names[lain]) shared.names[lain] = srv.names[lain];
     shared.readUpToByRole = shared.readUpToByRole || {};
-    for (const r of ["aku", "pasangan"])
+    for (const r of ["aku", "pasangan"]) {
+      // Saat sembunyi, tanda dibaca sendiri tidak digabung
+      // balik dari server dan tidak diunggah lagi (Tyr).
+      if (sembunyiDibaca && r === myRole) { delete shared.readUpToByRole[r]; continue; }
       shared.readUpToByRole[r] = Math.max(shared.readUpToByRole[r] || 0,
         (srv.readUpToByRole || {})[r] || 0);
+    }
     if (!shared.wallpaper && srv.wallpaper) shared.wallpaper = srv.wallpaper;
     if (!shared.profileImgId && srv.profileImgId) shared.profileImgId = srv.profileImgId;
   } catch {}
