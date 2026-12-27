@@ -1075,6 +1075,10 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <p class="note">Template teks yang sering kamu pakai, cuma tersimpan di perangkat ini, tanpa AI, tidak ke server dan tidak ke pasangan. Ketuk template buat memasukkannya ke kolom ketik; pesan tidak langsung terkirim. Menghapus riwayat perangkat ini tidak menghapus template.</p>
     <button class="btn ghost" id="exportChatBtn">Ekspor riwayat chat (.txt)</button>
     <p class="note">Ekspor dibuat di perangkat ini dari riwayat yang tersimpan di sini (maksimal 500 pesan terakhir). File hasilnya teks biasa dan tidak terenkripsi, jadi simpan baik-baik dan jangan dibagikan sembarangan. Foto, stiker, dan suara ditulis sebagai penanda, bukan ikut di file.</p>
+    <button class="btn ghost" id="backupChatBtn">Unduh cadangan chat terenkripsi kata sandi</button>
+    <button class="btn ghost" id="restoreChatBtn">Pulihkan chat dari cadangan terenkripsi</button>
+    <input type="file" id="restoreChatInput" accept=".json,application/json" class="sr" aria-label="Pilih file cadangan chat terenkripsi">
+    <p class="note">Cadangan terenkripsi dibuat dan dibaca cuma di perangkat ini, tanpa AI, tidak dikirim ke server atau pasangan. Isinya maksimal 500 pesan terakhir: teks, reaksi, bintang, dan sematan ikut; foto, stiker, suara, dan berkas cuma ditulis sebagai penanda, file medianya tidak ikut. Pesan sekali lihat tidak ikut sama sekali. Kata sandi tidak disimpan di mana pun; kalau lupa, cadangan tidak bisa dibuka. Pulihkan menggabung, bukan menimpa: pesan yang belum ada ditambah, yang sudah ada tidak diduplikasi, dan riwayat yang ada tidak dihapus. Cadangan ruangan lain ditolak.</p>
     <button class="btn ghost" id="backupLinkBtn">Unduh cadangan link ruangan</button>
     <button class="btn ghost" id="restoreLinkBtn">Pulihkan dari file cadangan</button>
     <input type="file" id="restoreLinkInput" accept=".txt,.json,text/plain,application/json" class="sr" aria-label="Pilih file cadangan link ruangan">
@@ -1096,6 +1100,24 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn ghost danger" id="clearBtn">Hapus riwayat di perangkat ini</button>
     <button class="btn ghost" id="resetSessionBtn">Hapus sesi di perangkat ini</button>
     <p class="note">Hapus sesi hanya kalau perangkat ini nyangkut di ruangan yang salah. Sesudah itu buka lagi link saya atau link dia, sesuai orangnya.</p>
+  </div>
+</dialog>
+
+<dialog id="cadanganDlg" aria-labelledby="cadanganTitle">
+  <h2 id="cadanganTitle">cadangan chat terenkripsi</h2>
+  <p class="note" id="cadanganNote"></p>
+  <div class="stack" style="margin-top:14px">
+    <div>
+      <label for="cadanganSandi">Kata sandi cadangan</label>
+      <input id="cadanganSandi" type="password" autocomplete="off" aria-describedby="cadanganError">
+    </div>
+    <div id="cadanganUlangWrap">
+      <label for="cadanganSandiUlang">Ulangi kata sandi</label>
+      <input id="cadanganSandiUlang" type="password" autocomplete="off" aria-describedby="cadanganError">
+    </div>
+    <p class="note" id="cadanganError" role="alert" aria-live="polite"></p>
+    <button type="button" class="btn" id="cadanganJalan">Unduh cadangan</button>
+    <button type="button" class="btn ghost" id="cadanganBatal">Batal</button>
   </div>
 </dialog>
 
@@ -1817,6 +1839,370 @@ $("exportChatBtn").addEventListener("click", exportChat);
 $("backupLinkBtn").addEventListener("click", downloadLinkBackup);
 $("restoreLinkBtn").addEventListener("click", () => $("restoreLinkInput").click());
 $("restoreLinkInput").addEventListener("change", (e) => restoreLinkBackup(e.target.files[0]));
+
+/* ---------- cadangan chat terenkripsi kata sandi ---------- */
+// Kontrak Odin 27 Des 23.01: cadangan lokal saja, tanpa AI,
+// tidak ke server/pasangan. PBKDF2-SHA-256 210.000 iterasi
+// (salt acak) + AES-GCM (iv acak) lewat WebCrypto. Penanda
+// ruangan ada di dalam muatan terenkripsi, bukan nama berkas.
+// Pulihkan menggabung menurut id pesan, bukan menimpa;
+// cadangan ruangan lain ditolak utuh. Maksimal 500 pesan dan
+// berkas 10 MB, lewat batas ditolak, tidak dipotong diam-diam.
+// Berkas media tidak ikut, cuma penandanya di teks; pesan
+// sekali lihat tidak ikut sama sekali. Kata sandi tidak
+// disimpan di mana pun. Status antre/mengirim tidak ikut:
+// pesan hasil pulihkan adalah riwayat, tidak dikirim ulang.
+/* CADANGAN-CHAT-MULAI */
+const CADANGAN_FORMAT = "duan-cadangan-chat";
+const CADANGAN_VERSI = 1;
+const CADANGAN_MAKS_PESAN = 500;
+const CADANGAN_MAKS_BYTE = 10 * 1024 * 1024;
+const CADANGAN_ITERASI = 210000;
+function penandaMediaCadangan(m) {
+  if (m.voice) return "[pesan suara" + (m.dur ? " " + Math.round(m.dur) + " detik" : "") + " — berkas media tidak ikut cadangan]";
+  if (m.sticker || m.stickerPhoto) return "[stiker — berkas media tidak ikut cadangan]";
+  if (m.fileName) return "[berkas: " + String(m.fileName).slice(0, 120) + " — berkas media tidak ikut cadangan]";
+  if (m.imgId) return "[foto" + (m.fileSize ? " " + Math.max(1, Math.round(m.fileSize / 1024)) + " KB" : "") + " — berkas media tidak ikut cadangan]";
+  return "";
+}
+// Salinan pesan yang aman masuk cadangan, atau null kalau
+// pesan ini tidak boleh ikut (sekali lihat, atau rusak).
+// Dipakai dua arah: ekspor menyaring, impor menyaring ulang
+// supaya berkas karangan tidak bisa menyelipkan field asing.
+function pesanUntukCadangan(m) {
+  if (!m || typeof m !== "object" || m.sekaliLihat) return null;
+  if (typeof m.id !== "string" || !m.id || m.id.length > 128) return null;
+  if (typeof m.ts !== "number" || !Number.isFinite(m.ts) || m.ts <= 0) return null;
+  const hasil = { id: m.id, ts: m.ts };
+  if (typeof m.from === "string" && m.from) hasil.from = m.from.slice(0, 128);
+  if (m.fromRole === "aku" || m.fromRole === "pasangan") hasil.fromRole = m.fromRole;
+  if (typeof m.name === "string" && m.name) hasil.name = m.name.slice(0, 64);
+  if (m.deleted) { hasil.deleted = true; hasil.text = ""; return hasil; }
+  let teks = typeof m.text === "string" ? m.text : "";
+  const penanda = penandaMediaCadangan(m);
+  if (penanda) teks = teks ? teks + "\n" + penanda : penanda;
+  hasil.text = teks;
+  if (typeof m.editedAt === "number" && Number.isFinite(m.editedAt) && m.editedAt > 0) hasil.editedAt = m.editedAt;
+  if (Number(m.forwarded) === 1 || Number(m.forwarded) === 2) hasil.forwarded = Number(m.forwarded);
+  if (m.quote && typeof m.quote === "object" && typeof m.quote.text === "string" && m.quote.text) {
+    hasil.quote = { text: m.quote.text.slice(0, 160) };
+    if (typeof m.quote.id === "string" && m.quote.id) hasil.quote.id = m.quote.id.slice(0, 128);
+    if (typeof m.quote.name === "string" && m.quote.name) hasil.quote.name = m.quote.name.slice(0, 64);
+  }
+  if (Array.isArray(m.reactions)) {
+    const reaksi = [];
+    for (const e of m.reactions) {
+      if (typeof e === "string" && e) reaksi.push({ emoji: e.slice(0, 8), from: null, seq: 0 });
+      else if (e && typeof e === "object" && (typeof e.emoji === "string" || e.emoji === null))
+        reaksi.push({ emoji: e.emoji ? e.emoji.slice(0, 8) : null,
+          from: typeof e.from === "string" && e.from ? e.from.slice(0, 128) : null,
+          seq: Number.isFinite(Number(e.seq)) ? Number(e.seq) : 0 });
+    }
+    if (reaksi.length) hasil.reactions = reaksi.slice(0, 8);
+  }
+  if (m.poll && typeof m.poll === "object" && typeof m.poll.q === "string" &&
+      Array.isArray(m.poll.options) && m.poll.options.length >= 2 && m.poll.options.length <= 4 &&
+      m.poll.options.every((o) => typeof o === "string" && o)) {
+    hasil.poll = { q: m.poll.q.slice(0, 200), options: m.poll.options.map((o) => o.slice(0, 80)) };
+    if (Array.isArray(m.pollVotes)) {
+      const suara = m.pollVotes.filter((v) => v && typeof v === "object" &&
+        (v.role === "aku" || v.role === "pasangan") &&
+        Number.isInteger(v.choice) && v.choice >= 0 && v.choice < hasil.poll.options.length &&
+        Number.isFinite(Number(v.seq)) && Number(v.seq) > 0)
+        .map((v) => ({ role: v.role, choice: v.choice, seq: Number(v.seq) }));
+      if (suara.length) hasil.pollVotes = suara.slice(0, 4);
+    }
+  }
+  if (m.lokasi && typeof m.lokasi === "object" &&
+      Number.isFinite(m.lokasi.lat) && m.lokasi.lat >= -90 && m.lokasi.lat <= 90 &&
+      Number.isFinite(m.lokasi.lon) && m.lokasi.lon >= -180 && m.lokasi.lon <= 180) {
+    hasil.lokasi = { lat: m.lokasi.lat, lon: m.lokasi.lon,
+      akurasi: Number.isFinite(m.lokasi.akurasi) && m.lokasi.akurasi >= 0 ? m.lokasi.akurasi : null };
+  }
+  if (m.kontak && typeof m.kontak === "object" && typeof m.kontak.nama === "string" && m.kontak.nama) {
+    hasil.kontak = { nama: m.kontak.nama.slice(0, 80) };
+    if (typeof m.kontak.nomor === "string" && m.kontak.nomor) hasil.kontak.nomor = m.kontak.nomor.slice(0, 32);
+    if (typeof m.kontak.email === "string" && m.kontak.email) hasil.kontak.email = m.kontak.email.slice(0, 120);
+  }
+  return hasil;
+}
+function muatanCadangan(ruangan, daftarPesan, bintang, semat) {
+  const pesan = [];
+  for (const m of daftarPesan) {
+    const bersih = pesanUntukCadangan(m);
+    if (bersih) pesan.push(bersih);
+  }
+  if (pesan.length > CADANGAN_MAKS_PESAN) throw new Error("terlalu-banyak");
+  return {
+    format: CADANGAN_FORMAT, versi: CADANGAN_VERSI, ruangan,
+    dibuatPada: Date.now(), pesan,
+    bintang: (Array.isArray(bintang) ? bintang : [])
+      .filter((b) => b && typeof b.id === "string" && b.id)
+      .map((b) => ({ id: b.id.slice(0, 128), ts: Number(b.ts) || 0,
+        from: typeof b.from === "string" ? b.from.slice(0, 128) : "",
+        text: typeof b.text === "string" ? b.text.slice(0, 160) : "" })).slice(0, 200),
+    semat: semat && typeof semat.id === "string" && semat.id
+      ? { id: semat.id.slice(0, 128), text: typeof semat.text === "string" ? semat.text.slice(0, 160) : "" }
+      : null,
+  };
+}
+async function kunciCadangan(kataSandi, salt, iterasi) {
+  const bahan = await crypto.subtle.importKey("raw", enc.encode(kataSandi), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations: iterasi, hash: "SHA-256" },
+    bahan, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+async function enkripsiCadangan(muatan, kataSandi) {
+  if (typeof kataSandi !== "string" || !kataSandi) throw new Error("kata-sandi-kosong");
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const kunci = await kunciCadangan(kataSandi, salt, CADANGAN_ITERASI);
+  const data = new Uint8Array(await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv }, kunci, enc.encode(JSON.stringify(muatan))));
+  return {
+    format: CADANGAN_FORMAT, versi: CADANGAN_VERSI,
+    kdf: { nama: "PBKDF2", hash: "SHA-256", iterasi: CADANGAN_ITERASI, salt: b64url(salt) },
+    sandi: { nama: "AES-GCM", iv: b64url(iv) },
+    data: b64url(data),
+  };
+}
+async function dekripsiCadangan(berkas, kataSandi) {
+  if (typeof kataSandi !== "string" || !kataSandi) throw new Error("kata-sandi-kosong");
+  let salt, iv, data;
+  try {
+    if (!berkas || typeof berkas !== "object" || berkas.format !== CADANGAN_FORMAT ||
+        berkas.versi !== CADANGAN_VERSI || !berkas.kdf || !berkas.sandi ||
+        berkas.kdf.nama !== "PBKDF2" || berkas.kdf.hash !== "SHA-256" ||
+        !Number.isInteger(berkas.kdf.iterasi) ||
+        berkas.kdf.iterasi < 100000 || berkas.kdf.iterasi > 2000000 ||
+        berkas.sandi.nama !== "AES-GCM" ||
+        typeof berkas.kdf.salt !== "string" || typeof berkas.sandi.iv !== "string" ||
+        typeof berkas.data !== "string" || !berkas.data)
+      throw new Error("berkas-rusak");
+    salt = fromB64url(berkas.kdf.salt);
+    iv = fromB64url(berkas.sandi.iv);
+    data = fromB64url(berkas.data);
+    if (salt.length < 16 || salt.length > 64 || iv.length !== 12 || data.length > CADANGAN_MAKS_BYTE)
+      throw new Error("berkas-rusak");
+  } catch (e) {
+    throw e && e.message === "berkas-rusak" ? e : new Error("berkas-rusak");
+  }
+  let polos;
+  try {
+    const kunci = await kunciCadangan(kataSandi, salt, berkas.kdf.iterasi);
+    polos = dec.decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, kunci, data));
+  } catch { throw new Error("kata-sandi-salah-atau-rusak"); }
+  let muatan;
+  try { muatan = JSON.parse(polos); } catch { throw new Error("berkas-rusak"); }
+  if (!muatan || typeof muatan !== "object" || muatan.format !== CADANGAN_FORMAT ||
+      muatan.versi !== CADANGAN_VERSI || typeof muatan.ruangan !== "string" || !muatan.ruangan ||
+      !Array.isArray(muatan.pesan))
+    throw new Error("berkas-rusak");
+  if (muatan.pesan.length > CADANGAN_MAKS_PESAN) throw new Error("terlalu-banyak");
+  const pesan = [];
+  for (const m of muatan.pesan) {
+    if (m && m.sekaliLihat) continue; // sekali lihat tidak pernah ikut, juga dari berkas karangan
+    const bersih = pesanUntukCadangan(m);
+    if (!bersih) throw new Error("berkas-rusak"); // satu pesan rusak = tolak utuh, tanpa impor sebagian
+    pesan.push(bersih);
+  }
+  muatan.pesan = pesan;
+  if (!Array.isArray(muatan.bintang)) muatan.bintang = [];
+  if (!muatan.semat || typeof muatan.semat !== "object" || typeof muatan.semat.id !== "string")
+    muatan.semat = null;
+  return muatan;
+}
+// Rencana gabung: pesan yang id-nya belum ada saja yang
+// ditambah, riwayat ada tidak disentuh. Bintang baru dan
+// sematan (kalau belum ada sematan) ikut direncanakan.
+function gabungCadangan(idAda, muatan, ruangan, idBintangAda, adaSemat) {
+  if (!muatan || muatan.ruangan !== ruangan) throw new Error("ruangan-lain");
+  const ada = new Set(idAda);
+  const tambah = [];
+  let lewati = 0;
+  for (const m of muatan.pesan) {
+    if (ada.has(m.id)) { lewati++; continue; }
+    ada.add(m.id);
+    tambah.push(m);
+  }
+  const bintangAda = new Set(idBintangAda || []);
+  const bintangBaru = (muatan.bintang || []).filter((b) =>
+    b && typeof b.id === "string" && ada.has(b.id) && !bintangAda.has(b.id));
+  const sematBaru = !adaSemat && muatan.semat && ada.has(muatan.semat.id) ? muatan.semat : null;
+  return { tambah, lewati, bintangBaru, sematBaru, total: muatan.pesan.length };
+}
+/* CADANGAN-CHAT-SELESAI */
+let cadanganMode = null, cadanganBerkas = null, cadanganSibuk = false;
+function bukaDialogCadangan(mode, catatan, labelJalan, perluUlang) {
+  cadanganMode = mode;
+  $("cadanganTitle").textContent = mode === "ekspor" ? "unduh cadangan terenkripsi" : "pulihkan cadangan terenkripsi";
+  $("cadanganNote").textContent = catatan;
+  $("cadanganJalan").textContent = labelJalan;
+  $("cadanganUlangWrap").hidden = !perluUlang;
+  $("cadanganSandi").value = "";
+  $("cadanganSandiUlang").value = "";
+  $("cadanganError").textContent = "";
+  const dlg = $("cadanganDlg");
+  if (!dlg.open) dlg.showModal();
+  $("cadanganSandi").focus();
+}
+function tutupDialogCadangan() {
+  $("cadanganSandi").value = "";
+  $("cadanganSandiUlang").value = "";
+  cadanganMode = null;
+  cadanganBerkas = null;
+  if ($("cadanganDlg").open) $("cadanganDlg").close();
+}
+function pesanGalatCadangan(e) {
+  const kode = e && e.message;
+  if (kode === "kata-sandi-kosong") return "Kata sandi masih kosong, isi dulu ya.";
+  if (kode === "ruangan-lain") return "Cadangan ini buat ruangan lain, jadi ditolak utuh. Riwayatmu tidak berubah.";
+  if (kode === "terlalu-banyak") return "Cadangan berisi lebih dari 500 pesan, jadi ditolak utuh. Riwayatmu tidak berubah.";
+  if (kode === "kata-sandi-salah-atau-rusak") return "Kata sandi salah atau berkasnya rusak/berubah, jadi ditolak utuh. Riwayatmu tidak berubah.";
+  return "Berkas cadangan tidak kebaca atau bukan cadangan chat Duan, jadi ditolak utuh. Riwayatmu tidak berubah.";
+}
+function unduhBerkasCadangan(isiJson, namaFile) {
+  const blob = new Blob([isiJson], { type: "application/json" });
+  if (!("download" in document.createElement("a"))) {
+    const file = new File([blob], namaFile, { type: "application/json" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file] }).then(
+        () => toast("cadangan terenkripsi dibagikan sebagai file"),
+        () => toast("unduh cadangan dibatalkan"));
+    } else {
+      toast("browser ini tidak bisa mengunduh file cadangan");
+    }
+    return;
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = namaFile;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast("cadangan terenkripsi terunduh, simpan baik-baik ya");
+}
+async function jalanCadangan() {
+  if (cadanganSibuk || !cadanganMode) return;
+  const kataSandi = $("cadanganSandi").value;
+  if (!kataSandi) { $("cadanganError").textContent = pesanGalatCadangan(new Error("kata-sandi-kosong")); return; }
+  if (cadanganMode === "ekspor" && kataSandi !== $("cadanganSandiUlang").value) {
+    $("cadanganError").textContent = "Ulangan kata sandi beda, samakan dulu ya.";
+    return;
+  }
+  cadanganSibuk = true;
+  $("cadanganJalan").disabled = true;
+  try {
+    if (cadanganMode === "ekspor") {
+      const arr = [...messages.values()].sort((a, b) => a.ts - b.ts || String(a.id).localeCompare(String(b.id)));
+      const layak = arr.filter((m) => pesanUntukCadangan(m));
+      const dipilih = layak.slice(-CADANGAN_MAKS_PESAN);
+      const muatan = muatanCadangan(roomId, dipilih, loadStarred(), loadPinned());
+      const berkas = await enkripsiCadangan(muatan, kataSandi);
+      const d = new Date(), pad = (n) => String(n).padStart(2, "0");
+      const namaFile = "duan-cadangan-chat-" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + ".json";
+      tutupDialogCadangan();
+      unduhBerkasCadangan(JSON.stringify(berkas), namaFile);
+    } else {
+      const muatan = await dekripsiCadangan(cadanganBerkas, kataSandi);
+      const rencana = gabungCadangan([...messages.keys()], muatan, roomId,
+        loadStarred().map((b) => b.id), !!loadPinned());
+      // penanda hapus lokal/hilang/terhapus tetap menang:
+      // pesan yang sudah kamu hapus di perangkat ini tidak bangkit lagi
+      const tomb = new Set([...loadHapusLokal(), ...loadHilang()]);
+      const tombTerhapus = loadTerhapus();
+      const tambah = rencana.tambah.filter((m) =>
+        !tomb.has(m.id) && !(tombTerhapus.has(m.id) && !m.deleted));
+      const lewati = rencana.lewati + (rencana.tambah.length - tambah.length);
+      const idSesudah = new Set([...messages.keys(), ...tambah.map((m) => m.id)]);
+      rencana.bintangBaru = rencana.bintangBaru.filter((b) => idSesudah.has(b.id));
+      if (rencana.sematBaru && !idSesudah.has(rencana.sematBaru.id)) rencana.sematBaru = null;
+      tutupDialogCadangan();
+      if (!tambah.length && !rencana.bintangBaru.length && !rencana.sematBaru) {
+        toast("semua pesan di cadangan sudah ada di perangkat ini, tidak ada yang ditambah");
+        return;
+      }
+      const ringkasan = "Cadangan berisi " + rencana.total + " pesan. " +
+        tambah.length + " pesan belum ada dan akan ditambah, " + lewati + " dilewati karena sudah ada atau sudah kamu hapus di perangkat ini." +
+        (rencana.bintangBaru.length ? " " + rencana.bintangBaru.length + " bintang ikut ditambah." : "") +
+        (rencana.sematBaru ? " Sematan ikut dipulihkan." : "") +
+        " Riwayat yang ada tidak dihapus. Lanjut?";
+      if (!confirm(ringkasan)) { toast("pulihkan dibatalkan, riwayat tidak berubah"); return; }
+      for (const m of tambah) messages.set(m.id, { ...m, status: "terkirim" });
+      let bintangDitambah = 0;
+      if (rencana.bintangBaru.length) {
+        const bintang = loadStarred();
+        for (const b of rencana.bintangBaru) {
+          if (bintang.length >= 200) break;
+          bintang.push(b);
+          bintangDitambah++;
+        }
+        saveStarred(bintang);
+      }
+      if (rencana.sematBaru)
+        try { localStorage.setItem(pinnedKey(), JSON.stringify(rencana.sematBaru)); } catch {}
+      persist(); render(); renderPinned();
+      toast(tambah.length + " pesan dari cadangan ditambah" +
+        (bintangDitambah ? ", " + bintangDitambah + " bintang ikut" : "") +
+        (rencana.bintangBaru.length > bintangDitambah ? " (sebagian bintang tidak muat, daftar bintang penuh)" : ""));
+    }
+  } catch (e) {
+    if ($("cadanganDlg").open) $("cadanganError").textContent = pesanGalatCadangan(e);
+    else toast(pesanGalatCadangan(e));
+  } finally {
+    cadanganSibuk = false;
+    $("cadanganJalan").disabled = false;
+  }
+}
+$("backupChatBtn").addEventListener("click", () => {
+  if (!roomId) { toast("ruangan belum siap, tunggu sebentar ya"); return; }
+  const arr = [...messages.values()];
+  const layak = arr.filter((m) => pesanUntukCadangan(m)).length;
+  if (!layak) { toast("belum ada riwayat chat yang bisa dicadangkan di perangkat ini"); return; }
+  const sekaliLihat = arr.filter((m) => m.sekaliLihat).length;
+  const dicadangkan = Math.min(layak, CADANGAN_MAKS_PESAN);
+  bukaDialogCadangan("ekspor",
+    "Cadangan berisi " + dicadangkan + " pesan" +
+    (layak > CADANGAN_MAKS_PESAN ? " terakhir dari " + layak + " pesan" : "") +
+    ", terenkripsi kata sandi dan cuma dibuat di perangkat ini. " +
+    (sekaliLihat ? sekaliLihat + " pesan sekali lihat tidak ikut sama sekali. " : "Pesan sekali lihat tidak ikut sama sekali. ") +
+    "Foto, stiker, suara, dan berkas cuma ditulis sebagai penanda, file medianya tidak ikut. " +
+    "Kata sandi tidak disimpan di mana pun; kalau lupa, cadangan tidak bisa dibuka.",
+    "Unduh cadangan", true);
+});
+$("restoreChatBtn").addEventListener("click", () => {
+  if (!roomId) { toast("ruangan belum siap, tunggu sebentar ya"); return; }
+  $("restoreChatInput").click();
+});
+$("restoreChatInput").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  if (file.size > CADANGAN_MAKS_BYTE) {
+    toast("berkas cadangan lebih dari 10 MB, jadi ditolak utuh. Riwayatmu tidak berubah.");
+    return;
+  }
+  let berkas;
+  try { berkas = JSON.parse(await file.text()); }
+  catch { toast(pesanGalatCadangan(new Error("berkas-rusak"))); return; }
+  if (!berkas || berkas.format !== CADANGAN_FORMAT || berkas.versi !== CADANGAN_VERSI) {
+    toast(pesanGalatCadangan(new Error("berkas-rusak")));
+    return;
+  }
+  cadanganBerkas = berkas;
+  bukaDialogCadangan("impor",
+    "Masukkan kata sandi cadangan ini. Sesudah terbuka, kamu lihat dulu berapa pesan yang akan ditambah sebelum digabung. Riwayat yang ada tidak dihapus, dan cadangan ruangan lain ditolak.",
+    "Buka cadangan", false);
+});
+$("cadanganJalan").addEventListener("click", jalanCadangan);
+$("cadanganBatal").addEventListener("click", tutupDialogCadangan);
+$("cadanganDlg").addEventListener("close", () => {
+  $("cadanganSandi").value = "";
+  $("cadanganSandiUlang").value = "";
+  cadanganMode = null;
+  cadanganBerkas = null;
+});
+for (const id of ["cadanganSandi", "cadanganSandiUlang"])
+  $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); jalanCadangan(); } });
 
 /* ---------- state chat ---------- */
 const messages = new Map();
