@@ -1061,7 +1061,9 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn ghost" id="ukuranTeksBtn">Ukuran teks chat: Normal</button>
     <p class="note">Ukuran teks cuma mengubah tampilan di perangkat ini, tidak terkirim ke dia dan tidak ke server. Foto, stiker, dan tombol tidak ikut membesar.</p>
     <button class="btn ghost" id="hematDataBtn" aria-pressed="false">Hemat data: mati</button>
-    <p class="note">Hemat data bikin foto yang kamu kirim lebih kecil, dan foto yang masuk tidak diunduh otomatis sampai kamu ketuk. Ukuran fotonya ditampilkan dulu sebelum unduh, jadi kuota yang keluar ketahuan.</p>
+    <p class="note">Hemat data bikin foto yang kamu kirim lebih kecil, dan media yang masuk tidak diunduh otomatis sampai kamu ketuk. Ukurannya ditampilkan dulu sebelum unduh bila diketahui, jadi kuota yang keluar ketahuan.</p>
+    <button class="btn ghost" id="unduhOtomatisBtn">Unduh media otomatis: Selalu</button>
+    <p class="note">Unduh media otomatis mengatur kapan media masuk yang belum ada di perangkat ini (foto, suara, berkas, stiker) diunduh: Selalu, Hanya Wi-Fi, atau Ketuk dulu. Bedanya dengan Hemat Data: pengaturan ini soal kapan unduhan otomatis jalan, Hemat Data soal ukuran dan kualitas foto yang kamu kirim sekaligus menahan media masuk. Keduanya tidak saling menimpa, yang lebih menahan yang menang: Hemat Data nyala tetap menahan walau mode Selalu, dan mode Ketuk dulu tetap menahan walau Hemat Data mati. Hanya Wi-Fi cuma jalan kalau browser melaporkan jaringan Wi-Fi; banyak browser tidak melaporkan jenis jaringan, dan kalau jenisnya tidak diketahui media ditahan dengan label apa adanya sampai kamu ketuk atau Wi-Fi terdeteksi. Hotspot dari hp lain bisa terlihat sebagai Wi-Fi oleh browser, jadi kuota hotspot itu tetap bisa terpakai. Media yang ditahan mulai diunduh sendiri begitu Wi-Fi terdeteksi, unduhan yang sudah jalan tidak diputus waktu jaringan pindah, dan ketuk placeholder selalu bisa mengunduh satu media itu sekarang tanpa mengubah pengaturan. Foto sekali lihat tidak pernah diunduh otomatis. Pilihan ini cuma di perangkat ini, tidak ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus bareng riwayat perangkat.</p>
     <button class="btn ghost" id="sembunyiDibacaBtn" aria-pressed="false">Sembunyikan tanda dibaca: mati</button>
     <button class="btn ghost" id="sembunyiOnlineBtn" aria-pressed="false">Sembunyikan terakhir dilihat/online: mati</button>
     <p class="note">Dua sakelar ini cuma di perangkat ini, tanpa AI, dan tidak disimpan di data bersama server. Menyembunyikan berarti berhenti mengirim sinyalnya, bukan cuma menyembunyikan tampilan: tanda dibaca tidak dikirim dan tidak ditulis ke data bersama, terakhir dilihat/online dan indikator mengetik juga berhenti. Timbal balik: selama kamu menyembunyikan, status pasangan yang sama juga tidak ditampilkan ke kamu. Sinyal yang sudah terkirim sebelum sakelar menyala tidak bisa ditarik, pasangan versi lama mungkin masih menampilkan status terakhir yang sudah mereka terima, dan perangkat lain tetap mengirim sampai sakelar ini dinyalakan di sana. Saat sakelar dimatikan lagi hanya sinyal baru yang berjalan; bacaan selama sembunyi tidak dikirim susulan. Server tetap tahu kapan perangkatmu tersambung dan mengambil pesan, jadi ini menyembunyikan dari pasangan, bukan dari server. Pesan sementara yang kamu kirim dihitung sejak tanda dibaca pasangan diterima; kalau pasangan menyembunyikan tanda dibacanya, pesan itu bisa bertahan sampai batas belum terbaca 30 hari di perangkatmu.</p>
@@ -1464,6 +1466,129 @@ function segarkanHematData() {
   if (!b) return;
   b.textContent = "Hemat data: " + (hematData ? "nyala" : "mati");
   b.setAttribute("aria-pressed", String(hematData));
+}
+/* unduh media otomatis (Odin/Saga, Thor/Lodurr 28 Des 03.01):
+   kapan media masuk yang belum ada di perangkat ini diunduh.
+   Lokal saja, tanpa AI, tidak ke server/pasangan, tidak masuk
+   ekspor/cadangan/notifikasi, tidak ikut terhapus bareng riwayat.
+   Bawaan Selalu = perilaku lama; nilai rusak jatuh ke Selalu. */
+const UNDUH_OTOMATIS = [["selalu", "Selalu"], ["wifi", "Hanya Wi-Fi"], ["ketuk", "Ketuk dulu"]];
+let unduhOtomatis = (() => {
+  try {
+    const t = localStorage.getItem("duan:unduhOtomatis");
+    return UNDUH_OTOMATIS.some(([k]) => k === t) ? t : "selalu";
+  } catch { return "selalu"; }
+})();
+function segarkanUnduhOtomatis() {
+  const b = document.getElementById("unduhOtomatisBtn");
+  if (b) b.textContent = "Unduh media otomatis: " + UNDUH_OTOMATIS.find(([k]) => k === unduhOtomatis)[1];
+}
+/* Hanya type "wifi" yang dianggap Wi-Fi. Connection tidak ada,
+   type kosong, atau type tidak dikenal = jaringan tidak diketahui,
+   bukan Wi-Fi. effectiveType bukan bukti Wi-Fi, tidak dipakai. */
+function jaringanMedia(conn) {
+  const type = conn && typeof conn.type === "string" ? conn.type : "";
+  if (type === "wifi") return "wifi";
+  if (["cellular", "ethernet", "bluetooth", "wimax", "other", "none"].includes(type)) return "bukan-wifi";
+  return "tidak-diketahui";
+}
+/* Keputusan unduh otomatis satu media masuk. Yang lebih menahan
+   menang: sekali lihat tidak pernah otomatis, Hemat Data nyala
+   menahan walau mode Selalu, mode Ketuk dulu menahan walau Hemat
+   Data mati. Mode rusak diperlakukan Selalu (perilaku lama). */
+function keputusanUnduh(mode, jaringan, hemat, sekaliLihat) {
+  if (sekaliLihat) return { unduh: false, alasan: "sekali-lihat" };
+  if (hemat) return { unduh: false, alasan: "hemat-data" };
+  const md = UNDUH_OTOMATIS.some(([k]) => k === mode) ? mode : "selalu";
+  if (md === "ketuk") return { unduh: false, alasan: "ketuk" };
+  if (md === "wifi" && jaringan !== "wifi")
+    return { unduh: false, alasan: jaringan === "tidak-diketahui" ? "jaringan-tidak-diketahui" : "menunggu-wifi" };
+  return { unduh: true, alasan: "otomatis" };
+}
+function teksMediaDitahan(alasan, m, ukuranTeks) {
+  const ukuran = ukuranTeks !== undefined ? ukuranTeks
+    : (m && m.fileSize ? " (" + Math.max(1, Math.round(m.fileSize / 1024)) + " KB)" : "");
+  if (alasan === "menunggu-wifi") return ["Media ditahan — menunggu Wi-Fi" + ukuran, "Ketuk untuk unduh sekarang"];
+  if (alasan === "jaringan-tidak-diketahui") return ["Media ditahan — jaringan tidak diketahui" + ukuran, "Ketuk untuk unduh sekarang"];
+  if (alasan === "hemat-data") return ["Media belum diunduh" + ukuran, "Hemat data nyala — ketuk untuk unduh"];
+  return ["Media belum diunduh" + ukuran, "Ketuk untuk unduh"];
+}
+/* Stiker statis (twemoji/preset) yang sudah pernah dimuat di sesi
+   ini tidak ditahan lagi. */
+const stikerStatisDimuat = new Set();
+/* Alasan media masuk ini ditahan, atau null kalau boleh otomatis.
+   Media sendiri tidak ditahan; sekali lihat jalur sendiri dan
+   tidak pernah otomatis apa pun modenya. */
+function mediaMasukDitahan(m, mine) {
+  if (mine || m.sekaliLihat) return null;
+  if (m.imgId && photoCache.has(m.imgId)) return null;
+  if (m.sticker && stikerStatisDimuat.has(m.sticker)) return null;
+  const k = keputusanUnduh(unduhOtomatis, jaringanMedia(navigator.connection), hematData, false);
+  return k.unduh ? null : k.alasan;
+}
+/* Placeholder media tertahan yang sedang tampil. Begitu keputusan
+   berubah jadi boleh (Wi-Fi terdeteksi, mode diganti, Hemat Data
+   dimatikan) unduhannya mulai sendiri tanpa buka ulang ruangan;
+   kalau tetap ditahan, labelnya disegarkan apa adanya. Unduhan
+   yang sudah jalan tidak pernah diputus di sini. */
+const mediaDitahan = new Map();
+function daftarMediaDitahan(id, el, mulai, segarkan) {
+  mediaDitahan.set(id, { el, mulai, segarkan });
+}
+function nilaiUlangMediaDitahan() {
+  const k = keputusanUnduh(unduhOtomatis, jaringanMedia(navigator.connection), hematData, false);
+  for (const [id, e] of [...mediaDitahan]) {
+    if (!e.el.isConnected) { mediaDitahan.delete(id); continue; }
+    if (k.unduh) { mediaDitahan.delete(id); e.mulai(); }
+    else if (e.segarkan) e.segarkan(k.alasan);
+  }
+}
+let timerJaringanMedia = null;
+if (navigator.connection && navigator.connection.addEventListener) {
+  navigator.connection.addEventListener("change", () => {
+    /* jeda singkat: jaringan bolak-balik tidak memicu unduh
+       berulang; keputusan diambil dari keadaan terakhir. */
+    clearTimeout(timerJaringanMedia);
+    timerJaringanMedia = setTimeout(nilaiUlangMediaDitahan, 800);
+  });
+}
+/* Placeholder ketuk-buat-unduh buat media berbentuk gambar/video.
+   mulai() mengembalikan elemen media jadi, atau null kalau gagal
+   (placeholder balik, boleh ketuk lagi). Ketuk dobel dan pemicu
+   otomatis bersamaan hanya menjalankan satu unduhan. */
+function placeholderMedia(m, alasan, mulai, rasio, lebar) {
+  const pb = document.createElement("button");
+  pb.type = "button"; pb.className = "photobtn";
+  const ph = document.createElement("div");
+  ph.className = "photoload";
+  if (rasio) ph.style.aspectRatio = rasio; else ph.style.minHeight = "120px";
+  if (lebar) ph.style.width = lebar;
+  ph.style.padding = "14px"; ph.style.textAlign = "center";
+  const judul = document.createElement("div");
+  const sub = document.createElement("small");
+  sub.style.display = "block"; sub.style.marginTop = "4px";
+  let alasanTerakhir = alasan;
+  const segarkan = (a) => {
+    alasanTerakhir = a;
+    const [j, s] = teksMediaDitahan(a, m);
+    judul.textContent = j; sub.textContent = s;
+    pb.setAttribute("aria-label", j + ". " + s);
+  };
+  segarkan(alasan);
+  ph.append(judul, sub); pb.append(ph);
+  let jalan = false;
+  const jalanSekali = async () => {
+    if (jalan) return;
+    jalan = true;
+    judul.textContent = "mengunduh media…"; sub.textContent = "";
+    let el = null;
+    try { el = await mulai(); } catch { el = null; }
+    if (el) { mediaDitahan.delete(m.id); if (pb.isConnected) pb.replaceWith(el); }
+    else { jalan = false; segarkan(alasanTerakhir); toast("media gagal diunduh, ketuk buat coba lagi"); }
+  };
+  pb.addEventListener("click", jalanSekali);
+  daftarMediaDitahan(m.id, pb, jalanSekali, segarkan);
+  return pb;
 }
 /* ukuran teks chat: preferensi tampilan lokal saja, tanpa AI,
    tidak ke server/pasangan, tidak ikut terhapus bareng riwayat.
@@ -3593,7 +3718,8 @@ function render(keepScroll = true) {
     ":" + (m.editedAt || 0) + ":" + (m.forwarded || 0) + ":" + (m.text || "").length +
     ":" + JSON.stringify(m.lokasi || "") + JSON.stringify(m.kontak || "") +
     (bintang.has(m.id) ? ":★" : "") + (pengingat.has(m.id) ? ":🔔" + pengingat.get(m.id) : "")).join("|") +
-    "#" + renderLimit + "#" + partnerLabel() + "#belum:" + (tandaBelum ? tandaBelum.msgId || "-" : "");
+    "#" + renderLimit + "#" + partnerLabel() + "#belum:" + (tandaBelum ? tandaBelum.msgId || "-" : "") +
+    "#unduh:" + unduhOtomatis + (hematData ? "H" : "") + jaringanMedia(navigator.connection);
   if (sidik === render.sidikTerakhir && inner.children.length) return;
   render.sidikTerakhir = sidik;
   const barisLama = new Map();
@@ -3634,6 +3760,9 @@ function render(keepScroll = true) {
       JSON.stringify(m.reactions || []) + JSON.stringify(m.pollVotes || []), bintang.has(m.id) ? "★" : "", pengingat.has(m.id) ? "🔔" + pengingat.get(m.id) : "",
       m.editedAt || 0, m.forwarded || 0, (m.text || "").length,
       m.mediaDibersihkan ? "media-bersih" : (m.imgId || m.sticker || m.voice || m.fileName ? "media" : ""), JSON.stringify(m.lokasi || ""), JSON.stringify(m.kontak || ""), m.sekaliLihat ? (m.sekaliLihatDibuka ? "sl-dibuka" : "sl") : "",
+      (m.imgId || m.sticker) && m.from !== clientId && !(m.imgId && photoCache.has(m.imgId)) &&
+        !(m.sticker && stikerStatisDimuat.has(m.sticker))
+        ? "unduh:" + unduhOtomatis + (hematData ? "H" : "") + jaringanMedia(navigator.connection) : "",
       prev && prev.from === m.from ? "sama" : "beda",
       partnerLabel()].join("|");
     const lama = barisLama.get(m.id);
@@ -3705,19 +3834,29 @@ function render(keepScroll = true) {
         cap.className = "bubble caption"; cap.textContent = m.text;
         row.append(cap);
       }
-    } else if (m.sticker && m.sticker.startsWith("twemoji:")) {
-      const img = document.createElement("img");
-      img.className = "stickertw";
-      img.src = "stiker-twemoji/" + m.sticker.slice(8) + ".svg";
-      img.alt = "Stiker cinta";
-      row.append(img);
-    } else if (m.sticker && m.sticker.startsWith("preset:")) {
-      const file = m.sticker.slice(7);
-      if (/^stiker-[a-z]+\.png$/.test(file)) {
+    } else if (m.sticker && (m.sticker.startsWith("twemoji:") || m.sticker.startsWith("preset:"))) {
+      const buatStikerStatis = () => {
         const img = document.createElement("img");
-        img.className = "stickerimg"; img.src = file; img.alt = "Stiker favorit";
-        img.loading = "lazy";
-        row.append(img);
+        if (m.sticker.startsWith("twemoji:")) {
+          img.className = "stickertw";
+          img.src = "stiker-twemoji/" + m.sticker.slice(8) + ".svg";
+          img.alt = "Stiker cinta";
+        } else {
+          img.className = "stickerimg"; img.src = m.sticker.slice(7); img.alt = "Stiker favorit";
+          img.loading = "lazy";
+        }
+        img.addEventListener("load", () => stikerStatisDimuat.add(m.sticker));
+        return img;
+      };
+      const presetSah = !m.sticker.startsWith("preset:") || /^stiker-[a-z]+\.png$/.test(m.sticker.slice(7));
+      const alasanStiker = presetSah ? mediaMasukDitahan(m, mine) : null;
+      if (alasanStiker) {
+        row.append(placeholderMedia(m, alasanStiker, async () => {
+          stikerStatisDimuat.add(m.sticker);
+          return buatStikerStatis();
+        }, "1 / 1", "min(190px,62vw)"));
+      } else if (presetSah) {
+        row.append(buatStikerStatis());
       }
     } else if (m.sticker) {
       const st = document.createElement("div");
@@ -3771,12 +3910,16 @@ function render(keepScroll = true) {
         bar.setAttribute("aria-valuetext", vnAriaWaktu(p, d));
         time.textContent = fmt(p) + " / " + fmt(d);
       };
+      let catatanTahan = null;
       const muat = () => {
         if (audio) return Promise.resolve(audio);
         if (!memuat) memuat = (async () => {
           play.textContent = "…";
           const url = await loadPhoto(m.imgId, m.imgType);
           if (!url) { play.textContent = "▶"; toast("voice note gagal dimuat"); memuat = null; return null; }
+          if (catatanTahan) { catatanTahan.remove(); catatanTahan = null; }
+          mediaDitahan.delete(m.id);
+          play.textContent = "▶";
           audio = new Audio(url);
           audio.playbackRate = parseFloat(speed.textContent) || 1;
           audio.addEventListener("timeupdate", () => tampilPosisi(audio.currentTime));
@@ -3847,31 +3990,75 @@ function render(keepScroll = true) {
         speed.textContent = next;
         if (audio) audio.playbackRate = parseFloat(next);
       });
+      /* Suara memang baru diunduh saat diketuk; kalau ditahan mode
+         unduh otomatis, labelnya jujur dan begitu Wi-Fi terdeteksi
+         suaranya diunduh duluan (tidak diputar sendiri). Ketuk
+         putar tetap mengunduh satu suara ini sekarang. */
+      const alasanSuara = mediaMasukDitahan(m, mine);
+      if (!alasanSuara && !mine && unduhOtomatis === "wifi" && !photoCache.has(m.imgId)) muat();
+      if (alasanSuara) {
+        catatanTahan = document.createElement("div");
+        catatanTahan.className = "vnhint";
+        const segarkanSuara = (a) => {
+          const [j, sub] = teksMediaDitahan(a, m);
+          catatanTahan.textContent = j + " · " + sub.charAt(0).toLowerCase() + sub.slice(1);
+        };
+        segarkanSuara(alasanSuara);
+        mid.append(catatanTahan);
+        daftarMediaDitahan(m.id, box, () => { muat(); }, segarkanSuara);
+      }
       row.append(box);
     } else if (m.imgId && m.stickerPhoto) {
-      const img = document.createElement("img");
-      img.className = "stickerimg"; img.alt = "Stiker dari foto, ketuk untuk simpan ke favorit";
-      img.title = "Ketuk untuk simpan ke favorit";
-      img.addEventListener("load", () => { if (nearBottom()) scrollBottom(false); });
-      loadPhoto(m.imgId, m.imgType).then((url) => { if (url) img.src = url; });
-      img.addEventListener("click", async () => {
-        try {
-          const blob = await loadPhotoBlob(m.imgId, m.imgType);
-          if (!blob) throw new Error("gagal");
-          await favAdd(blob);
-          toast("stiker kesimpan di favorit");
-        } catch { toast("gagal menyimpan stiker"); }
-      });
-      row.append(img);
+      const buatStikerFoto = (url) => {
+        const img = document.createElement("img");
+        img.className = "stickerimg"; img.alt = "Stiker dari foto, ketuk untuk simpan ke favorit";
+        img.title = "Ketuk untuk simpan ke favorit";
+        img.src = url;
+        img.addEventListener("load", () => { if (nearBottom()) scrollBottom(false); });
+        img.addEventListener("click", async () => {
+          try {
+            const blob = await ambilBlobMedia(m.imgId, m.imgType);
+            if (!blob) throw new Error("gagal");
+            await favAdd(blob);
+            toast("stiker kesimpan di favorit");
+          } catch { toast("gagal menyimpan stiker"); }
+        });
+        return img;
+      };
+      const alasanStikerFoto = mediaMasukDitahan(m, mine);
+      if (alasanStikerFoto) {
+        row.append(placeholderMedia(m, alasanStikerFoto, async () => {
+          const url = await loadPhoto(m.imgId, m.imgType);
+          return url ? buatStikerFoto(url) : null;
+        }, "1 / 1", "min(190px,62vw)"));
+      } else {
+        const img = buatStikerFoto("");
+        img.removeAttribute("src");
+        loadPhoto(m.imgId, m.imgType).then((url) => { if (url) img.src = url; });
+        row.append(img);
+      }
     } else if (m.imgId && m.fileName) {
       const fmtSize = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + " MB"
         : n > 1024 ? Math.round(n / 1024) + " KB" : (n || 0) + " B";
       if ((m.imgType || "").startsWith("video/")) {
-        const vid = document.createElement("video");
-        vid.controls = true; vid.playsInline = true; vid.preload = "metadata";
-        vid.style.cssText = "max-width:min(78vw,340px);border-radius:16px;display:block";
-        loadPhoto(m.imgId, m.imgType).then((url) => { if (url) vid.src = url; });
-        row.append(vid);
+        const buatVideo = (url) => {
+          const vid = document.createElement("video");
+          vid.controls = true; vid.playsInline = true; vid.preload = "metadata";
+          vid.style.cssText = "max-width:min(78vw,340px);border-radius:16px;display:block";
+          if (url) vid.src = url;
+          return vid;
+        };
+        const alasanVideo = mediaMasukDitahan(m, mine);
+        if (alasanVideo) {
+          row.append(placeholderMedia(m, alasanVideo, async () => {
+            const url = await loadPhoto(m.imgId, m.imgType);
+            return url ? buatVideo(url) : null;
+          }, (m.w || 16) + " / " + (m.h || 9)));
+        } else {
+          const vid = buatVideo("");
+          loadPhoto(m.imgId, m.imgType).then((url) => { if (url) vid.src = url; });
+          row.append(vid);
+        }
       } else {
         const fb = document.createElement("button");
         fb.type = "button"; fb.className = "bubble";
@@ -3881,17 +4068,49 @@ function render(keepScroll = true) {
         const nm = document.createElement("b"); nm.textContent = m.fileName;
         nm.style.cssText = "display:block;word-break:break-all";
         const sz = document.createElement("small");
-        sz.textContent = fmtSize(m.fileSize) + " · ketuk buat unduh";
+        const ukuranBerkas = " (" + fmtSize(m.fileSize) + ")";
+        const alasanBerkas = mediaMasukDitahan(m, mine);
+        const segarkanBerkas = (a) => {
+          const [j, sub] = teksMediaDitahan(a, m, ukuranBerkas);
+          sz.textContent = j + " · " + sub.charAt(0).toLowerCase() + sub.slice(1);
+        };
+        if (alasanBerkas) segarkanBerkas(alasanBerkas);
+        else sz.textContent = fmtSize(m.fileSize) + " · ketuk buat unduh";
         tx.append(nm, sz); fb.append(ic, tx);
+        let berkasJalan = false;
+        let catatanBerkas = !!alasanBerkas;
         fb.addEventListener("click", async () => {
-          toast("mengunduh file…");
-          const blob = await loadPhotoBlob(m.imgId, m.imgType);
-          if (!blob) { toast("file gagal dimuat"); return; }
-          const a = document.createElement("a");
-          a.href = URL.createObjectURL(blob); a.download = m.fileName;
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+          if (berkasJalan) return;
+          berkasJalan = true;
+          try {
+            if (!photoCache.has(m.imgId)) toast("mengunduh file…");
+            const blob = await ambilBlobMedia(m.imgId, m.imgType);
+            if (!blob) { toast("file gagal dimuat"); return; }
+            mediaDitahan.delete(m.id);
+            catatanBerkas = false;
+            sz.textContent = fmtSize(m.fileSize) + " · sudah diunduh, ketuk buat simpan";
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob); a.download = m.fileName;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+          } finally { berkasJalan = false; }
         });
+        /* Berkas biasa memang baru diunduh saat diketuk; kalau
+           ditahan mode unduh otomatis, begitu Wi-Fi terdeteksi
+           berkasnya diunduh duluan ke perangkat ini (tidak
+           disimpan sebagai file tanpa ketuk). */
+        const unduhBerkasDuluan = async () => {
+          const url = await loadPhoto(m.imgId, m.imgType);
+          if (url && catatanBerkas) {
+            catatanBerkas = false;
+            sz.textContent = fmtSize(m.fileSize) + " · sudah diunduh, ketuk buat simpan";
+          }
+        };
+        if (alasanBerkas) daftarMediaDitahan(m.id, fb, unduhBerkasDuluan, segarkanBerkas);
+        else if (!mine && unduhOtomatis === "wifi" && !photoCache.has(m.imgId)) {
+          catatanBerkas = true;
+          unduhBerkasDuluan();
+        }
         row.append(fb);
       }
       if (m.text) {
@@ -3946,31 +4165,43 @@ function render(keepScroll = true) {
         row.append(cap);
       }
     } else if (m.imgId) {
-      const pb = document.createElement("button");
-      pb.type = "button"; pb.className = "photobtn"; pb.setAttribute("aria-label", "Lihat foto ukuran penuh");
-      const ph = document.createElement("div");
-      ph.className = "photoload";
-      ph.style.aspectRatio = (m.w || 4) + " / " + (m.h || 3);
-      const tampilkan = (url) => {
-        if (!url || !ph.isConnected) return;
+      const buatFoto = (url) => {
         const img = document.createElement("img");
         img.src = url; img.alt = m.text || "Foto dari chat";
         img.width = m.w || 800; img.height = m.h || 600;
-        ph.replaceWith(img);
+        img.style.cssText = "display:block;width:100%;max-width:min(300px,76vw);height:auto;border-radius:20px;cursor:pointer";
+        img.addEventListener("click", () => { $("photoFullImg").src = url; $("photoFull").showModal(); });
+        return img;
       };
-      pb.append(ph);
-      pb.addEventListener("click", async () => {
-        if (hematData && !photoCache.has(m.imgId)) ph.textContent = "mengunduh foto…";
-        const url = await loadPhoto(m.imgId, m.imgType);
-        if (url) { tampilkan(url); $("photoFullImg").src = url; $("photoFull").showModal(); }
-      });
-      row.append(pb);
-      if (hematData && !photoCache.has(m.imgId)) {
-        const kb = m.fileSize ? " (" + Math.max(1, Math.round(m.fileSize / 1024)) + " KB)" : "";
-        ph.textContent = "Foto" + kb + " — ketuk buat unduh";
+      const alasanFoto = mediaMasukDitahan(m, mine);
+      if (alasanFoto) {
+        /* Ketuk placeholder mengunduh satu foto ini saja dan
+           menampilkannya; ketuk lagi buat ukuran penuh. */
+        row.append(placeholderMedia(m, alasanFoto, async () => {
+          const url = await loadPhoto(m.imgId, m.imgType);
+          return url ? buatFoto(url) : null;
+        }, (m.w || 4) + " / " + (m.h || 3)));
       } else {
+        const pb = document.createElement("button");
+        pb.type = "button"; pb.className = "photobtn"; pb.setAttribute("aria-label", "Lihat foto ukuran penuh");
+        const ph = document.createElement("div");
+        ph.className = "photoload";
+        ph.style.aspectRatio = (m.w || 4) + " / " + (m.h || 3);
         ph.textContent = "memuat foto…";
-        loadPhoto(m.imgId, m.imgType).then(tampilkan);
+        pb.append(ph);
+        let fotoJalan = false;
+        const muatFoto = async (bukaPenuh) => {
+          if (fotoJalan) return;
+          fotoJalan = true;
+          const url = await loadPhoto(m.imgId, m.imgType);
+          fotoJalan = false;
+          if (!url) { ph.textContent = "foto gagal dimuat — ketuk buat coba lagi"; return; }
+          if (ph.isConnected) ph.replaceWith(buatFoto(url));
+          if (bukaPenuh) { $("photoFullImg").src = url; $("photoFull").showModal(); }
+        };
+        pb.addEventListener("click", () => muatFoto(true));
+        row.append(pb);
+        muatFoto(false);
       }
       if (m.text) {
         const cap = document.createElement("div");
@@ -4734,7 +4965,7 @@ async function sendStickerBlob(blob) {
   const sealed = await sealBytes(await blob.arrayBuffer());
   await uploadBlob(imgId, sealed);
   photoCache.set(imgId, URL.createObjectURL(blob));
-  await sendMessage({ imgId, w: 512, h: 512, imgType: "image/png", stickerPhoto: true });
+  await sendMessage({ imgId, w: 512, h: 512, imgType: "image/png", stickerPhoto: true, fileSize: blob.size });
 }
 async function renderFavorites() {
   let items = [];
@@ -4791,12 +5022,30 @@ async function sealBytes(buf) {
   out.set(iv); out.set(ct, iv.length);
   return out;
 }
-async function loadPhotoBlob(imgId, imgType) {
-  const res = await fetch("/api/room/" + roomId + "/blob/" + imgId);
-  if (!res.ok) return null;
-  const raw = new Uint8Array(await res.arrayBuffer());
-  const pt = await crypto.subtle.decrypt({ name:"AES-GCM", iv: raw.slice(0,12) }, cryptoKey, raw.slice(12));
-  return new Blob([pt], { type: imgType || "image/jpeg" });
+/* Satu blob hanya diunduh sekali walau diketuk dobel atau
+   placeholder dan pemicu otomatis jalan bersamaan. Unduhan yang
+   sudah jalan tidak diputus waktu jaringan pindah. */
+const blobSedangDiunduh = new Map();
+function loadPhotoBlob(imgId, imgType) {
+  if (!blobSedangDiunduh.has(imgId)) {
+    blobSedangDiunduh.set(imgId, (async () => {
+      try {
+        const res = await fetch("/api/room/" + roomId + "/blob/" + imgId);
+        if (!res.ok) return null;
+        const raw = new Uint8Array(await res.arrayBuffer());
+        const pt = await crypto.subtle.decrypt({ name:"AES-GCM", iv: raw.slice(0,12) }, cryptoKey, raw.slice(12));
+        return new Blob([pt], { type: imgType || "image/jpeg" });
+      } finally { blobSedangDiunduh.delete(imgId); }
+    })());
+  }
+  return blobSedangDiunduh.get(imgId);
+}
+/* Blob media yang sudah ada di perangkat diambil dari cache,
+   tidak diunduh ulang. */
+async function ambilBlobMedia(imgId, imgType) {
+  const url = await loadPhoto(imgId, imgType);
+  if (!url) return null;
+  try { return await (await fetch(url)).blob(); } catch { return null; }
 }
 async function loadPhoto(imgId, imgType) {
   if (photoCache.has(imgId)) return photoCache.get(imgId);
@@ -5197,7 +5446,18 @@ $("hematDataBtn").addEventListener("click", () => {
   hematData = !hematData;
   try { localStorage.setItem("duan:hematData", hematData ? "1" : "0"); } catch {}
   segarkanHematData();
-  toast(hematData ? "hemat data nyala, foto masuk ketuk dulu baru unduh" : "hemat data mati");
+  toast(hematData ? "hemat data nyala, media masuk ketuk dulu baru unduh" : "hemat data mati");
+  nilaiUlangMediaDitahan();
+  render(false);
+});
+segarkanUnduhOtomatis();
+$("unduhOtomatisBtn").addEventListener("click", () => {
+  const i = UNDUH_OTOMATIS.findIndex(([k]) => k === unduhOtomatis);
+  unduhOtomatis = UNDUH_OTOMATIS[(i + 1) % UNDUH_OTOMATIS.length][0];
+  try { localStorage.setItem("duan:unduhOtomatis", unduhOtomatis); } catch {}
+  segarkanUnduhOtomatis();
+  toast("unduh media otomatis: " + UNDUH_OTOMATIS.find(([k]) => k === unduhOtomatis)[1]);
+  nilaiUlangMediaDitahan();
   render(false);
 });
 segarkanPrivasi();
@@ -5853,7 +6113,7 @@ $("micBtn").addEventListener("click", async () => {
       const sealed = await sealBytes(await blob.arrayBuffer());
       await uploadBlob(imgId, sealed);
       photoCache.set(imgId, URL.createObjectURL(blob));
-      await sendMessage({ imgId, imgType: blob.type, voice: true, dur });
+      await sendMessage({ imgId, imgType: blob.type, voice: true, dur, fileSize: blob.size });
     } catch { toast("voice note gagal terkirim, cek koneksi lalu coba lagi"); }
   });
   recorder.start();

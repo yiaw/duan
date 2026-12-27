@@ -14,7 +14,8 @@ Duan has no AI at all. There is no chatbot and no assistant reading along. The s
 
 - No account and no phone number. Each person's link is their identity: open it on any device and you are in as yourself.
 - Runs in the browser, including low-end phones, and can be installed as a PWA from the browser menu.
-- Light on RAM, battery, and data: one small web page, photos compressed before sending, no background process running constantly. A data-saver toggle in Settings sends photos at 800 px / JPEG quality 0.6 instead of 1280 px / 0.82 and holds incoming photos behind a tap-to-download placeholder that shows the file size first; it defaults to your browser's save-data setting.
+- Light on RAM, battery, and data: one small web page, photos compressed before sending, no background process running constantly. A data-saver toggle in Settings sends photos at 800 px / JPEG quality 0.6 instead of 1280 px / 0.82 and holds incoming media behind a tap-to-download placeholder that shows the file size first when it is known; it defaults to your browser's save-data setting.
+- Automatic media download: Settings cycles Always, Wi-Fi only, and Tap first for incoming photos, voice notes, files, and stickers that are not on this device yet. The choice is stored only on this device, never sent to the server or your partner, is not part of chat export or the encrypted backup, and survives clearing this device's history. Always is the default and keeps the previous behaviour (photos, photo stickers, and videos load on their own; voice notes and files start on tap). Wi-Fi only downloads when the browser itself reports a Wi-Fi connection; when the browser does not report the network type, media is held behind a placeholder that says the network is unknown, and a phone hotspot can look like Wi-Fi to the browser. Held media starts downloading on its own when Wi-Fi is detected without reopening the room, a download already running is never cut off by a network switch, and tapping a placeholder always downloads just that one item without changing the setting. It does not override the data-saver toggle: whichever setting holds media back more wins. View-once photos are never downloaded automatically, whatever the mode. No AI involved.
 - End-to-end encryption: messages are encrypted with AES-GCM 256-bit on the sender's device and opened only on the recipient's device. The room key lives in the URL fragment (`#k=...`) and is never sent to the server.
 - Voice and video calls over WebRTC directly between devices, with chat usable during the call.
 - Offline queue: messages sent while disconnected are delivered automatically when the connection returns.
@@ -56,9 +57,9 @@ Measured from this repository on 28 December 2026. Data-saver photo
 sizes measured on 26 December 2026 on a synthetic 12 MP (4000x3000)
 gradient plus noise image: 425,367 bytes at 1280 px / quality 0.82,
 78,509 bytes at 800 px / quality 0.6. Page size the chat page
-(`public/index.html`) is 425,111 bytes, 100,918 bytes with gzip -9; the
+(`public/index.html`) is 439,084 bytes, 104,806 bytes with gzip -9; the
 whole `public/` folder including fonts, stickers, and icons is
-1,073,223 bytes. The chat page is a single HTML file with no build step
+1,087,196 bytes. The chat page is a single HTML file with no build step
 and no framework runtime to download.
 
 ## Deploy in one click
