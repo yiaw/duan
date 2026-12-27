@@ -44,6 +44,7 @@ Duan has no AI at all. There is no chatbot and no assistant reading along. The s
 - Chat export: Settings can export the history stored on this device (up to the last 500 messages) as a plain text file with timestamps, sender, media markers, reactions, and unsent markers. The export is made on the device and is not encrypted, so keep it somewhere private.
 - Self-hosted: the server is your own Cloudflare Worker, Durable Object, and R2 bucket.
 - Reactions are one per person: tap the same emoji again to remove yours, tap another to replace it, and the same emoji from both people shows as one chip with a count. Reactions travel end-to-end encrypted like messages and are stored on the server only as encrypted blobs for seven days so an offline partner catches up; a partner on an older version can still add a reaction but cannot remove one. View-once photos cannot be reacted to.
+- Voice-note seek: tap the progress bar of a voice note to jump to that point, or focus it and use the arrow keys (5 seconds, Shift for 15, Home/End for start/end). It is an accessible slider with spoken position text, seeking while paused stays paused, only one voice note plays at a time, and the 1x/1.5x/2x speed choice is unchanged by seeking. Playback position stays on this device and is never sent to your partner or the server. No AI involved, and there is no automatic transcription.
 - Photos, stickers, voice notes, files, reactions, replies, chat search, typing and read indicators, online status, wallpaper, light and dark themes, and optional push notifications with your own VAPID keys.
 
 ## Measured size
@@ -52,9 +53,9 @@ Measured from this repository on 27 December 2026. Data-saver photo
 sizes measured on 26 December 2026 on a synthetic 12 MP (4000x3000)
 gradient plus noise image: 425,367 bytes at 1280 px / quality 0.82,
 78,509 bytes at 800 px / quality 0.6. Page size the chat page
-(`public/index.html`) is 373,273 bytes, 87,967 bytes with gzip -9; the
+(`public/index.html`) is 377,998 bytes, 89,246 bytes with gzip -9; the
 whole `public/` folder including fonts, stickers, and icons is
-1,021,385 bytes. The chat page is a single HTML file with no build step
+1,026,110 bytes. The chat page is a single HTML file with no build step
 and no framework runtime to download.
 
 ## Deploy in one click
