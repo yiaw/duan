@@ -409,6 +409,14 @@ button{touch-action:manipulation}
 .pollbar{display:block;height:7px;border-radius:99px;background:var(--surface2);margin-top:7px;overflow:hidden}
 .pollbar i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .25s}
 .pollfoot{margin-top:9px;font-size:.82rem;opacity:.85}
+.lokasibubble{min-width:min(74vw,340px);white-space:normal}
+.lokasihead{display:flex;align-items:center;gap:7px;font-size:.8rem;font-weight:700;opacity:.85}
+.lokasihead svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.lokasikoord{font-weight:750;margin-top:4px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.lokasiakurasi{font-size:.85rem;opacity:.85;margin-top:2px}
+.lokasiaksi{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.lokasiaksi button,.lokasiaksi a{border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 12px;cursor:pointer;font:inherit;font-size:.88rem;font-weight:650;text-decoration:none}
+.lokasinote{margin-top:9px;font-size:.82rem;opacity:.85}
 .jajakrow{display:flex;gap:7px;align-items:center;margin-top:7px}
 .jajakrow input{flex:1;min-width:0}
 .jajakrow label{margin:0;flex:none;font-size:.9rem}
@@ -1671,7 +1679,7 @@ function labelTeruskan(m) {
   return n >= 2 ? "Diteruskan berkali-kali" : n === 1 ? "Diteruskan" : "";
 }
 function bisaTeruskan(m) {
-  return !!m && !m.deleted && !m.sekaliLihat && !m.system && !!m.text && !m.poll &&
+  return !!m && !m.deleted && !m.sekaliLihat && !m.system && !!m.text && !m.poll && !lokasiSah(m.lokasi) &&
     !m.imgId && !m.sticker && !m.voice && !m.fileName &&
     m.status !== "antre" && m.status !== "mengirim" &&
     !loadHapusLokal().has(m.id);
@@ -1685,8 +1693,10 @@ function barisEkspor(m) {
   const isi = [];
   if (m.deleted) isi.push("[pesan dihapus]");
   else if (m.quote && m.quote.text) isi.push("(membalas: " + String(m.quote.text).replace(/\s+/g, " ").slice(0, 80) + ")");
-  if (!m.deleted && labelTeruskan(m)) isi.push("(" + labelTeruskan(m).toLowerCase() + ")");
-  if (!m.deleted && m.text) isi.push(m.text);
+  if (!m.deleted && labelTeruskan(m) && !lokasiSah(m.lokasi)) isi.push("(" + labelTeruskan(m).toLowerCase() + ")");
+  // lokasi diekspor sebagai penanda saja, tanpa koordinat
+  if (!m.deleted && lokasiSah(m.lokasi)) isi.push("[lokasi]");
+  else if (!m.deleted && m.text) isi.push(m.text);
   if (!m.deleted && m.sekaliLihat) isi.push(m.sekaliLihatDibuka ? "[foto sekali lihat sudah dibuka]" : "[foto sekali lihat]");
   else if (!m.deleted && m.imgId && !m.sticker) isi.push("[foto" + (m.fileSize ? " " + Math.max(1, Math.round(m.fileSize / 1024)) + " KB" : "") + "]");
   if (!m.deleted && (m.sticker || m.stickerPhoto)) isi.push("[stiker]");
@@ -1714,7 +1724,7 @@ function exportChat() {
     "Riwayat chat Duan",
     "Diekspor " + new Date().toLocaleString("id-ID") + " dari perangkat ini (UTF-8, jam lokal UTC" +
       (-new Date().getTimezoneOffset() >= 0 ? "+" : "") + (-new Date().getTimezoneOffset() / 60) + ").",
-    "Foto, stiker, dan suara ditulis sebagai penanda; file medianya tidak ikut diekspor.",
+    "Foto, stiker, dan suara ditulis sebagai penanda; file medianya tidak ikut diekspor. Lokasi ditulis [lokasi] tanpa koordinat.",
     "File ini teks biasa dan tidak terenkripsi. Simpan baik-baik.",
     "",
     ...arr.map(barisEkspor),
@@ -1975,6 +1985,100 @@ $("jajakSend").addEventListener("click", async () => {
   toast("jajak pendapat terkirim, tunggu pilihan dia ya");
 });
 
+/* ---------- gelembung lokasi ---------- */
+// Kontrak Saga/Ullr/Hlin 27 Des 19.01: lokasi terkirim sebagai
+// muatan terstruktur di dalam pesan terenkripsi ujung ke ujung
+// (pola poll), bukan tautan peta mentah. Teks cadangan buat
+// pasangan versi lama memuat koordinat di pesan terenkripsi
+// yang sama. Duan tidak memuat peta, ubin, atau thumbnail apa
+// pun: peta pihak ketiga hanya dibuka atas ketukan tombolnya,
+// dan gelembungnya bilang terus terang soal itu. Lokasi tidak
+// bisa sekali lihat, diedit, atau diteruskan (pola poll),
+// tidak ikut galeri media, pencarian hanya mengenal label
+// "lokasi" tanpa koordinat, ekspor menulis "[lokasi]" saja,
+// dan notifikasi generik tanpa koordinat. Ikut terhapus bareng
+// riwayat perangkat, hapus untuk semua, dan pesan sementara.
+// Tanpa AI sama sekali.
+function lokasiSah(lokasi) {
+  if (!lokasi || typeof lokasi !== "object" || Array.isArray(lokasi)) return null;
+  const lat = lokasi.lat, lon = lokasi.lon;
+  if (typeof lat !== "number" || !Number.isFinite(lat) || lat < -90 || lat > 90) return null;
+  if (typeof lon !== "number" || !Number.isFinite(lon) || lon < -180 || lon > 180) return null;
+  let akurasi = lokasi.akurasi;
+  if (akurasi === undefined) akurasi = null;
+  if (akurasi !== null &&
+      (typeof akurasi !== "number" || !Number.isFinite(akurasi) || akurasi < 0)) return null;
+  return { lat, lon, akurasi };
+}
+function fmtKoordinat(v) {
+  const t = v.toFixed(6);
+  return t === "-0.000000" ? "0.000000" : t;
+}
+function formatAkurasi(akurasi) {
+  if (akurasi === null || akurasi === undefined) return "Akurasi tidak tersedia";
+  if (Math.round(akurasi) >= 1000)
+    return "Akurasi ±" + (akurasi / 1000).toFixed(1).replace(".", ",") + " km";
+  return "Akurasi ±" + Math.round(akurasi) + " m";
+}
+function teksCadanganLokasi(lokasi) {
+  const lok = lokasiSah(lokasi);
+  return "📍 Lokasi: " + fmtKoordinat(lok.lat) + ", " + fmtKoordinat(lok.lon) +
+    (lok.akurasi === null
+      ? " (akurasi tidak tersedia). "
+      : " (akurasi ±" + Math.round(lok.akurasi) + " meter). ") +
+    "Perbarui Duan untuk melihat tombol salin dan buka peta.";
+}
+async function salinKoordinat(teks) {
+  try {
+    await navigator.clipboard.writeText(teks);
+    toast("Koordinat tersalin");
+    return;
+  } catch {}
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = teks; document.body.append(ta); ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    if (!ok) throw new Error("salin gagal");
+    toast("Koordinat tersalin");
+  } catch {
+    toast("Koordinat gagal disalin, salin manual dari gelembung lokasi ya");
+  }
+}
+function buatGelembungLokasi(m) {
+  const lok = lokasiSah(m.lokasi);
+  const koord = fmtKoordinat(lok.lat) + ", " + fmtKoordinat(lok.lon);
+  const b = document.createElement("div");
+  b.className = "bubble lokasibubble";
+  b.setAttribute("role", "group");
+  b.setAttribute("aria-label", "Lokasi: " + koord + ". " + formatAkurasi(lok.akurasi) + ".");
+  const head = document.createElement("div"); head.className = "lokasihead";
+  head.innerHTML = '<svg aria-hidden="true"><use href="#i-lokasi"/></svg>';
+  head.append(document.createTextNode("Lokasi"));
+  const k = document.createElement("div"); k.className = "lokasikoord";
+  k.textContent = koord;
+  const ak = document.createElement("div"); ak.className = "lokasiakurasi";
+  ak.textContent = formatAkurasi(lok.akurasi);
+  const aksi = document.createElement("div"); aksi.className = "lokasiaksi";
+  const salin = document.createElement("button");
+  salin.type = "button"; salin.textContent = "Salin koordinat";
+  salin.setAttribute("aria-label", "Salin koordinat " + koord);
+  salin.addEventListener("click", () => salinKoordinat(koord));
+  salin.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
+  const buka = document.createElement("a");
+  buka.textContent = "Buka di peta pihak ketiga";
+  buka.href = "https://maps.google.com/?q=" + fmtKoordinat(lok.lat) + "," + fmtKoordinat(lok.lon);
+  buka.target = "_blank"; buka.rel = "noopener";
+  buka.setAttribute("aria-label", "Buka koordinat " + koord +
+    " di peta pihak ketiga. Membuka peta mengirim koordinat ini ke penyedia peta pihak ketiga.");
+  buka.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
+  aksi.append(salin, buka);
+  const note = document.createElement("div"); note.className = "lokasinote";
+  note.textContent = "Membuka peta mengirim koordinat ini ke penyedia peta pihak ketiga. Duan sendiri tidak memuat peta.";
+  b.append(head, k, ak, aksi, note);
+  return b;
+}
+
 const storeKey = () => "duan:msgs:" + roomId;
 function persist() {
   const arr = [...messages.values()].sort((a,b) => a.ts-b.ts).slice(-500);
@@ -1991,8 +2095,9 @@ function restore() {
       // hapus untuk semua: penanda tetap tampil tanpa isi
       if (tombLokal.has(m.id)) continue;
       if (tombHapus.has(m.id) && !m.deleted) continue;
-      if (m.deleted) { m.text = ""; m.imgId = undefined; m.quote = undefined; m.forwarded = undefined; m.poll = undefined; m.pollVotes = undefined; }
+      if (m.deleted) { m.text = ""; m.imgId = undefined; m.quote = undefined; m.forwarded = undefined; m.poll = undefined; m.pollVotes = undefined; m.lokasi = undefined; }
       else if (m.poll) { m.poll = pollSah(m.poll) || undefined; m.pollVotes = m.poll ? suaraNorm(m) : undefined; }
+      if (!m.deleted && m.lokasi) m.lokasi = lokasiSah(m.lokasi) || undefined;
       if (m.sekaliLihat && typeof loadSekaliLihatDibuka === "function" && loadSekaliLihatDibuka().has(m.id)) { m.sekaliLihatDibuka = true; m.imgId = undefined; }
       if (m.status === "mengirim") m.status = "antre";
       messages.set(m.id, m);
@@ -2034,8 +2139,8 @@ function saveStarred(arr) {
 }
 function isStarred(id) { return loadStarred().some((x) => x.id === id); }
 function starLabel(m) {
-  const isi = m.sekaliLihat ? "Foto sekali lihat" : (m.text || (m.voice ? "voice note" : m.imgId ? "foto" : m.sticker ? "stiker" : "pesan"));
-  return ((labelTeruskan(m) && m.text ? labelTeruskan(m) + ": " : "") + isi).slice(0, 160);
+  const isi = m.sekaliLihat ? "Foto sekali lihat" : (lokasiSah(m.lokasi) ? "Lokasi" : (m.text || (m.voice ? "voice note" : m.imgId ? "foto" : m.sticker ? "stiker" : "pesan")));
+  return ((labelTeruskan(m) && m.text && !lokasiSah(m.lokasi) ? labelTeruskan(m) + ": " : "") + isi).slice(0, 160);
 }
 function toggleStar(m) {
   const arr = loadStarred();
@@ -2524,6 +2629,7 @@ function render(keepScroll = true) {
   const sidik = arr.map((m) => m.id + ":" + (m.status || "") + ":" +
     (m.ts <= readUpTo ? "1" : "0") + ":" + JSON.stringify(m.reactions || []) + JSON.stringify(m.pollVotes || []) +
     ":" + (m.editedAt || 0) + ":" + (m.forwarded || 0) + ":" + (m.text || "").length +
+    ":" + JSON.stringify(m.lokasi || "") +
     (bintang.has(m.id) ? ":★" : "") + (pengingat.has(m.id) ? ":🔔" + pengingat.get(m.id) : "")).join("|") +
     "#" + renderLimit + "#" + partnerLabel() + "#belum:" + (tandaBelum ? tandaBelum.msgId || "-" : "");
   if (sidik === render.sidikTerakhir && inner.children.length) return;
@@ -2564,7 +2670,7 @@ function render(keepScroll = true) {
     const mine = m.from === clientId;
     const sig = [m.status || "", m.ts <= readUpTo ? "dibaca" : "",
       JSON.stringify(m.reactions || []) + JSON.stringify(m.pollVotes || []), bintang.has(m.id) ? "★" : "", pengingat.has(m.id) ? "🔔" + pengingat.get(m.id) : "",
-      m.editedAt || 0, m.forwarded || 0, (m.text || "").length, m.sekaliLihat ? (m.sekaliLihatDibuka ? "sl-dibuka" : "sl") : "",
+      m.editedAt || 0, m.forwarded || 0, (m.text || "").length, JSON.stringify(m.lokasi || ""), m.sekaliLihat ? (m.sekaliLihatDibuka ? "sl-dibuka" : "sl") : "",
       prev && prev.from === m.from ? "sama" : "beda",
       partnerLabel()].join("|");
     const lama = barisLama.get(m.id);
@@ -2813,6 +2919,8 @@ function render(keepScroll = true) {
         cap.className = "bubble caption"; cap.textContent = m.text;
         row.append(cap);
       }
+    } else if (lokasiSah(m.lokasi)) {
+      row.append(buatGelembungLokasi(m));
     } else if (pollSah(m.poll)) {
       row.append(buatGelembungJajak(m));
     } else {
@@ -2995,7 +3103,7 @@ async function flushQueue() {
   for (const m of messages.values()) {
     if (m.from === clientId && (m.status === "antre" || m.status === "mengirim")) {
       m.status = "mengirim";
-      const data = await seal({ kind:"chat", id:m.id, from:clientId, role:myRole, name:myName, text:m.text, ts:m.ts, imgId:m.imgId, w:m.w, h:m.h, sticker:m.sticker, imgType:m.imgType, stickerPhoto:m.stickerPhoto, voice:m.voice, dur:m.dur, quote:m.quote, fileName:m.fileName, fileSize:m.fileSize, sementara:m.sementara, sekaliLihat:m.sekaliLihat || undefined, forwarded:m.forwarded || undefined, poll:pollSah(m.poll) || undefined });
+      const data = await seal({ kind:"chat", id:m.id, from:clientId, role:myRole, name:myName, text:m.text, ts:m.ts, imgId:m.imgId, w:m.w, h:m.h, sticker:m.sticker, imgType:m.imgType, stickerPhoto:m.stickerPhoto, voice:m.voice, dur:m.dur, quote:m.quote, fileName:m.fileName, fileSize:m.fileSize, sementara:m.sementara, sekaliLihat:m.sekaliLihat || undefined, forwarded:m.forwarded || undefined, poll:pollSah(m.poll) || undefined, lokasi:lokasiSah(m.lokasi) || undefined });
       if (wsOpen) ws.send(JSON.stringify({ type:"msg", id:m.id, ts:m.ts, from: clientId, role: myRole, fromName: myName,
         hint: m.voice ? "vn" : m.sticker ? "stiker" : m.imgId ? "foto" : "teks", data }));
       const paketChat = JSON.stringify({ id: m.id, ts: m.ts, data });
@@ -3038,7 +3146,7 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
       text: sudahDihapus ? "" : (lama && lama.editedAt ? lama.text : (obj.text || "")),
       editedAt: lama ? lama.editedAt : undefined,
       editSeq: lama ? lama.editSeq : undefined,
-      ts:obj.ts, status:"terkirim", imgId:(sudahDihapus || slDibuka) ? undefined : obj.imgId, sekaliLihat: obj.sekaliLihat === true || undefined, sekaliLihatDibuka: slDibuka || undefined, w:obj.w, h:obj.h, sticker:sudahDihapus ? undefined : obj.sticker, imgType:obj.imgType, stickerPhoto:sudahDihapus ? undefined : obj.stickerPhoto, voice:sudahDihapus ? undefined : obj.voice, dur:obj.dur, quote:sudahDihapus ? undefined : obj.quote, fileName:sudahDihapus ? undefined : obj.fileName, fileSize:obj.fileSize, sementara:jangkaSah(obj.sementara) || undefined, forwarded:sudahDihapus ? undefined : (Number(obj.forwarded) >= 2 ? 2 : Number(obj.forwarded) === 1 ? 1 : undefined), poll:sudahDihapus ? undefined : (pollSah(obj.poll) || undefined), pollVotes:sudahDihapus ? undefined : (lama ? lama.pollVotes : undefined), hilangPada:lama ? lama.hilangPada : undefined });
+      ts:obj.ts, status:"terkirim", imgId:(sudahDihapus || slDibuka) ? undefined : obj.imgId, sekaliLihat: (obj.sekaliLihat === true && !lokasiSah(obj.lokasi)) || undefined, sekaliLihatDibuka: slDibuka || undefined, w:obj.w, h:obj.h, sticker:sudahDihapus ? undefined : obj.sticker, imgType:obj.imgType, stickerPhoto:sudahDihapus ? undefined : obj.stickerPhoto, voice:sudahDihapus ? undefined : obj.voice, dur:obj.dur, quote:sudahDihapus ? undefined : obj.quote, fileName:sudahDihapus ? undefined : obj.fileName, fileSize:obj.fileSize, sementara:jangkaSah(obj.sementara) || undefined, forwarded:sudahDihapus ? undefined : (Number(obj.forwarded) >= 2 ? 2 : Number(obj.forwarded) === 1 ? 1 : undefined), poll:sudahDihapus ? undefined : (pollSah(obj.poll) || undefined), lokasi:sudahDihapus ? undefined : (lokasiSah(obj.lokasi) || undefined), pollVotes:sudahDihapus ? undefined : (lama ? lama.pollVotes : undefined), hilangPada:lama ? lama.hilangPada : undefined });
     const tersimpanJajak = messages.get(obj.id);
     if (tersimpanJajak) tersimpanJajak.pollVotes = tersimpanJajak.poll ? suaraNorm(tersimpanJajak) : undefined;
     if (!punyaSaya) {
@@ -3057,7 +3165,7 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
       if (document.hidden) {
         unread++; document.title = "(" + unread + ") Duan";
         if (!bisu && "Notification" in window && Notification.permission === "granted") {
-          try { new Notification(partner.name || "dia", { body: pinAktif() ? "Ada pesan baru buatmu" : (obj.poll ? "mengirim jajak pendapat" : obj.sekaliLihat ? "mengirim foto sekali lihat" : Number(obj.forwarded) >= 1 ? "mengirim pesan diteruskan" : (obj.text || (obj.imgId ? "mengirim foto" : "mengirim stiker"))).slice(0,120) }); } catch {}
+          try { new Notification(partner.name || "dia", { body: pinAktif() ? "Ada pesan baru buatmu" : (lokasiSah(obj.lokasi) ? "mengirim lokasi" : obj.poll ? "mengirim jajak pendapat" : obj.sekaliLihat ? "mengirim foto sekali lihat" : Number(obj.forwarded) >= 1 ? "mengirim pesan diteruskan" : (obj.text || (obj.imgId ? "mengirim foto" : "mengirim stiker"))).slice(0,120) }); } catch {}
         }
       } else sendRead();
     }
@@ -3102,7 +3210,7 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
     const target = messages.get(obj.msgId);
     const teksBaru = typeof obj.text === "string" ? obj.text.trim() : "";
     if (target && !target.deleted && obj.from === target.from && teksBaru && teksBaru.length <= 4000 &&
-        !target.imgId && !target.sticker && !target.voice && !target.poll &&
+        !target.imgId && !target.sticker && !target.voice && !target.poll && !lokasiSah(target.lokasi) &&
         Number(obj.editSeq) > (target.editSeq || 0) &&
         Number(obj.editedAt) > 0 &&
         Number(obj.editedAt) - target.ts <= 15 * 60 * 1000 + 60000) {
@@ -3780,13 +3888,31 @@ $("pilihStiker").addEventListener("click", () => {
 });
 $("pilihLokasi").addEventListener("click", () => {
   $("mediaDlg").close();
-  if (!navigator.geolocation) { toast("lokasi ga didukung di perangkat ini"); return; }
+  if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== "function") {
+    toast("Lokasi tidak bisa didapat di perangkat ini. Tidak ada yang terkirim.");
+    return;
+  }
   toast("ngambil lokasi…");
   navigator.geolocation.getCurrentPosition(async (pos) => {
-    const { latitude, longitude } = pos.coords;
-    await sendMessage({ text: "📍 lokasiku sekarang\nhttps://maps.google.com/?q=" +
-      latitude.toFixed(6) + "," + longitude.toFixed(6) });
-  }, () => toast("izin lokasi ditolak"), { timeout: 10000 });
+    const c = pos && pos.coords;
+    // akurasi rusak dari perangkat dianggap tidak tersedia,
+    // bukan alasan membuang koordinat yang sah; koordinat
+    // rusak berarti tidak ada yang dikirim sama sekali
+    const lokasi = c && lokasiSah({
+      lat: c.latitude, lon: c.longitude,
+      akurasi: typeof c.accuracy === "number" && Number.isFinite(c.accuracy) && c.accuracy >= 0
+        ? c.accuracy : null,
+    });
+    if (!lokasi) {
+      toast("Lokasi tidak bisa didapat di perangkat ini. Tidak ada yang terkirim.");
+      return;
+    }
+    await sendMessage({ text: teksCadanganLokasi(lokasi), lokasi });
+  }, (err) => {
+    toast(err && err.code === 1
+      ? "Izin lokasi ditolak. Lokasi tidak terkirim. Kamu bisa mengizinkan lokasi di pengaturan peramban, lalu coba lagi."
+      : "Lokasi tidak bisa didapat di perangkat ini. Tidak ada yang terkirim.");
+  }, { timeout: 10000 });
 });
 $("mediaDlg").addEventListener("click", (e) => {
   const r = $("mediaDlg").getBoundingClientRect();
@@ -3984,7 +4110,7 @@ $("replyCancel").addEventListener("click", clearReply);
 const EDIT_BATAS_MS = 15 * 60 * 1000;
 function canEditMsg(m) {
   if (!m || m.deleted || m.from !== clientId || !m.text) return false;
-  if (m.imgId || m.sticker || m.voice || m.fileName || m.poll) return false;
+  if (m.imgId || m.sticker || m.voice || m.fileName || m.poll || lokasiSah(m.lokasi)) return false;
   if (m.status === "antre" || m.status === "mengirim") return true;
   return Date.now() - m.ts <= EDIT_BATAS_MS;
 }
@@ -4078,7 +4204,7 @@ function terapkanHapus(m) {
   m.text = ""; m.imgId = undefined; m.sticker = undefined;
   m.stickerPhoto = undefined; m.voice = undefined;
   m.fileName = undefined; m.quote = undefined; m.reactions = undefined;
-  m.forwarded = undefined; m.poll = undefined; m.pollVotes = undefined;
+  m.forwarded = undefined; m.poll = undefined; m.pollVotes = undefined; m.lokasi = undefined;
   saveStarred(loadStarred().filter((x) => x.id !== m.id));
   const pin = loadPinned();
   if (pin && pin.id === m.id) { try { localStorage.removeItem(pinnedKey()); } catch {} }
@@ -4209,7 +4335,7 @@ function terapkanReaksi(m, from, emoji, seq) {
 }
 function openActions(m) {
   actionMsg = m;
-  $("actCopy").hidden = !m.text;
+  $("actCopy").hidden = !m.text || !!lokasiSah(m.lokasi);
   $("actForward").hidden = !bisaTeruskan(m);
   $("actEdit").hidden = !canEditMsg(m);
   $("actDeleteAll").hidden = !canDeleteForAll(m);
@@ -4255,7 +4381,7 @@ $("actReply").addEventListener("click", () => {
   replyingTo = {
     id: actionMsg.id,
     name: actionMsg.from === clientId ? myName : partnerLabel(),
-    text: (actionMsg.sekaliLihat ? "Foto sekali lihat" : (actionMsg.text || (actionMsg.voice ? "voice note" : actionMsg.imgId ? "foto" : "stiker"))).slice(0, 120),
+    text: (actionMsg.sekaliLihat ? "Foto sekali lihat" : (lokasiSah(actionMsg.lokasi) ? "Lokasi" : (actionMsg.text || (actionMsg.voice ? "voice note" : actionMsg.imgId ? "foto" : "stiker")))).slice(0, 120),
   };
   $("replyText").textContent = "balas " + replyingTo.name + ": " + replyingTo.text;
   $("replyBar").classList.add("show");
@@ -5028,7 +5154,7 @@ function galeriEntri() {
     } else if (m.imgId && !m.sticker && !m.voice) {
       out.push({ id: m.id, jenis: "foto", label: "Foto" + ukuran, pengirim, kapan });
     }
-    if (m.text && !m.poll) {
+    if (m.text && !m.poll && !lokasiSah(m.lokasi)) {
       const urls = m.text.match(/https?:\/\/[^\s<>"']+/gi) || [];
       for (const mentah of urls.slice(0, 3)) {
         const bersih = mentah.replace(/[.,;:!?)]+$/, "");
@@ -5293,8 +5419,8 @@ function runSearch() {
   }
   const hits = [];
   for (const m of messages.values()) {
-    const hay0 = m.sekaliLihat ? "foto sekali lihat" : (m.text || (m.voice ? "voice note" : m.imgId ? "foto" : m.sticker ? "stiker" : ""));
-    const hay = labelTeruskan(m) && m.text && !m.deleted ? labelTeruskan(m) + ": " + hay0 : hay0;
+    const hay0 = m.sekaliLihat ? "foto sekali lihat" : (!m.deleted && lokasiSah(m.lokasi) ? "lokasi" : (m.text || (m.voice ? "voice note" : m.imgId ? "foto" : m.sticker ? "stiker" : "")));
+    const hay = labelTeruskan(m) && m.text && !m.deleted && !lokasiSah(m.lokasi) ? labelTeruskan(m) + ": " + hay0 : hay0;
     if (!hay) continue;
     const f = foldText(hay);
     const at = f.t.indexOf(q);
@@ -5879,6 +6005,7 @@ function pinKunci() {
   // Balasan cepat ikut tertutup total saat PIN mengunci:
   // daftar dikosongkan dan form tambah dibersihkan.
   try { if ($("jajakDlg").open) $("jajakDlg").close(); bersihkanDialogJajak(); } catch {}
+  try { if ($("mediaDlg").open) $("mediaDlg").close(); } catch {}
   try { if ($("balasanCepatDlg").open) $("balasanCepatDlg").close(); $("balasanCepatList").replaceChildren(); $("balasanCepatInput").value = ""; $("balasanCepatForm").hidden = true; } catch {}
   document.body.classList.add("terkunci");
   pinTampil("terkunci", "Masukkan PIN buat membuka chat di perangkat ini.", "Buka", false);
