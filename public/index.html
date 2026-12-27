@@ -398,6 +398,21 @@ button{touch-action:manipulation}
 .quote{border-left:3px solid currentColor;opacity:.82;padding:2px 0 2px 9px;margin-bottom:6px;font-size:calc(.88rem * var(--skalaTeks,1))}
 .quote b{display:block;font-size:.78rem}
 .forwarded{display:block;font-style:italic;font-size:calc(.8rem * var(--skalaTeks,1));opacity:.75;margin-bottom:2px}
+.pollbubble{min-width:min(74vw,340px);white-space:normal}
+.pollhead{font-size:.8rem;font-weight:700;opacity:.8}
+.pollq{font-weight:750;margin:2px 0 10px;overflow-wrap:anywhere}
+.pollopt{display:block;width:100%;text-align:left;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:14px;padding:9px 11px;margin-top:7px;cursor:pointer;font:inherit}
+.pollopt[aria-pressed="true"]{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:1px}
+.pollopttop{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.polloptlabel{font-weight:650;overflow-wrap:anywhere}
+.pollpct{flex:none;font-size:.82rem;color:var(--muted);font-weight:700}
+.pollbar{display:block;height:7px;border-radius:99px;background:var(--surface2);margin-top:7px;overflow:hidden}
+.pollbar i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .25s}
+.pollfoot{margin-top:9px;font-size:.82rem;opacity:.85}
+.jajakrow{display:flex;gap:7px;align-items:center;margin-top:7px}
+.jajakrow input{flex:1;min-width:0}
+.jajakrow label{margin:0;flex:none;font-size:.9rem}
+button:disabled{opacity:.45;cursor:default}
 .reactions{display:flex;gap:4px;margin-top:3px}
 .reactions span{background:var(--surface);border:1px solid var(--line);border-radius:999px;
   padding:1px 8px;font-size:.92rem;box-shadow:0 2px 8px rgba(84,48,32,.12)}
@@ -1191,6 +1206,23 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
   </div>
 </dialog>
 
+<dialog id="jajakDlg" aria-labelledby="jajakTitle">
+  <h2 id="jajakTitle">buat jajak pendapat</h2>
+  <p class="note">Pertanyaan dan pilihan terkirim terenkripsi ke pasanganmu, tanpa AI. Di ruangan dua orang, persen hasil memang menunjukkan siapa memilih apa, jadi pilih yang memang mau kamu tunjukkan.</p>
+  <div class="stack" style="margin-top:14px">
+    <div>
+      <label for="jajakQ">Pertanyaan, maksimal 200 karakter</label>
+      <textarea id="jajakQ" rows="2" maxlength="200" autocomplete="off" placeholder="misal: malam ini makan apa?"></textarea>
+      <p class="note"><span id="jajakQCount">0/200</span></p>
+    </div>
+    <div id="jajakOptions"></div>
+    <button type="button" class="btn ghost" id="jajakAdd">Tambah pilihan</button>
+    <p class="note" id="jajakError" role="alert"></p>
+    <button type="button" class="btn" id="jajakSend">Kirim jajak pendapat</button>
+    <button type="button" class="btn ghost" id="jajakClose">Batal</button>
+  </div>
+</dialog>
+
 <dialog id="bisuDlg" aria-label="Bisukan notifikasi">
   <h2>bisukan notifikasi</h2>
   <p class="note">Bisukan notifikasi ruangan ini di perangkat ini saja. Pesan tetap masuk, tetapi ruangan ini tidak berbunyi atau bergetar selama dibisukan. Panggilan masuk tetap berdering, dan pengingat yang kamu buat sendiri tetap tampil. Tidak terkirim ke pasangan atau server. Notifikasi push saat halaman tertutup belum ikut dibisukan.</p>
@@ -1245,6 +1277,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button type="button" id="pilihDokumen"><span class="pill" style="color:#9333ea"><svg><use href="#i-file"/></svg></span>Dokumen</button>
     <button type="button" id="pilihLokasi"><span class="pill" style="color:#059669"><svg><use href="#i-lokasi"/></svg></span>Lokasi</button>
     <button type="button" id="pilihStiker"><span class="pill" style="color:#d97706"><svg><use href="#i-spark"/></svg></span>Stiker</button>
+    <button type="button" id="pilihJajak" aria-label="Buat jajak pendapat"><span class="pill" style="font-size:26px" aria-hidden="true">📊</span>Jajak</button>
   </div>
 </dialog>
 <dialog id="cameraDlg" aria-label="Kamera">
@@ -1638,7 +1671,7 @@ function labelTeruskan(m) {
   return n >= 2 ? "Diteruskan berkali-kali" : n === 1 ? "Diteruskan" : "";
 }
 function bisaTeruskan(m) {
-  return !!m && !m.deleted && !m.sekaliLihat && !m.system && !!m.text &&
+  return !!m && !m.deleted && !m.sekaliLihat && !m.system && !!m.text && !m.poll &&
     !m.imgId && !m.sticker && !m.voice && !m.fileName &&
     m.status !== "antre" && m.status !== "mengirim" &&
     !loadHapusLokal().has(m.id);
@@ -1663,6 +1696,11 @@ function barisEkspor(m) {
   // baris lanjutan pesan multi-baris diindentasi, biar tidak
   // terlihat seperti pesan baru (masukan Ullr)
   let baris = "[" + waktu + "] " + siapa + ": " + isi.join(" ").replace(/\n/g, "\n    ");
+  if (!m.deleted && pollSah(m.poll)) {
+    const h = hitungSuara(m);
+    baris += "  (jajak: " + pollSah(m.poll).options.map((o, i) =>
+      o + " " + h.persen[i] + "% " + h.counts[i] + " suara").join("; ") + ")";
+  }
   if (m.editedAt) baris += "  (diedit)";
     if (reaksiTampil(m).length) baris += "  (reaksi: " + reaksiTampil(m).map((r) => r.emoji + (r.from ? (r.from === clientId ? " (kamu)" : " (pasangan)") : "")).join(" ") + ")";
   if (m.status === "antre" || m.status === "mengirim") baris += "  (belum terkirim)";
@@ -1718,6 +1756,225 @@ let partner = { name:"", lastSeen:0, typingUntil:0, online:false };
 let readUpTo = 0, unread = 0, historyLoaded = false;
 let lastPresenceSent = 0, lastTypingSent = 0;
 
+/* ---------- jajak pendapat dua orang ---------- */
+// Kontrak Saga/Tyr/Fulla 27 Des 18.01: pertanyaan maks 200
+// karakter, 2-4 pilihan maks 80 karakter, tanpa AI. Jajak
+// terkirim sebagai pesan terenkripsi biasa dengan muatan poll
+// plus teks ringkasan cadangan, jadi pasangan versi lama
+// melihat pertanyaan dan pilihan sebagai teks yang masuk akal.
+// Suara satu per peran (aku/pasangan): ketuk pilihan lain
+// mengganti, ketuk pilihan sendiri lagi tidak melepas. Suara
+// pasangan datang lewat sinyal terenkripsi pola reaksi
+// (kind "poll-vote", msgId, choice, seq anti putar-ulang) dan
+// tersimpan di objek pesan riwayat lokal: ikut 500 pesan, ikut
+// terhapus bareng riwayat perangkat, dan ikut hilang kalau
+// pesan dihapus untuk semua atau kedaluwarsa sementara. Di
+// ruangan dua orang persen memang menunjukkan siapa memilih
+// apa; tidak ada label yang menjanjikan sebaliknya. Sinyal
+// suara yang datang sebelum pesan jajaknya diabaikan dengan
+// aman, sama seperti reaksi (tidak ada antre yatim); salinan
+// sinyal tersimpan diambil lagi sesudah riwayat termuat.
+function validasiJajak(pertanyaan, pilihan) {
+  const q = typeof pertanyaan === "string" ? pertanyaan.trim() : "";
+  if (!q) return { ok: false, pesan: "Pertanyaannya masih kosong, tulis dulu ya." };
+  if (q.length > 200)
+    return { ok: false, pesan: "Pertanyaan kepanjangan: " + q.length + " dari maksimal 200 karakter." };
+  if (!Array.isArray(pilihan) || pilihan.length < 2 || pilihan.length > 4)
+    return { ok: false, pesan: "Pilihannya harus 2 sampai 4." };
+  const options = [];
+  for (let i = 0; i < pilihan.length; i++) {
+    const o = typeof pilihan[i] === "string" ? pilihan[i].trim() : "";
+    if (!o) return { ok: false, pesan: "Pilihan " + (i + 1) + " masih kosong, isi atau hapus dulu ya." };
+    if (o.length > 80)
+      return { ok: false, pesan: "Pilihan " + (i + 1) + " kepanjangan: " + o.length + " dari maksimal 80 karakter." };
+    if (options.includes(o))
+      return { ok: false, pesan: "Ada pilihan yang sama persis: \"" + o + "\". Ganti salah satunya ya." };
+    options.push(o);
+  }
+  return { ok: true, q, options };
+}
+function pollSah(poll) {
+  if (!poll || typeof poll !== "object") return null;
+  const v = validasiJajak(poll.q, poll.options);
+  return v.ok ? { q: v.q, options: v.options } : null;
+}
+function teksCadanganJajak(poll) {
+  return "📊 Jajak pendapat: " + poll.q + "\n" +
+    poll.options.map((o, i) => (i + 1) + ". " + o).join("\n") +
+    "\n(Buka Duan versi terbaru buat ikut memilih.)";
+}
+function suaraNorm(m) {
+  const poll = pollSah(m && m.poll);
+  if (!poll || !Array.isArray(m.pollVotes)) return [];
+  const per = new Map();
+  for (const e of m.pollVotes) {
+    if (!e || typeof e !== "object") continue;
+    if (e.role !== "aku" && e.role !== "pasangan") continue;
+    if (!Number.isInteger(e.choice) || e.choice < 0 || e.choice >= poll.options.length) continue;
+    const seq = Number(e.seq);
+    if (!Number.isFinite(seq) || seq <= 0) continue;
+    const lama = per.get(e.role);
+    if (!lama || seq > lama.seq) per.set(e.role, { role: e.role, choice: e.choice, seq });
+  }
+  return [...per.values()];
+}
+function hitungSuara(m) {
+  const poll = pollSah(m && m.poll);
+  const counts = poll ? poll.options.map(() => 0) : [];
+  let total = 0;
+  for (const v of suaraNorm(m)) { counts[v.choice]++; total++; }
+  const persen = counts.map((c) => total ? Math.round(c / total * 100) : 0);
+  return { counts, total, persen };
+}
+function suaraSaya(m) {
+  const v = suaraNorm(m).find((x) => x.role === myRole);
+  return v ? v.choice : null;
+}
+function terapkanSuara(m, role, choice, seq) {
+  const poll = pollSah(m && m.poll);
+  if (!poll || m.deleted || m.sekaliLihat) return false;
+  if (role !== "aku" && role !== "pasangan") return false;
+  if (!Number.isInteger(choice) || choice < 0 || choice >= poll.options.length) return false;
+  const waktu = Number(seq);
+  if (!Number.isFinite(waktu) || waktu <= 0) return false;
+  const arr = suaraNorm(m);
+  const lama = arr.find((v) => v.role === role);
+  if (lama && lama.seq >= waktu) return false; // putar ulang sinyal lama
+  m.pollVotes = arr.filter((v) => v.role !== role)
+    .concat([{ role, choice, seq: waktu }]);
+  return true;
+}
+function pilihJajak(m, i) {
+  if (!m || m.deleted || m.sekaliLihat || !pollSah(m.poll)) return;
+  if (myRole !== "aku" && myRole !== "pasangan") return;
+  if (suaraSaya(m) === i) return; // ketuk pilihan sendiri tidak melepas
+  const lama = suaraNorm(m).find((v) => v.role === myRole);
+  const seq = Math.max(Date.now(), (lama ? lama.seq : 0) + 1);
+  if (!terapkanSuara(m, myRole, i, seq)) return;
+  persist(); render();
+  sendSignal({ kind: "poll-vote", msgId: m.id, choice: i, seq });
+}
+function buatGelembungJajak(m) {
+  const poll = pollSah(m.poll);
+  const h = hitungSuara(m);
+  const mine = suaraSaya(m);
+  const b = document.createElement("div");
+  b.className = "bubble pollbubble";
+  b.setAttribute("role", "group");
+  b.setAttribute("aria-label", "Jajak pendapat: " + poll.q + ". " +
+    (h.total
+      ? "Hasil: " + poll.options.map((o, i) =>
+          o + " " + h.persen[i] + "%, " + h.counts[i] + " suara").join("; ") +
+        ". Total " + h.total + " suara."
+      : "Belum ada suara."));
+  const head = document.createElement("div"); head.className = "pollhead";
+  head.textContent = "📊 Jajak pendapat";
+  const q = document.createElement("div"); q.className = "pollq";
+  q.textContent = poll.q;
+  b.append(head, q);
+  poll.options.forEach((o, i) => {
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "pollopt";
+    btn.setAttribute("aria-pressed", mine === i ? "true" : "false");
+    btn.setAttribute("aria-label", "Pilih \"" + o + "\". Sekarang " +
+      h.persen[i] + "%, " + h.counts[i] + " suara." +
+      (mine === i ? " Ini pilihanmu. Ketuk pilihan lain buat mengganti." : ""));
+    const top = document.createElement("span"); top.className = "pollopttop";
+    const lab = document.createElement("span"); lab.className = "polloptlabel";
+    lab.textContent = (mine === i ? "✓ " : "") + o + (mine === i ? " · Pilihanmu" : "");
+    const pct = document.createElement("span"); pct.className = "pollpct";
+    pct.textContent = h.persen[i] + "% · " + h.counts[i] + " suara";
+    top.append(lab, pct);
+    const bar = document.createElement("span"); bar.className = "pollbar";
+    bar.setAttribute("aria-hidden", "true");
+    const isi = document.createElement("i"); isi.style.width = h.persen[i] + "%";
+    bar.append(isi);
+    btn.append(top, bar);
+    btn.addEventListener("click", () => pilihJajak(m, i));
+    btn.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
+    b.append(btn);
+  });
+  const foot = document.createElement("div"); foot.className = "pollfoot";
+  foot.textContent = h.total
+    ? h.total + " suara" + (mine === null ? "" : " · ketuk pilihan lain buat mengganti pilihanmu")
+    : "Belum ada suara. Jadilah yang pertama memilih.";
+  const jujur = document.createElement("div"); jujur.className = "pollfoot";
+  jujur.textContent = "Di ruangan dua orang, persen menunjukkan siapa memilih apa.";
+  b.append(foot, jujur);
+  return b;
+}
+/* dialog buat jajak */
+function segarkanBarisJajak() {
+  const box = $("jajakOptions");
+  const baris = [...box.querySelectorAll(".jajakrow")];
+  baris.forEach((row, i) => {
+    row.querySelector("label").textContent = "Pilihan " + (i + 1);
+    row.querySelector("label").htmlFor = "jajakOpt" + i;
+    const inp = row.querySelector("input");
+    inp.id = "jajakOpt" + i;
+    inp.setAttribute("aria-label", "Pilihan " + (i + 1) + ", maksimal 80 karakter");
+    const del = row.querySelector("button");
+    del.disabled = baris.length <= 2;
+    del.setAttribute("aria-label", "Hapus pilihan " + (i + 1));
+  });
+  $("jajakAdd").disabled = baris.length >= 4;
+  $("jajakQCount").textContent = $("jajakQ").value.trim().length + "/200";
+}
+function tambahBarisJajak(nilai = "") {
+  const box = $("jajakOptions");
+  if (box.querySelectorAll(".jajakrow").length >= 4) return;
+  const row = document.createElement("div"); row.className = "jajakrow";
+  const lab = document.createElement("label");
+  const inp = document.createElement("input");
+  inp.maxLength = 80; inp.autocomplete = "off"; inp.value = nilai;
+  inp.placeholder = "tulis pilihan…";
+  inp.addEventListener("input", () => { $("jajakError").textContent = ""; });
+  const del = document.createElement("button");
+  del.type = "button"; del.className = "btn ghost"; del.textContent = "Hapus";
+  del.addEventListener("click", () => {
+    if (box.querySelectorAll(".jajakrow").length <= 2) return;
+    row.remove(); segarkanBarisJajak();
+  });
+  row.append(lab, inp, del);
+  box.append(row);
+  segarkanBarisJajak();
+}
+function bersihkanDialogJajak() {
+  $("jajakQ").value = "";
+  $("jajakOptions").replaceChildren();
+  $("jajakError").textContent = "";
+  $("jajakQCount").textContent = "0/200";
+}
+function bukaJajak() {
+  if (!roomId) return;
+  if (editingMsg) { toast("selesaikan edit pesan dulu, baru buat jajak pendapat"); return; }
+  bersihkanDialogJajak();
+  tambahBarisJajak(); tambahBarisJajak();
+  $("jajakDlg").showModal();
+  setTimeout(() => $("jajakQ").focus(), 60);
+}
+$("pilihJajak").addEventListener("click", () => { $("mediaDlg").close(); bukaJajak(); });
+$("jajakAdd").addEventListener("click", () => {
+  tambahBarisJajak();
+  const inputs = $("jajakOptions").querySelectorAll("input");
+  if (inputs.length) inputs[inputs.length - 1].focus();
+});
+$("jajakQ").addEventListener("input", () => {
+  $("jajakError").textContent = "";
+  $("jajakQCount").textContent = $("jajakQ").value.trim().length + "/200";
+});
+$("jajakClose").addEventListener("click", () => $("jajakDlg").close());
+$("jajakSend").addEventListener("click", async () => {
+  const pilihan = [...$("jajakOptions").querySelectorAll("input")].map((x) => x.value);
+  const v = validasiJajak($("jajakQ").value, pilihan);
+  if (!v.ok) { $("jajakError").textContent = v.pesan; return; }
+  const poll = { q: v.q, options: v.options };
+  $("jajakDlg").close();
+  bersihkanDialogJajak();
+  await sendMessage({ text: teksCadanganJajak(poll), poll });
+  toast("jajak pendapat terkirim, tunggu pilihan dia ya");
+});
+
 const storeKey = () => "duan:msgs:" + roomId;
 function persist() {
   const arr = [...messages.values()].sort((a,b) => a.ts-b.ts).slice(-500);
@@ -1734,7 +1991,8 @@ function restore() {
       // hapus untuk semua: penanda tetap tampil tanpa isi
       if (tombLokal.has(m.id)) continue;
       if (tombHapus.has(m.id) && !m.deleted) continue;
-      if (m.deleted) { m.text = ""; m.imgId = undefined; m.quote = undefined; m.forwarded = undefined; }
+      if (m.deleted) { m.text = ""; m.imgId = undefined; m.quote = undefined; m.forwarded = undefined; m.poll = undefined; m.pollVotes = undefined; }
+      else if (m.poll) { m.poll = pollSah(m.poll) || undefined; m.pollVotes = m.poll ? suaraNorm(m) : undefined; }
       if (m.sekaliLihat && typeof loadSekaliLihatDibuka === "function" && loadSekaliLihatDibuka().has(m.id)) { m.sekaliLihatDibuka = true; m.imgId = undefined; }
       if (m.status === "mengirim") m.status = "antre";
       messages.set(m.id, m);
@@ -2264,7 +2522,7 @@ function render(keepScroll = true) {
   const bintang = new Set(loadStarred().map((x) => x.id));
   const pengingat = new Map(loadReminders().map((x) => [x.id, x.at]));
   const sidik = arr.map((m) => m.id + ":" + (m.status || "") + ":" +
-    (m.ts <= readUpTo ? "1" : "0") + ":" + JSON.stringify(m.reactions || []) +
+    (m.ts <= readUpTo ? "1" : "0") + ":" + JSON.stringify(m.reactions || []) + JSON.stringify(m.pollVotes || []) +
     ":" + (m.editedAt || 0) + ":" + (m.forwarded || 0) + ":" + (m.text || "").length +
     (bintang.has(m.id) ? ":★" : "") + (pengingat.has(m.id) ? ":🔔" + pengingat.get(m.id) : "")).join("|") +
     "#" + renderLimit + "#" + partnerLabel() + "#belum:" + (tandaBelum ? tandaBelum.msgId || "-" : "");
@@ -2305,7 +2563,7 @@ function render(keepScroll = true) {
     }
     const mine = m.from === clientId;
     const sig = [m.status || "", m.ts <= readUpTo ? "dibaca" : "",
-      JSON.stringify(m.reactions || []), bintang.has(m.id) ? "★" : "", pengingat.has(m.id) ? "🔔" + pengingat.get(m.id) : "",
+      JSON.stringify(m.reactions || []) + JSON.stringify(m.pollVotes || []), bintang.has(m.id) ? "★" : "", pengingat.has(m.id) ? "🔔" + pengingat.get(m.id) : "",
       m.editedAt || 0, m.forwarded || 0, (m.text || "").length, m.sekaliLihat ? (m.sekaliLihatDibuka ? "sl-dibuka" : "sl") : "",
       prev && prev.from === m.from ? "sama" : "beda",
       partnerLabel()].join("|");
@@ -2555,6 +2813,8 @@ function render(keepScroll = true) {
         cap.className = "bubble caption"; cap.textContent = m.text;
         row.append(cap);
       }
+    } else if (pollSah(m.poll)) {
+      row.append(buatGelembungJajak(m));
     } else {
       const b = document.createElement("div"); b.className = "bubble";
       const fwd = labelTeruskan(m);
@@ -2689,7 +2949,7 @@ async function sendSignal(obj) {
   try {
     const data = await seal({ ...obj, from: clientId, role: myRole, name: myName, ts: Date.now() });
     if (wsOpen) ws.send(JSON.stringify({ type:"signal", from: clientId, role: myRole, fromName: myName, hint, data }));
-    if (obj.kind && (obj.kind.startsWith("call-") || obj.kind === "presence" || obj.kind === "ringtone" || obj.kind === "read" || obj.kind === "edit" || obj.kind === "delete" || obj.kind === "react")) {
+    if (obj.kind && (obj.kind.startsWith("call-") || obj.kind === "presence" || obj.kind === "ringtone" || obj.kind === "read" || obj.kind === "edit" || obj.kind === "delete" || obj.kind === "react" || obj.kind === "poll-vote")) {
       const paket = JSON.stringify({ id: Math.random().toString(36).slice(2), ts: Date.now(), data });
       fetch("/api/room/" + roomId + "/sinyal", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -2735,7 +2995,7 @@ async function flushQueue() {
   for (const m of messages.values()) {
     if (m.from === clientId && (m.status === "antre" || m.status === "mengirim")) {
       m.status = "mengirim";
-      const data = await seal({ kind:"chat", id:m.id, from:clientId, role:myRole, name:myName, text:m.text, ts:m.ts, imgId:m.imgId, w:m.w, h:m.h, sticker:m.sticker, imgType:m.imgType, stickerPhoto:m.stickerPhoto, voice:m.voice, dur:m.dur, quote:m.quote, fileName:m.fileName, fileSize:m.fileSize, sementara:m.sementara, sekaliLihat:m.sekaliLihat || undefined, forwarded:m.forwarded || undefined });
+      const data = await seal({ kind:"chat", id:m.id, from:clientId, role:myRole, name:myName, text:m.text, ts:m.ts, imgId:m.imgId, w:m.w, h:m.h, sticker:m.sticker, imgType:m.imgType, stickerPhoto:m.stickerPhoto, voice:m.voice, dur:m.dur, quote:m.quote, fileName:m.fileName, fileSize:m.fileSize, sementara:m.sementara, sekaliLihat:m.sekaliLihat || undefined, forwarded:m.forwarded || undefined, poll:pollSah(m.poll) || undefined });
       if (wsOpen) ws.send(JSON.stringify({ type:"msg", id:m.id, ts:m.ts, from: clientId, role: myRole, fromName: myName,
         hint: m.voice ? "vn" : m.sticker ? "stiker" : m.imgId ? "foto" : "teks", data }));
       const paketChat = JSON.stringify({ id: m.id, ts: m.ts, data });
@@ -2759,7 +3019,7 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
   let obj;
   try { obj = await openSealed(data); } catch { return; }
   if (!obj) return;
-  if (onlyEdit && obj.kind !== "edit" && obj.kind !== "delete") return;
+  if (onlyEdit && obj.kind !== "edit" && obj.kind !== "delete" && obj.kind !== "poll-vote") return;
   const punyaSaya = obj.from === clientId;
   if (obj.name && !punyaSaya) partner.name = obj.name;
   if (obj.kind === "chat") {
@@ -2778,7 +3038,9 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
       text: sudahDihapus ? "" : (lama && lama.editedAt ? lama.text : (obj.text || "")),
       editedAt: lama ? lama.editedAt : undefined,
       editSeq: lama ? lama.editSeq : undefined,
-      ts:obj.ts, status:"terkirim", imgId:(sudahDihapus || slDibuka) ? undefined : obj.imgId, sekaliLihat: obj.sekaliLihat === true || undefined, sekaliLihatDibuka: slDibuka || undefined, w:obj.w, h:obj.h, sticker:sudahDihapus ? undefined : obj.sticker, imgType:obj.imgType, stickerPhoto:sudahDihapus ? undefined : obj.stickerPhoto, voice:sudahDihapus ? undefined : obj.voice, dur:obj.dur, quote:sudahDihapus ? undefined : obj.quote, fileName:sudahDihapus ? undefined : obj.fileName, fileSize:obj.fileSize, sementara:jangkaSah(obj.sementara) || undefined, forwarded:sudahDihapus ? undefined : (Number(obj.forwarded) >= 2 ? 2 : Number(obj.forwarded) === 1 ? 1 : undefined), hilangPada:lama ? lama.hilangPada : undefined });
+      ts:obj.ts, status:"terkirim", imgId:(sudahDihapus || slDibuka) ? undefined : obj.imgId, sekaliLihat: obj.sekaliLihat === true || undefined, sekaliLihatDibuka: slDibuka || undefined, w:obj.w, h:obj.h, sticker:sudahDihapus ? undefined : obj.sticker, imgType:obj.imgType, stickerPhoto:sudahDihapus ? undefined : obj.stickerPhoto, voice:sudahDihapus ? undefined : obj.voice, dur:obj.dur, quote:sudahDihapus ? undefined : obj.quote, fileName:sudahDihapus ? undefined : obj.fileName, fileSize:obj.fileSize, sementara:jangkaSah(obj.sementara) || undefined, forwarded:sudahDihapus ? undefined : (Number(obj.forwarded) >= 2 ? 2 : Number(obj.forwarded) === 1 ? 1 : undefined), poll:sudahDihapus ? undefined : (pollSah(obj.poll) || undefined), pollVotes:sudahDihapus ? undefined : (lama ? lama.pollVotes : undefined), hilangPada:lama ? lama.hilangPada : undefined });
+    const tersimpanJajak = messages.get(obj.id);
+    if (tersimpanJajak) tersimpanJajak.pollVotes = tersimpanJajak.poll ? suaraNorm(tersimpanJajak) : undefined;
     if (!punyaSaya) {
       partner.lastSeen = Math.max(partner.lastSeen, obj.ts);
       // dia balas = pesan kita sebelumnya sudah dibaca
@@ -2795,7 +3057,7 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
       if (document.hidden) {
         unread++; document.title = "(" + unread + ") Duan";
         if (!bisu && "Notification" in window && Notification.permission === "granted") {
-          try { new Notification(partner.name || "dia", { body: pinAktif() ? "Ada pesan baru buatmu" : (obj.sekaliLihat ? "mengirim foto sekali lihat" : Number(obj.forwarded) >= 1 ? "mengirim pesan diteruskan" : (obj.text || (obj.imgId ? "mengirim foto" : "mengirim stiker"))).slice(0,120) }); } catch {}
+          try { new Notification(partner.name || "dia", { body: pinAktif() ? "Ada pesan baru buatmu" : (obj.poll ? "mengirim jajak pendapat" : obj.sekaliLihat ? "mengirim foto sekali lihat" : Number(obj.forwarded) >= 1 ? "mengirim pesan diteruskan" : (obj.text || (obj.imgId ? "mengirim foto" : "mengirim stiker"))).slice(0,120) }); } catch {}
         }
       } else sendRead();
     }
@@ -2840,7 +3102,7 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
     const target = messages.get(obj.msgId);
     const teksBaru = typeof obj.text === "string" ? obj.text.trim() : "";
     if (target && !target.deleted && obj.from === target.from && teksBaru && teksBaru.length <= 4000 &&
-        !target.imgId && !target.sticker && !target.voice &&
+        !target.imgId && !target.sticker && !target.voice && !target.poll &&
         Number(obj.editSeq) > (target.editSeq || 0) &&
         Number(obj.editedAt) > 0 &&
         Number(obj.editedAt) - target.ts <= 15 * 60 * 1000 + 60000) {
@@ -2877,6 +3139,15 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
       if (terapkanReaksi(target, obj.from, emoji, obj.reactSeq || obj.ts)) {
         persist(); render();
       }
+    }
+  } else if (obj.kind === "poll-vote") {
+    // Suara sebelum pesan jajaknya tiba diabaikan dengan aman
+    // (pola reaksi, tanpa antre yatim); salinan tersimpan di
+    // server diambil lagi sesudah riwayat termuat.
+    const target = messages.get(obj.msgId);
+    if (target && terapkanSuara(target, obj.role, obj.choice,
+        obj.seq !== undefined ? obj.seq : obj.ts)) {
+      persist(); render();
     }
   } else if (obj.kind && obj.kind.startsWith("call-")) {
     handleCallSignal(obj);
@@ -3713,7 +3984,7 @@ $("replyCancel").addEventListener("click", clearReply);
 const EDIT_BATAS_MS = 15 * 60 * 1000;
 function canEditMsg(m) {
   if (!m || m.deleted || m.from !== clientId || !m.text) return false;
-  if (m.imgId || m.sticker || m.voice || m.fileName) return false;
+  if (m.imgId || m.sticker || m.voice || m.fileName || m.poll) return false;
   if (m.status === "antre" || m.status === "mengirim") return true;
   return Date.now() - m.ts <= EDIT_BATAS_MS;
 }
@@ -3807,7 +4078,7 @@ function terapkanHapus(m) {
   m.text = ""; m.imgId = undefined; m.sticker = undefined;
   m.stickerPhoto = undefined; m.voice = undefined;
   m.fileName = undefined; m.quote = undefined; m.reactions = undefined;
-  m.forwarded = undefined;
+  m.forwarded = undefined; m.poll = undefined; m.pollVotes = undefined;
   saveStarred(loadStarred().filter((x) => x.id !== m.id));
   const pin = loadPinned();
   if (pin && pin.id === m.id) { try { localStorage.removeItem(pinnedKey()); } catch {} }
@@ -4757,7 +5028,7 @@ function galeriEntri() {
     } else if (m.imgId && !m.sticker && !m.voice) {
       out.push({ id: m.id, jenis: "foto", label: "Foto" + ukuran, pengirim, kapan });
     }
-    if (m.text) {
+    if (m.text && !m.poll) {
       const urls = m.text.match(/https?:\/\/[^\s<>"']+/gi) || [];
       for (const mentah of urls.slice(0, 3)) {
         const bersih = mentah.replace(/[.,;:!?)]+$/, "");
@@ -5607,6 +5878,7 @@ function pinKunci() {
   try { if ($("galeriDlg").open) $("galeriDlg").close(); $("galeriList").replaceChildren(); } catch {}
   // Balasan cepat ikut tertutup total saat PIN mengunci:
   // daftar dikosongkan dan form tambah dibersihkan.
+  try { if ($("jajakDlg").open) $("jajakDlg").close(); bersihkanDialogJajak(); } catch {}
   try { if ($("balasanCepatDlg").open) $("balasanCepatDlg").close(); $("balasanCepatList").replaceChildren(); $("balasanCepatInput").value = ""; $("balasanCepatForm").hidden = true; } catch {}
   document.body.classList.add("terkunci");
   pinTampil("terkunci", "Masukkan PIN buat membuka chat di perangkat ini.", "Buka", false);
