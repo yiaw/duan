@@ -863,6 +863,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <div class="banner" id="banner" role="status"></div>
     <div class="bisubar" id="arsipBar"><span class="bisutext" id="arsipText"></span><button type="button" class="bisuoff" id="arsipOff">Keluarkan</button></div>
     <div class="bisubar" id="bisuBar"><span class="bisutext" id="bisuText"></span><button type="button" class="bisuoff" id="bisuOff">Nyalakan lagi</button></div>
+    <div class="bisubar" id="belumBar" role="status" aria-label="Ruangan ditandai belum dibaca"><span class="bisutext" id="belumText"></span><button type="button" class="bisuoff" id="belumOff" aria-label="Tandai ruangan ini sudah dibaca">Sudah dibaca</button></div>
     <div class="pinbar" id="pinBar"><button type="button" class="pintext" id="pinText"></button><button type="button" class="pinx" id="pinX" aria-label="Lepas sematan">×</button></div>
 
     <main class="thread" id="thread" aria-live="polite" aria-label="Pesan">
@@ -1018,6 +1019,8 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn ghost" id="bisuBtn">Bisukan notifikasi ruangan ini di perangkat ini saja</button>
     <p class="note">Pesan tetap masuk, tetapi ruangan ini tidak berbunyi atau bergetar selama dibisukan. Panggilan masuk tetap berdering, dan pengingat yang kamu buat sendiri tetap tampil. Pengaturan bisu cuma di perangkat ini, tidak terkirim ke pasangan atau server, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <p class="note">Sesudah diaktifkan, pesan baru dan panggilan masuk tetap berdering walau halaman tertutup. Aktifkan di hp kamu dan hp dia. Di iPhone, tambahkan dulu halaman ini ke layar utama, lalu buka dari ikonnya dan aktifkan di sana.</p>
+    <button class="btn ghost" id="belumBtn" aria-label="Tandai ruangan ini belum dibaca">Tandai belum dibaca di perangkat ini saja</button>
+    <p class="note">Tanda belum dibaca cuma pengingat di perangkat ini: pasangan tidak tahu, tanda dibaca yang terkirim tidak berubah, dan tetap jalan walau tanda dibaca disembunyikan. Garis "Belum dibaca" menempel di pesan terakhir saat ditandai dan tidak bergeser saat pesan baru masuk. Membuka ruangan tidak menghapus tanda; hapus lewat "Tandai sudah dibaca". Tanda ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <button class="btn ghost danger" id="clearBtn">Hapus riwayat di perangkat ini</button>
     <button class="btn ghost" id="resetSessionBtn">Hapus sesi di perangkat ini</button>
     <p class="note">Hapus sesi hanya kalau perangkat ini nyangkut di ruangan yang salah. Sesudah itu buka lagi link saya atau link dia, sesuai orangnya.</p>
@@ -1228,6 +1231,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 </dialog>
 <dialog id="menuDlg" class="sheet" aria-label="Menu">
   <button type="button" class="menuitem" id="menuArsip"><span class="mi">🗄</span><span id="menuArsipLabel">Arsipkan ruangan ini</span></button>
+  <button type="button" class="menuitem" id="menuBelum" aria-label="Tandai ruangan ini belum dibaca"><span class="mi">●</span><span id="menuBelumLabel">Tandai belum dibaca</span></button>
   <button type="button" class="menuitem" id="menuSettings"><span class="mi"><svg><use href="#i-gear"/></svg></span><span>Pengaturan</span></button>
   <button type="button" class="menuitem" id="menuRefresh"><span class="mi"><svg><use href="#i-refresh"/></svg></span><span>Refresh halaman</span></button>
   <button type="button" class="menuitem" id="menuGrupAi"><span class="mi"><svg><use href="#i-spark"/></svg></span><span>Grup bertiga</span></button>
@@ -2082,6 +2086,64 @@ $("arsipBtn").addEventListener("click", toggleArsip);
 $("menuArsip").addEventListener("click", () => { $("menuDlg").close(); toggleArsip(); });
 renderArsip();
 
+/* ---------- tandai belum dibaca, lokal di perangkat ini saja ---------- */
+// Pengingat diri (kontrak Odin/Freyr/Ve 27 Des 15.01): titik + label
+// di bar bawah header dan garis pemisah "Belum dibaca" sebelum pesan
+// terakhir saat ditandai, tanpa hitungan karangan. Tidak pernah
+// dikirim ke server atau pasangan, tidak mengubah tanda dibaca yang
+// terkirim, tetap jalan walau sembunyi tanda dibaca menyala, tanpa
+// AI. Membuka ruangan tidak menghapus tanda manual (Ve); hilang saat
+// ditandai sudah dibaca, pesan jangkar hilang sesudah riwayat termuat,
+// atau riwayat perangkat dihapus. Arsip/bisu tidak menghapus tanda.
+// Nilai rusak = anggap tidak bertanda dan dibersihkan.
+const belumKey = () => "duan:belum:" + roomId;
+function parseBelum(raw) {
+  let v;
+  try { v = JSON.parse(raw || "null"); } catch { return null; }
+  if (!v || typeof v !== "object") return null;
+  if (typeof v.at !== "number" || !Number.isFinite(v.at) || v.at <= 0) return null;
+  return { at: v.at, msgId: typeof v.msgId === "string" && v.msgId ? v.msgId : null };
+}
+function loadBelum() {
+  if (!roomId) return null;
+  let raw = null;
+  try { raw = localStorage.getItem(belumKey()); } catch {}
+  const b = parseBelum(raw);
+  if (!b && raw) { try { localStorage.removeItem(belumKey()); } catch {} }
+  return b;
+}
+function renderBelum() {
+  const b = loadBelum();
+  $("belumBar").classList.toggle("show", !!b);
+  if (b) $("belumText").textContent = "● Ditandai belum dibaca · tanda di perangkat ini saja, pasangan tidak tahu";
+  $("belumBtn").textContent = b
+    ? "Tandai sudah dibaca di perangkat ini"
+    : "Tandai belum dibaca di perangkat ini saja";
+  $("belumBtn").setAttribute("aria-label", b
+    ? "Tandai ruangan ini sudah dibaca" : "Tandai ruangan ini belum dibaca");
+  $("menuBelumLabel").textContent = b ? "Tandai sudah dibaca" : "Tandai belum dibaca";
+  $("menuBelum").setAttribute("aria-label", b
+    ? "Tandai ruangan ini sudah dibaca" : "Tandai ruangan ini belum dibaca");
+}
+function toggleBelum() {
+  if (!roomId) return;
+  if (loadBelum()) {
+    try { localStorage.removeItem(belumKey()); } catch {}
+    renderBelum(); render(false);
+    toast("Ruangan ditandai sudah dibaca");
+  } else {
+    const all = [...messages.values()].sort((a, b) => a.ts - b.ts || a.id.localeCompare(b.id));
+    const msgId = all.length ? all[all.length - 1].id : null;
+    try { localStorage.setItem(belumKey(), JSON.stringify({ at: Date.now(), msgId })); } catch {}
+    renderBelum(); render(false);
+    toast("Ruangan ditandai belum dibaca. Tanda di perangkat ini saja, pasangan tidak tahu.");
+  }
+}
+$("belumOff").addEventListener("click", toggleBelum);
+$("belumBtn").addEventListener("click", toggleBelum);
+$("menuBelum").addEventListener("click", () => { $("menuDlg").close(); toggleBelum(); });
+renderBelum();
+
 function renderPinned() {
   let p = loadPinned();
   if (p && historyLoaded && !messages.has(p.id)) {
@@ -2137,7 +2199,7 @@ thread.addEventListener("scroll", () => {
 $("newPill").addEventListener("click", () => scrollBottom());
 
 function render(keepScroll = true) {
-  renderPinned(); renderBisu();
+  renderPinned(); renderBisu(); renderBelum();
   if (!keepScroll) renderLimit = 30;
   const oldTop = thread.scrollTop;
   const all = [...messages.values()].sort((a,b) => a.ts-b.ts || a.id.localeCompare(b.id));
@@ -2148,13 +2210,18 @@ function render(keepScroll = true) {
     if (sendiri.length) readUpTo = Math.max(readUpTo, ...sendiri.map((x) => x.ts));
   }
   const arr = all.slice(-renderLimit);
+  let tandaBelum = loadBelum();
+  if (tandaBelum && tandaBelum.msgId && historyLoaded && !messages.has(tandaBelum.msgId)) {
+    try { localStorage.removeItem(belumKey()); } catch {}
+    tandaBelum = null; renderBelum();
+  }
   const bintang = new Set(loadStarred().map((x) => x.id));
   const pengingat = new Map(loadReminders().map((x) => [x.id, x.at]));
   const sidik = arr.map((m) => m.id + ":" + (m.status || "") + ":" +
     (m.ts <= readUpTo ? "1" : "0") + ":" + JSON.stringify(m.reactions || []) +
     ":" + (m.editedAt || 0) + ":" + (m.forwarded || 0) + ":" + (m.text || "").length +
     (bintang.has(m.id) ? ":★" : "") + (pengingat.has(m.id) ? ":🔔" + pengingat.get(m.id) : "")).join("|") +
-    "#" + renderLimit + "#" + partnerLabel();
+    "#" + renderLimit + "#" + partnerLabel() + "#belum:" + (tandaBelum ? tandaBelum.msgId || "-" : "");
   if (sidik === render.sidikTerakhir && inner.children.length) return;
   render.sidikTerakhir = sidik;
   const barisLama = new Map();
@@ -2182,6 +2249,13 @@ function render(keepScroll = true) {
     if (day !== lastDay) {
       const s = document.createElement("div"); s.className = "daysep"; s.textContent = day;
       inner.append(s); lastDay = day; prev = null;
+    }
+    if (tandaBelum && tandaBelum.msgId === m.id) {
+      const d = document.createElement("div"); d.className = "daysep";
+      d.setAttribute("role", "separator");
+      d.setAttribute("aria-label", "Awal pesan yang ditandai belum dibaca");
+      d.textContent = "● Belum dibaca";
+      inner.append(d); prev = null;
     }
     const mine = m.from === clientId;
     const sig = [m.status || "", m.ts <= readUpTo ? "dibaca" : "",
@@ -3564,6 +3638,7 @@ $("clearBtn").addEventListener("click", () => {
   localStorage.setItem("duan:cleared:" + roomId, String(Date.now()));
   messages.clear(); localStorage.removeItem(storeKey());
   localStorage.removeItem(starredKey()); localStorage.removeItem(pinnedKey()); localStorage.removeItem(remindersKey()); try { localStorage.removeItem(jadwalKey()); } catch {} renderJadwal(); try { localStorage.removeItem(terhapusKey()); localStorage.removeItem(hapusLokalKey()); } catch {} clearAllDrafts();
+  try { localStorage.removeItem(belumKey()); } catch {} renderBelum();
   // pengaturan bisu (bisuKey) sengaja tidak dihapus: bukan isi chat
   input.value = ""; autogrow(); render(false);
   toast("riwayat di perangkat ini dihapus. di perangkat dia tetap ada");
