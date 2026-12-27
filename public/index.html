@@ -1023,6 +1023,11 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
   <img id="photoPreviewImg" alt="Pratinjau foto yang akan dikirim">
   <label class="sr" for="captionInput">Keterangan foto, boleh kosong</label>
   <input type="text" id="captionInput" maxlength="300" placeholder="tambah keterangan…">
+  <label style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;text-align:left">
+    <input type="checkbox" id="sekaliLihatInput" style="width:22px;height:22px;flex:none">
+    <span><b>Sekali lihat</b><br>
+    <span class="note">Penerima membuka foto ini satu kali di Duan, sesudah ditutup foto hilang dari chat perangkat penerima. Tangkapan layar dan foto dari layar lain tidak bisa dicegah. Pasangan yang memakai versi lama akan melihatnya sebagai foto biasa dan tidak hilang. Blob terenkripsi di server tidak bisa ditarik sepihak.</span></span>
+  </label>
   <div class="stack">
     <button class="btn" id="sendPhotoBtn">Kirim foto</button>
     <button class="btn ghost" id="cancelPhotoBtn">Batal</button>
@@ -1556,7 +1561,8 @@ function barisEkspor(m) {
   if (m.deleted) isi.push("[pesan dihapus]");
   else if (m.quote && m.quote.text) isi.push("(membalas: " + String(m.quote.text).replace(/\s+/g, " ").slice(0, 80) + ")");
   if (!m.deleted && m.text) isi.push(m.text);
-  if (!m.deleted && m.imgId && !m.sticker) isi.push("[foto" + (m.fileSize ? " " + Math.max(1, Math.round(m.fileSize / 1024)) + " KB" : "") + "]");
+  if (!m.deleted && m.sekaliLihat) isi.push(m.sekaliLihatDibuka ? "[foto sekali lihat sudah dibuka]" : "[foto sekali lihat]");
+  else if (!m.deleted && m.imgId && !m.sticker) isi.push("[foto" + (m.fileSize ? " " + Math.max(1, Math.round(m.fileSize / 1024)) + " KB" : "") + "]");
   if (!m.deleted && (m.sticker || m.stickerPhoto)) isi.push("[stiker]");
   if (!m.deleted && m.voice) isi.push("[pesan suara" + (m.dur ? " " + Math.round(m.dur) + " detik" : "") + "]");
   if (!m.deleted && m.fileName) isi.push("[file: " + m.fileName + "]");
@@ -1636,10 +1642,29 @@ function restore() {
       if (tombLokal.has(m.id)) continue;
       if (tombHapus.has(m.id) && !m.deleted) continue;
       if (m.deleted) { m.text = ""; m.imgId = undefined; m.quote = undefined; }
+      if (m.sekaliLihat && typeof loadSekaliLihatDibuka === "function" && loadSekaliLihatDibuka().has(m.id)) { m.sekaliLihatDibuka = true; m.imgId = undefined; }
       if (m.status === "mengirim") m.status = "antre";
       messages.set(m.id, m);
     }
   } catch {}
+}
+
+/* ---------- foto sekali lihat ---------- */
+// Penanda sudah dibuka lokal maks 1.000 id (Thor/Odin/Lodurr
+// 27 Des 11.01): riwayat server tidak membangkitkan foto yang
+// sudah dibuka di perangkat ini. Penanda ini sengaja tidak
+// ikut terhapus saat riwayat dibersihkan, supaya foto yang
+// sudah dibuka tidak hidup lagi. Tanpa AI.
+const sekaliLihatKey = () => "duan:sekaliLihatDibuka:" + roomId;
+function loadSekaliLihatDibuka() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(sekaliLihatKey()) || "[]");
+    return new Set(Array.isArray(arr) ? arr.filter((x) => typeof x === "string") : []);
+  } catch { return new Set(); }
+}
+function tandaiSekaliLihatDibuka(id) {
+  const s = loadSekaliLihatDibuka(); s.add(id);
+  try { localStorage.setItem(sekaliLihatKey(), JSON.stringify([...s].slice(-1000))); } catch {}
 }
 
 /* ---------- pesan berbintang, lokal di perangkat ini saja ---------- */
@@ -1658,7 +1683,7 @@ function saveStarred(arr) {
 }
 function isStarred(id) { return loadStarred().some((x) => x.id === id); }
 function starLabel(m) {
-  return (m.text || (m.voice ? "voice note" : m.imgId ? "foto" : m.sticker ? "stiker" : "pesan")).slice(0, 160);
+  return (m.sekaliLihat ? "Foto sekali lihat" : (m.text || (m.voice ? "voice note" : m.imgId ? "foto" : m.sticker ? "stiker" : "pesan"))).slice(0, 160);
 }
 function toggleStar(m) {
   const arr = loadStarred();
@@ -2117,7 +2142,7 @@ function render(keepScroll = true) {
     const mine = m.from === clientId;
     const sig = [m.status || "", m.ts <= readUpTo ? "dibaca" : "",
       (m.reactions || []).join(""), bintang.has(m.id) ? "★" : "", pengingat.has(m.id) ? "🔔" + pengingat.get(m.id) : "",
-      m.editedAt || 0, (m.text || "").length,
+      m.editedAt || 0, (m.text || "").length, m.sekaliLihat ? (m.sekaliLihatDibuka ? "sl-dibuka" : "sl") : "",
       prev && prev.from === m.from ? "sama" : "beda",
       partnerLabel()].join("|");
     const lama = barisLama.get(m.id);
@@ -2288,6 +2313,52 @@ function render(keepScroll = true) {
         cap.className = "bubble caption"; cap.textContent = m.text;
         row.append(cap);
       }
+    } else if (m.sekaliLihat) {
+      // Foto sekali lihat tidak pernah diunduh atau ditampilkan
+      // sebagai pratinjau sebelum penerima membuka (Odin/Thor).
+      const dibuka = m.sekaliLihatDibuka || loadSekaliLihatDibuka().has(m.id);
+      if (dibuka) {
+        const b = document.createElement("div");
+        b.className = "bubble"; b.style.fontStyle = "italic"; b.style.opacity = ".65";
+        b.textContent = "Foto sekali lihat sudah dibuka";
+        row.append(b);
+      } else if (mine) {
+        const b = document.createElement("div");
+        b.className = "bubble";
+        b.textContent = "Foto sekali lihat";
+        row.append(b);
+      } else {
+        const pb = document.createElement("button");
+        pb.type = "button"; pb.className = "photobtn";
+        pb.setAttribute("aria-label", "Buka foto sekali lihat");
+        const ph = document.createElement("div");
+        ph.className = "photoload";
+        ph.style.aspectRatio = (m.w || 4) + " / " + (m.h || 3);
+        const kb = m.fileSize ? " (" + Math.max(1, Math.round(m.fileSize / 1024)) + " KB)" : "";
+        ph.textContent = "Foto sekali lihat" + kb + " — ketuk untuk membuka. Setelah ditutup, foto tidak bisa dibuka lagi.";
+        pb.append(ph);
+        pb.addEventListener("click", async () => {
+          if (!confirm("Buka foto sekali lihat? Foto hanya tampil sampai kamu menutupnya. Setelah itu, foto tidak tersedia lagi di chat ini.")) return;
+          ph.textContent = "mengunduh foto…";
+          const url = await loadPhoto(m.imgId, m.imgType);
+          if (!url) {
+            ph.textContent = "Foto belum terunduh. Koneksi bermasalah dan foto belum dianggap dibuka. Ketuk untuk coba lagi.";
+            toast("foto belum terunduh, belum dianggap dibuka");
+            return;
+          }
+          // Penanda dipasang saat foto mulai tampil (Thor).
+          tandaiSekaliLihatDibuka(m.id);
+          m.sekaliLihatDibuka = true; m.imgId = undefined;
+          persist(); render();
+          $("photoFullImg").src = url; $("photoFull").showModal();
+        });
+        row.append(pb);
+      }
+      if (m.text) {
+        const cap = document.createElement("div");
+        cap.className = "bubble caption"; cap.textContent = m.text;
+        row.append(cap);
+      }
     } else if (m.imgId) {
       const pb = document.createElement("button");
       pb.type = "button"; pb.className = "photobtn"; pb.setAttribute("aria-label", "Lihat foto ukuran penuh");
@@ -2339,6 +2410,7 @@ function render(keepScroll = true) {
     let label = (bintang.has(m.id) ? "★ " : "") + fmtTime(m.ts) +
       (m.editedAt ? " · diedit" : "") +
       (m.sementara ? " · sementara " + labelSementara(m.sementara) : "") +
+      (m.sekaliLihat ? " · sekali lihat" : "") +
       (pengingat.has(m.id) ? " · 🔔 " + fmtReminder(pengingat.get(m.id)) : "");
     if (mine) {
       if (m.status === "antre") label += " · menunggu koneksi";
@@ -2474,7 +2546,7 @@ async function flushQueue() {
   for (const m of messages.values()) {
     if (m.from === clientId && (m.status === "antre" || m.status === "mengirim")) {
       m.status = "mengirim";
-      const data = await seal({ kind:"chat", id:m.id, from:clientId, role:myRole, name:myName, text:m.text, ts:m.ts, imgId:m.imgId, w:m.w, h:m.h, sticker:m.sticker, imgType:m.imgType, stickerPhoto:m.stickerPhoto, voice:m.voice, dur:m.dur, quote:m.quote, fileName:m.fileName, fileSize:m.fileSize, sementara:m.sementara });
+      const data = await seal({ kind:"chat", id:m.id, from:clientId, role:myRole, name:myName, text:m.text, ts:m.ts, imgId:m.imgId, w:m.w, h:m.h, sticker:m.sticker, imgType:m.imgType, stickerPhoto:m.stickerPhoto, voice:m.voice, dur:m.dur, quote:m.quote, fileName:m.fileName, fileSize:m.fileSize, sementara:m.sementara, sekaliLihat:m.sekaliLihat || undefined });
       if (wsOpen) ws.send(JSON.stringify({ type:"msg", id:m.id, ts:m.ts, from: clientId, role: myRole, fromName: myName,
         hint: m.voice ? "vn" : m.sticker ? "stiker" : m.imgId ? "foto" : "teks", data }));
       const paketChat = JSON.stringify({ id: m.id, ts: m.ts, data });
@@ -2509,6 +2581,7 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
     const isNew = !messages.has(obj.id);
     const lama = messages.get(obj.id);
     const sudahDihapus = loadTerhapus().has(obj.id) || !!(lama && lama.deleted);
+    const slDibuka = !!(lama && lama.sekaliLihatDibuka) || loadSekaliLihatDibuka().has(obj.id);
     messages.set(obj.id, { id:obj.id, from:obj.from, fromRole:obj.role, name:obj.name,
       deleted: sudahDihapus || undefined,
       // riwayat server menyimpan teks asli; hasil edit lokal yang
@@ -2516,7 +2589,7 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
       text: sudahDihapus ? "" : (lama && lama.editedAt ? lama.text : (obj.text || "")),
       editedAt: lama ? lama.editedAt : undefined,
       editSeq: lama ? lama.editSeq : undefined,
-      ts:obj.ts, status:"terkirim", imgId:sudahDihapus ? undefined : obj.imgId, w:obj.w, h:obj.h, sticker:sudahDihapus ? undefined : obj.sticker, imgType:obj.imgType, stickerPhoto:sudahDihapus ? undefined : obj.stickerPhoto, voice:sudahDihapus ? undefined : obj.voice, dur:obj.dur, quote:sudahDihapus ? undefined : obj.quote, fileName:sudahDihapus ? undefined : obj.fileName, fileSize:obj.fileSize, sementara:jangkaSah(obj.sementara) || undefined, hilangPada:lama ? lama.hilangPada : undefined });
+      ts:obj.ts, status:"terkirim", imgId:(sudahDihapus || slDibuka) ? undefined : obj.imgId, sekaliLihat: obj.sekaliLihat === true || undefined, sekaliLihatDibuka: slDibuka || undefined, w:obj.w, h:obj.h, sticker:sudahDihapus ? undefined : obj.sticker, imgType:obj.imgType, stickerPhoto:sudahDihapus ? undefined : obj.stickerPhoto, voice:sudahDihapus ? undefined : obj.voice, dur:obj.dur, quote:sudahDihapus ? undefined : obj.quote, fileName:sudahDihapus ? undefined : obj.fileName, fileSize:obj.fileSize, sementara:jangkaSah(obj.sementara) || undefined, hilangPada:lama ? lama.hilangPada : undefined });
     if (!punyaSaya) {
       partner.lastSeen = Math.max(partner.lastSeen, obj.ts);
       // dia balas = pesan kita sebelumnya sudah dibaca
@@ -2533,7 +2606,7 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
       if (document.hidden) {
         unread++; document.title = "(" + unread + ") Duan";
         if (!bisu && "Notification" in window && Notification.permission === "granted") {
-          try { new Notification(partner.name || "dia", { body: pinAktif() ? "Ada pesan baru buatmu" : (obj.text || (obj.imgId ? "mengirim foto" : "mengirim stiker")).slice(0,120) }); } catch {}
+          try { new Notification(partner.name || "dia", { body: pinAktif() ? "Ada pesan baru buatmu" : (obj.sekaliLihat ? "mengirim foto sekali lihat" : (obj.text || (obj.imgId ? "mengirim foto" : "mengirim stiker"))).slice(0,120) }); } catch {}
         }
       } else sendRead();
     }
@@ -3223,7 +3296,7 @@ $("cameraShot").addEventListener("click", async () => {
   if (!blob) { toast("fotonya gagal diambil, coba lagi"); return; }
   pendingPhoto = { blob, w, h };
   $("photoPreviewImg").src = URL.createObjectURL(blob);
-  $("captionInput").value = "";
+  $("captionInput").value = ""; $("sekaliLihatInput").checked = false;
   $("photoPreview").showModal();
 });
 $("cameraInput").addEventListener("change", (e) => {
@@ -3310,13 +3383,14 @@ $("sendPhotoBtn").addEventListener("click", async () => {
     const imgId = crypto.randomUUID();
     const sealed = await sealBytes(await blob.arrayBuffer());
     await uploadBlob(imgId, sealed);
-    photoCache.set(imgId, URL.createObjectURL(blob));
-    await sendMessage({ imgId, w, h, text: caption, fileSize: blob.size });
+    const sekaliLihat = $("sekaliLihatInput").checked;
+    if (!sekaliLihat) photoCache.set(imgId, URL.createObjectURL(blob));
+    await sendMessage({ imgId, w, h, text: caption, fileSize: blob.size, sekaliLihat: sekaliLihat || undefined });
     pendingPhoto = null; $("photoPreview").close();
   } catch { toast("foto gagal terkirim, fotonya masih di sini, coba kirim lagi"); }
   $("sendPhotoBtn").disabled = false;
 });
-$("closePhotoFullBtn").addEventListener("click", () => $("photoFull").close());
+$("closePhotoFullBtn").addEventListener("click", () => { $("photoFull").close(); $("photoFullImg").removeAttribute("src"); });
 
 /* ---------- langsung chat ---------- */
 async function enterRoom() {
@@ -3616,6 +3690,9 @@ function openActions(m) {
   $("actCopy").hidden = !m.text;
   $("actEdit").hidden = !canEditMsg(m);
   $("actDeleteAll").hidden = !canDeleteForAll(m);
+  $("actStar").hidden = !!m.sekaliLihat;
+  $("actPin").hidden = !!m.sekaliLihat;
+  $("actRemind").hidden = !!m.sekaliLihat;
   $("actStar").textContent = isStarred(m.id) ? "Hapus bintang" : "Beri bintang";
   $("actPin").textContent = loadPinned()?.id === m.id ? "Lepas sematan" : "Sematkan pesan";
   const pengingatAda = reminderFor(m.id);
@@ -3640,7 +3717,7 @@ $("actReply").addEventListener("click", () => {
   replyingTo = {
     id: actionMsg.id,
     name: actionMsg.from === clientId ? myName : partnerLabel(),
-    text: (actionMsg.text || (actionMsg.voice ? "voice note" : actionMsg.imgId ? "foto" : "stiker")).slice(0, 120),
+    text: (actionMsg.sekaliLihat ? "Foto sekali lihat" : (actionMsg.text || (actionMsg.voice ? "voice note" : actionMsg.imgId ? "foto" : "stiker"))).slice(0, 120),
   };
   $("replyText").textContent = "balas " + replyingTo.name + ": " + replyingTo.text;
   $("replyBar").classList.add("show");
@@ -4413,7 +4490,7 @@ function runSearch() {
   }
   const hits = [];
   for (const m of messages.values()) {
-    const hay = m.text || (m.voice ? "voice note" : m.imgId ? "foto" : m.sticker ? "stiker" : "");
+    const hay = m.sekaliLihat ? "foto sekali lihat" : (m.text || (m.voice ? "voice note" : m.imgId ? "foto" : m.sticker ? "stiker" : ""));
     if (!hay) continue;
     const f = foldText(hay);
     const at = f.t.indexOf(q);
