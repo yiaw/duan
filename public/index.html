@@ -938,7 +938,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
         <button type="button" class="attachbtn" id="photoBtn" aria-label="Buka kamera depan" title="Kamera">
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-kamera"/></svg>
         </button>
-        <input type="file" id="photoInput" accept="image/*" class="sr" aria-label="Pilih foto">
+        <input type="file" id="photoInput" accept="image/*" multiple class="sr" aria-label="Pilih foto, maksimal 10 sekali pilih">
         <input type="file" id="cameraInput" accept="image/*" capture="user" class="sr" aria-label="Ambil foto kamera depan">
         <button type="button" class="attachbtn" id="fileBtn" aria-label="Lampirkan" title="Lampirkan">
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-klip"/></svg>
@@ -1099,12 +1099,14 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 <dialog id="photoPreview" aria-labelledby="photoPreviewTitle">
   <h2 id="photoPreviewTitle">kirim foto ini?</h2>
   <img id="photoPreviewImg" alt="Pratinjau foto yang akan dikirim">
+  <p class="note" id="photoBatchNote" hidden></p>
+  <p class="note" id="photoSkippedNote" hidden></p>
   <label class="sr" for="captionInput">Keterangan foto, boleh kosong</label>
   <input type="text" id="captionInput" maxlength="300" placeholder="tambah keterangan…">
   <label style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;text-align:left">
     <input type="checkbox" id="sekaliLihatInput" style="width:22px;height:22px;flex:none">
     <span><b>Sekali lihat</b><br>
-    <span class="note">Penerima membuka foto ini satu kali di Duan, sesudah ditutup foto hilang dari chat perangkat penerima. Tangkapan layar dan foto dari layar lain tidak bisa dicegah. Pasangan yang memakai versi lama akan melihatnya sebagai foto biasa dan tidak hilang. Blob terenkripsi di server tidak bisa ditarik sepihak.</span></span>
+    <span class="note" id="sekaliLihatNote">Penerima membuka foto ini satu kali di Duan, sesudah ditutup foto hilang dari chat perangkat penerima. Tangkapan layar dan foto dari layar lain tidak bisa dicegah. Pasangan yang memakai versi lama akan melihatnya sebagai foto biasa dan tidak hilang. Blob terenkripsi di server tidak bisa ditarik sepihak.</span></span>
   </label>
   <div class="stack">
     <button class="btn" id="sendPhotoBtn">Kirim foto</button>
@@ -3926,7 +3928,90 @@ async function loadPhoto(imgId, imgType) {
     return url;
   } catch { return null; }
 }
-let pendingPhoto = null;
+/* pilih banyak foto sekaligus: maksimal 10, semua file divalidasi dan
+   dikecilkan dulu sebelum pratinjau, lalu dikirim satu-satu berurutan
+   sebagai foto biasa terpisah. Tidak ada muatan baru, jadi pasangan
+   versi lama menerima foto-foto biasa. Tanpa AI. */
+const MAKS_FOTO_SEKALI_PILIH = 10;
+const MAKS_UKURAN_FOTO = 15 * 1024 * 1024;
+let pendingPhotos = [];
+let pendingFotoDilewati = { kegedean: 0, rusak: 0 };
+let pendingKeteranganTerkirim = false;
+let fotoSedangDikirim = false;
+async function siapkanFotoBatch(files, siapkanSatu) {
+  if (files.length > MAKS_FOTO_SEKALI_PILIH)
+    return { ditolak: true, fotos: [], dilewati: { kegedean: 0, rusak: 0 } };
+  const fotos = [];
+  const dilewati = { kegedean: 0, rusak: 0 };
+  for (const file of files) {
+    if (file.size > MAKS_UKURAN_FOTO) { dilewati.kegedean++; continue; }
+    try {
+      const foto = await siapkanSatu(file);
+      if (!foto || !foto.blob) throw new Error("foto gagal dibuat");
+      fotos.push(foto);
+    } catch { dilewati.rusak++; }
+  }
+  return { ditolak: false, fotos, dilewati };
+}
+async function kirimFotoBerurutan(fotos, kirimSatu, kemajuan) {
+  let berhasil = 0;
+  for (let i = 0; i < fotos.length; i++) {
+    if (kemajuan) kemajuan(i + 1, fotos.length);
+    try { await kirimSatu(fotos[i], i); berhasil++; }
+    catch { return { berhasil, sisa: fotos.slice(berhasil) }; }
+  }
+  return { berhasil, sisa: [] };
+}
+function teksFotoDilewati(dilewati) {
+  const bagian = [];
+  if (dilewati.kegedean)
+    bagian.push(dilewati.kegedean + " file dilewati karena lebih dari 15 MB");
+  if (dilewati.rusak)
+    bagian.push(dilewati.rusak + " file dilewati karena tidak bisa dibuka");
+  return bagian.join(", ") + ".";
+}
+function tampilkanPratinjauFoto() {
+  const jumlah = pendingPhotos.length;
+  if (!jumlah) return;
+  $("photoPreviewImg").src = URL.createObjectURL(pendingPhotos[0].blob);
+  $("photoPreviewTitle").textContent =
+    jumlah > 1 ? "Kirim " + jumlah + " foto" : "kirim foto ini?";
+  $("sendPhotoBtn").textContent =
+    jumlah > 1 ? "Kirim " + jumlah + " foto" : "Kirim foto";
+  const batchNote = $("photoBatchNote");
+  batchNote.hidden = jumlah <= 1;
+  if (jumlah > 1) batchNote.textContent =
+    "Foto terkirim satu-satu berurutan, bukan jadi album. Keterangan nempel di foto pertama. Maksimal 10 foto sekali pilih.";
+  const totalDilewati = pendingFotoDilewati.kegedean + pendingFotoDilewati.rusak;
+  const skippedNote = $("photoSkippedNote");
+  skippedNote.hidden = !totalDilewati;
+  if (totalDilewati) skippedNote.textContent = teksFotoDilewati(pendingFotoDilewati);
+  $("sekaliLihatNote").textContent = jumlah > 1
+    ? "Berlaku ke semua foto yang dipilih. Penerima membuka tiap foto satu kali di Duan, sesudah ditutup foto hilang dari chat perangkat penerima. Tangkapan layar dan foto dari layar lain tidak bisa dicegah. Pasangan yang memakai versi lama akan melihatnya sebagai foto biasa dan tidak hilang. Blob terenkripsi di server tidak bisa ditarik sepihak."
+    : "Penerima membuka foto ini satu kali di Duan, sesudah ditutup foto hilang dari chat perangkat penerima. Tangkapan layar dan foto dari layar lain tidak bisa dicegah. Pasangan yang memakai versi lama akan melihatnya sebagai foto biasa dan tidak hilang. Blob terenkripsi di server tidak bisa ditarik sepihak.";
+  const captionInput = $("captionInput");
+  captionInput.disabled = pendingKeteranganTerkirim;
+  captionInput.placeholder = pendingKeteranganTerkirim
+    ? "keterangan sudah terkirim di foto pertama" : "tambah keterangan…";
+  if (!$("photoPreview").open) $("photoPreview").showModal();
+}
+function bukaPratinjauFoto(fotos, dilewati) {
+  pendingPhotos = fotos;
+  pendingFotoDilewati = dilewati || { kegedean: 0, rusak: 0 };
+  pendingKeteranganTerkirim = false;
+  $("captionInput").value = "";
+  $("sekaliLihatInput").checked = false;
+  tampilkanPratinjauFoto();
+}
+function bersihkanPratinjauFoto() {
+  pendingPhotos = [];
+  pendingFotoDilewati = { kegedean: 0, rusak: 0 };
+  pendingKeteranganTerkirim = false;
+  $("captionInput").value = "";
+  $("captionInput").disabled = false;
+  $("captionInput").placeholder = "tambah keterangan…";
+  $("sekaliLihatInput").checked = false;
+}
 let camStream = null, camFacing = "user", camMode = "foto", camFlash = false;
 let camRecorder = null, camChunks = [], camRecTimer = null, camRecStart = 0;
 function camPreviewMirror() {
@@ -4060,10 +4145,7 @@ $("cameraShot").addEventListener("click", async () => {
   const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.85));
   closeCamera();
   if (!blob) { toast("fotonya gagal diambil, coba lagi"); return; }
-  pendingPhoto = { blob, w, h };
-  $("photoPreviewImg").src = URL.createObjectURL(blob);
-  $("captionInput").value = ""; $("sekaliLihatInput").checked = false;
-  $("photoPreview").showModal();
+  bukaPratinjauFoto([{ blob, w, h }]);
 });
 $("cameraInput").addEventListener("change", (e) => {
   const file = e.target.files[0]; e.target.value = "";
@@ -4134,13 +4216,9 @@ $("videoInput").addEventListener("change", (e) => {
   const file = e.target.files[0]; e.target.value = "";
   if (file) kirimFile(file);
 });
-$("photoInput").addEventListener("change", async (e) => {
-  const file = e.target.files[0];
-  e.target.value = "";
-  if (!file) return;
-  if (file.size > 15 * 1024 * 1024) { toast("fotonya kegedean, maksimal 15 MB ya"); return; }
+async function siapkanSatuFoto(file) {
+  const bmp = await createImageBitmap(file);
   try {
-    const bmp = await createImageBitmap(file);
     const batasFoto = hematData ? 800 : 1280;
     const scale = Math.min(1, batasFoto / Math.max(bmp.width, bmp.height));
     const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
@@ -4150,29 +4228,79 @@ $("photoInput").addEventListener("change", async (e) => {
     ctx2d.fillStyle = "#fff7fb"; ctx2d.fillRect(0, 0, w, h);
     ctx2d.drawImage(bmp, 0, 0, w, h);
     const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", hematData ? 0.6 : 0.82));
-    pendingPhoto = { blob, w, h };
-    $("photoPreviewImg").src = URL.createObjectURL(blob);
-    $("captionInput").value = "";
-    $("photoPreview").showModal();
-  } catch { toast("foto itu tidak bisa dibuka, coba foto lain ya"); }
+    if (!blob) throw new Error("foto gagal dibuat");
+    return { blob, w, h };
+  } finally { if (bmp.close) bmp.close(); }
+}
+$("photoInput").addEventListener("change", async (e) => {
+  const files = [...e.target.files];
+  e.target.value = "";
+  if (!files.length) return;
+  if (files.length > MAKS_FOTO_SEKALI_PILIH) {
+    toast("Maksimal 10 foto sekali pilih, jadi pilihan tadi tidak dipakai. Pilih lagi maksimal 10 foto ya.");
+    return;
+  }
+  if (files.length > 1) toast("menyiapkan " + files.length + " foto…");
+  const hasil = await siapkanFotoBatch(files, siapkanSatuFoto);
+  if (hasil.ditolak) {
+    toast("Maksimal 10 foto sekali pilih, jadi pilihan tadi tidak dipakai. Pilih lagi maksimal 10 foto ya.");
+    return;
+  }
+  if (!hasil.fotos.length) {
+    toast(hasil.dilewati.kegedean && !hasil.dilewati.rusak
+      ? "fotonya kegedean, maksimal 15 MB ya"
+      : "foto itu tidak bisa dibuka, coba foto lain ya");
+    return;
+  }
+  bukaPratinjauFoto(hasil.fotos, hasil.dilewati);
 });
-$("cancelPhotoBtn").addEventListener("click", () => { pendingPhoto = null; $("photoPreview").close(); });
+$("cancelPhotoBtn").addEventListener("click", () => {
+  if (fotoSedangDikirim) return;
+  bersihkanPratinjauFoto();
+  $("photoPreview").close();
+});
+$("photoPreview").addEventListener("cancel", (e) => {
+  if (fotoSedangDikirim) e.preventDefault();
+});
 $("sendPhotoBtn").addEventListener("click", async () => {
-  if (!pendingPhoto) return;
-  const { blob, w, h } = pendingPhoto;
-  const caption = $("captionInput").value.trim();
+  if (!pendingPhotos.length || fotoSedangDikirim) return;
+  const fotos = pendingPhotos;
+  const jumlah = fotos.length;
+  const caption = pendingKeteranganTerkirim ? "" : $("captionInput").value.trim();
+  const sekaliLihat = $("sekaliLihatInput").checked;
+  fotoSedangDikirim = true;
   $("sendPhotoBtn").disabled = true;
-  toast("mengirim foto…");
-  try {
+  $("cancelPhotoBtn").disabled = true;
+  $("captionInput").disabled = true;
+  $("sekaliLihatInput").disabled = true;
+  if (jumlah === 1) toast("mengirim foto…");
+  const hasil = await kirimFotoBerurutan(fotos, async (foto, i) => {
     const imgId = crypto.randomUUID();
-    const sealed = await sealBytes(await blob.arrayBuffer());
+    const sealed = await sealBytes(await foto.blob.arrayBuffer());
     await uploadBlob(imgId, sealed);
-    const sekaliLihat = $("sekaliLihatInput").checked;
-    if (!sekaliLihat) photoCache.set(imgId, URL.createObjectURL(blob));
-    await sendMessage({ imgId, w, h, text: caption, fileSize: blob.size, sekaliLihat: sekaliLihat || undefined });
-    pendingPhoto = null; $("photoPreview").close();
-  } catch { toast("foto gagal terkirim, fotonya masih di sini, coba kirim lagi"); }
+    if (!sekaliLihat) photoCache.set(imgId, URL.createObjectURL(foto.blob));
+    await sendMessage({ imgId, w: foto.w, h: foto.h, text: i === 0 ? caption : "",
+      fileSize: foto.blob.size, sekaliLihat: sekaliLihat || undefined });
+    if (i === 0) pendingKeteranganTerkirim = true;
+  }, jumlah > 1
+    ? (ke, total) => toast("Mengirim foto " + ke + " dari " + total + "…")
+    : null);
+  fotoSedangDikirim = false;
   $("sendPhotoBtn").disabled = false;
+  $("cancelPhotoBtn").disabled = false;
+  $("sekaliLihatInput").disabled = false;
+  if (!hasil.sisa.length) {
+    bersihkanPratinjauFoto();
+    $("photoPreview").close();
+    return;
+  }
+  pendingPhotos = hasil.sisa;
+  if (pendingKeteranganTerkirim) $("captionInput").value = "";
+  tampilkanPratinjauFoto();
+  toast(jumlah > 1
+    ? hasil.berhasil + " dari " + jumlah + " foto terkirim. " +
+      hasil.sisa.length + " foto gagal dikirim."
+    : "foto gagal terkirim, fotonya masih di sini, coba kirim lagi");
 });
 $("closePhotoFullBtn").addEventListener("click", () => { $("photoFull").close(); $("photoFullImg").removeAttribute("src"); });
 
