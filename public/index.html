@@ -1103,9 +1103,23 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <p class="note">Sesudah diaktifkan, pesan baru dan panggilan masuk tetap berdering walau halaman tertutup. Aktifkan di hp kamu dan hp dia. Di iPhone, tambahkan dulu halaman ini ke layar utama, lalu buka dari ikonnya dan aktifkan di sana.</p>
     <button class="btn ghost" id="belumBtn" aria-label="Tandai ruangan ini belum dibaca">Tandai belum dibaca di perangkat ini saja</button>
     <p class="note">Tanda belum dibaca cuma pengingat di perangkat ini: pasangan tidak tahu, tanda dibaca yang terkirim tidak berubah, dan tetap jalan walau tanda dibaca disembunyikan. Garis "Belum dibaca" menempel di pesan terakhir saat ditandai dan tidak bergeser saat pesan baru masuk. Membuka ruangan tidak menghapus tanda; hapus lewat "Tandai sudah dibaca". Tanda ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
+    <label>Penyimpanan lokal</label>
+    <p class="note">Hanya riwayat ruangan ini yang tersimpan di perangkat ini. Berkas foto, suara, dan berkasnya sendiri tidak disimpan di riwayat perangkat ini, jadi angka di bawah adalah data riwayat yang benar-benar tersimpan di sini (rujukan media, stiker, dan teks), bukan ukuran berkas aslinya dan bukan perkiraan dari jumlah pesan.</p>
+    <div id="penyimpananList" style="display:grid;gap:6px" aria-live="polite"></div>
+    <button class="btn ghost danger" id="bersihkanMediaBtn" aria-describedby="bersihkanMediaNote">Bersihkan media</button>
+    <p class="note" id="bersihkanMediaNote">Membersihkan media hanya membuang media pesan biasa yang sudah terkirim dari perangkat ini. Pesan berbintang, pesan tersemat, media yang masih antre, dan foto sekali lihat yang belum dilihat dilewati. Pesan teks dan keterangannya tetap. Pasangan tetap punya salinannya dan tidak melihat penanda apa pun.</p>
     <button class="btn ghost danger" id="clearBtn">Hapus riwayat di perangkat ini</button>
     <button class="btn ghost" id="resetSessionBtn">Hapus sesi di perangkat ini</button>
     <p class="note">Hapus sesi hanya kalau perangkat ini nyangkut di ruangan yang salah. Sesudah itu buka lagi link saya atau link dia, sesuai orangnya.</p>
+  </div>
+</dialog>
+
+<dialog id="bersihkanMediaDlg" aria-labelledby="bersihkanMediaTitle">
+  <h2 id="bersihkanMediaTitle">Bersihkan media?</h2>
+  <p class="note" id="bersihkanMediaIsi"></p>
+  <div class="stack" style="margin-top:14px">
+    <button type="button" class="btn ghost danger" id="bersihkanMediaJalan">Bersihkan media</button>
+    <button type="button" class="btn ghost" id="bersihkanMediaBatal">Batal</button>
   </div>
 </dialog>
 
@@ -1861,8 +1875,106 @@ function labelTeruskan(m) {
   const n = Number(m && m.forwarded) || 0;
   return n >= 2 ? "Diteruskan berkali-kali" : n === 1 ? "Diteruskan" : "";
 }
+
+/* ---------- penyimpanan lokal ruangan ini ---------- */
+// Kontrak Odin/Saga + Vidar/Syn 28 Des 02.01: hitungan dari
+// data riwayat yang benar-benar tersimpan di perangkat ini,
+// bukan perkiraan jumlah pesan dan bukan ukuran berkas asli.
+// Di repo ini berkas foto/suara/berkas tidak disimpan di
+// objek pesan riwayat lokal: yang tersimpan rujukannya
+// (imgId dan kawan-kawannya), stikernya sendiri, dan teks.
+// Kalau suatu saat ada data media di objek pesan (mis. data
+// URL/base64), panjang tersimpannya ikut terhitung di jenis
+// medianya. Sisa byte pesan (id, waktu, reaksi, kutipan,
+// jajak, lokasi, kontak, penanda, dan lain-lain) masuk
+// Lainnya apa adanya, jadi Total sama dengan byte JSON
+// riwayat tersimpan. Membersihkan hanya media pesan biasa
+// yang sudah terkirim; berbintang, tersemat, antre, dan
+// sekali lihat belum dilihat dilindungi. Penanda hasil
+// bersih tidak menyamar jadi isi: tidak bisa diteruskan,
+// galeri melewatinya, ekspor/cadangan menyebutnya media
+// dibersihkan. Tanpa AI, tidak ke server/pasangan.
+/* PENYIMPANAN-LOKAL-MULAI */
+const MEDIABERSIH_KOLOM = ["imgId", "imgType", "w", "h", "sticker",
+  "stickerPhoto", "voice", "dur", "fileName", "fileSize",
+  "dataUrl", "imgData", "audioData", "fileData", "mediaData"];
+function byteTeksPenyimpanan(teks) {
+  return new TextEncoder().encode(String(teks == null ? "" : teks)).length;
+}
+function formatUkuranPenyimpanan(byte) {
+  const n = Math.max(0, Math.floor(Number(byte) || 0));
+  if (n === 0) return "0 KB";
+  if (n < 1024) return "kurang dari 1 KB";
+  if (n < 1024 * 1024) return Math.floor(n / 1024) + " KB";
+  return (n / (1024 * 1024)).toFixed(1).replace(".", ",") + " MB";
+}
+function jenisMediaPesan(m) {
+  if (!m || typeof m !== "object" || m.deleted || m.system || m.mediaDibersihkan) return null;
+  if (typeof m.sticker === "string" && m.sticker) return "stiker";
+  if (m.voice && (m.imgId || m.audioData || m.mediaData)) return "suara";
+  if (m.fileName && (m.imgId || m.fileData || m.mediaData)) return "berkas";
+  if (m.stickerPhoto && (m.imgId || m.imgData || m.mediaData)) return "stiker";
+  if (m.imgId || m.imgData || m.dataUrl || m.mediaData) return "foto";
+  if (m.voice) return "suara";
+  if (m.fileName) return "berkas";
+  return null;
+}
+function byteKolomTersimpan(m, kolom) {
+  let total = 0, ada = 0;
+  for (const k of kolom) {
+    if (m[k] === undefined) continue;
+    const v = JSON.stringify(m[k]);
+    if (v === undefined) continue;
+    total += byteTeksPenyimpanan(JSON.stringify(k) + ":" + v);
+    ada++;
+  }
+  return ada > 1 ? total + ada - 1 : total; // koma antar kolom
+}
+function hitungPenyimpananLokal(daftar) {
+  const hasil = { foto: 0, suara: 0, stiker: 0, berkas: 0, teks: 0, lainnya: 0, total: 0 };
+  const arr = (Array.isArray(daftar) ? daftar : []).filter((m) => m && typeof m === "object");
+  for (const m of arr) {
+    const utuh = byteTeksPenyimpanan(JSON.stringify(m));
+    const jenis = jenisMediaPesan(m);
+    const media = jenis ? Math.min(utuh, byteKolomTersimpan(m, MEDIABERSIH_KOLOM)) : 0;
+    const teks = (!m.deleted && !m.system && typeof m.text === "string")
+      ? Math.min(utuh - media, byteTeksPenyimpanan(m.text)) : 0;
+    if (jenis) hasil[jenis] += media;
+    hasil.teks += teks;
+    hasil.lainnya += Math.max(0, utuh - media - teks);
+  }
+  if (arr.length) hasil.lainnya += 2 + arr.length - 1; // kurung + koma array tersimpan
+  hasil.total = hasil.foto + hasil.suara + hasil.stiker + hasil.berkas + hasil.teks + hasil.lainnya;
+  return hasil;
+}
+function alasanMediaDilindungi(m, idBintang, idSemat) {
+  if (!jenisMediaPesan(m)) return "";
+  if (m.sekaliLihat && !m.sekaliLihatDibuka) return "sekali-lihat";
+  if (m.status === "antre" || m.status === "mengirim") return "antre";
+  if (idBintang && idBintang.has(m.id)) return "berbintang";
+  if (idSemat && m.id === idSemat) return "tersemat";
+  return "";
+}
+function rencanaBersihMedia(daftar, idBintang, idSemat) {
+  const sasaran = [];
+  let dilewati = 0;
+  for (const m of (Array.isArray(daftar) ? daftar : [])) {
+    if (!m || typeof m !== "object" || !jenisMediaPesan(m)) continue;
+    if (m.sekaliLihat) { if (!m.sekaliLihatDibuka) dilewati++; continue; }
+    if (alasanMediaDilindungi(m, idBintang, idSemat)) { dilewati++; continue; }
+    sasaran.push(m.id);
+  }
+  return { sasaran, dilewati };
+}
+function bersihkanMediaPesan(m) {
+  const hasil = { ...m };
+  for (const k of MEDIABERSIH_KOLOM) delete hasil[k];
+  hasil.mediaDibersihkan = true;
+  return hasil;
+}
+/* PENYIMPANAN-LOKAL-SELESAI */
 function bisaTeruskan(m) {
-  return !!m && !m.deleted && !m.sekaliLihat && !m.system && !!m.text && !m.poll && !lokasiSah(m.lokasi) && !kontakSah(m.kontak) &&
+  return !!m && !m.deleted && !m.sekaliLihat && !m.system && !m.mediaDibersihkan && !!m.text && !m.poll && !lokasiSah(m.lokasi) && !kontakSah(m.kontak) &&
     !m.imgId && !m.sticker && !m.voice && !m.fileName &&
     m.status !== "antre" && m.status !== "mengirim" &&
     !loadHapusLokal().has(m.id);
@@ -1884,11 +1996,12 @@ function barisEkspor(m) {
   if (!m.deleted && kontakSah(m.kontak)) isi.push("[kontak]");
   else if (!m.deleted && lokasiSah(m.lokasi)) isi.push("[lokasi]");
   else if (!m.deleted && m.text) isi.push(m.text);
-  if (!m.deleted && m.sekaliLihat) isi.push(m.sekaliLihatDibuka ? "[foto sekali lihat sudah dibuka]" : "[foto sekali lihat]");
+  if (!m.deleted && m.mediaDibersihkan) isi.push("[media dibersihkan]");
+  else if (!m.deleted && m.sekaliLihat) isi.push(m.sekaliLihatDibuka ? "[foto sekali lihat sudah dibuka]" : "[foto sekali lihat]");
   else if (!m.deleted && m.imgId && !m.sticker) isi.push("[foto" + (m.fileSize ? " " + Math.max(1, Math.round(m.fileSize / 1024)) + " KB" : "") + "]");
-  if (!m.deleted && (m.sticker || m.stickerPhoto)) isi.push("[stiker]");
-  if (!m.deleted && m.voice) isi.push("[pesan suara" + (m.dur ? " " + Math.round(m.dur) + " detik" : "") + "]");
-  if (!m.deleted && m.fileName) isi.push("[file: " + m.fileName + "]");
+  if (!m.deleted && !m.mediaDibersihkan && (m.sticker || m.stickerPhoto)) isi.push("[stiker]");
+  if (!m.deleted && !m.mediaDibersihkan && m.voice) isi.push("[pesan suara" + (m.dur ? " " + Math.round(m.dur) + " detik" : "") + "]");
+  if (!m.deleted && !m.mediaDibersihkan && m.fileName) isi.push("[file: " + m.fileName + "]");
   if (!isi.length) isi.push("[pesan]");
   // baris lanjutan pesan multi-baris diindentasi, biar tidak
   // terlihat seperti pesan baru (masukan Ullr)
@@ -1911,7 +2024,7 @@ function exportChat() {
     "Riwayat chat Duan",
     "Diekspor " + new Date().toLocaleString("id-ID") + " dari perangkat ini (UTF-8, jam lokal UTC" +
       (-new Date().getTimezoneOffset() >= 0 ? "+" : "") + (-new Date().getTimezoneOffset() / 60) + ").",
-    "Foto, stiker, dan suara ditulis sebagai penanda; file medianya tidak ikut diekspor. Lokasi ditulis [lokasi] tanpa koordinat, kontak ditulis [kontak] tanpa nomor dan email.",
+    "Foto, stiker, dan suara ditulis sebagai penanda; file medianya tidak ikut diekspor. Media yang sudah dibersihkan di perangkat ini ditulis [media dibersihkan]. Lokasi ditulis [lokasi] tanpa koordinat, kontak ditulis [kontak] tanpa nomor dan email.",
     "File ini teks biasa dan tidak terenkripsi. Simpan baik-baik.",
     "",
     ...arr.map(barisEkspor),
@@ -1965,6 +2078,7 @@ const CADANGAN_MAKS_PESAN = 500;
 const CADANGAN_MAKS_BYTE = 10 * 1024 * 1024;
 const CADANGAN_ITERASI = 210000;
 function penandaMediaCadangan(m) {
+  if (m.mediaDibersihkan) return "[media dibersihkan]";
   if (m.voice) return "[pesan suara" + (m.dur ? " " + Math.round(m.dur) + " detik" : "") + " — berkas media tidak ikut cadangan]";
   if (m.sticker || m.stickerPhoto) return "[stiker — berkas media tidak ikut cadangan]";
   if (m.fileName) return "[berkas: " + String(m.fileName).slice(0, 120) + " — berkas media tidak ikut cadangan]";
@@ -1986,8 +2100,10 @@ function pesanUntukCadangan(m) {
   if (m.deleted) { hasil.deleted = true; hasil.text = ""; return hasil; }
   let teks = typeof m.text === "string" ? m.text : "";
   const penanda = penandaMediaCadangan(m);
-  if (penanda) teks = teks ? teks + "\n" + penanda : penanda;
+  if (penanda && !(m.mediaDibersihkan && teks.split("\n").includes(penanda)))
+    teks = teks ? teks + "\n" + penanda : penanda;
   hasil.text = teks;
+  if (m.mediaDibersihkan) hasil.mediaDibersihkan = true;
   if (typeof m.editedAt === "number" && Number.isFinite(m.editedAt) && m.editedAt > 0) hasil.editedAt = m.editedAt;
   if (Number(m.forwarded) === 1 || Number(m.forwarded) === 2) hasil.forwarded = Number(m.forwarded);
   if (m.quote && typeof m.quote === "object" && typeof m.quote.text === "string" && m.quote.text) {
@@ -2814,8 +2930,24 @@ function persist() {
   const arr = [...messages.values()].sort((a,b) => a.ts-b.ts).slice(-500);
   try { localStorage.setItem(storeKey(), JSON.stringify(arr)); } catch {}
 }
+/* Penanda media yang dibersihkan di perangkat ini (maks
+   1.000 id): riwayat server tidak membangkitkan medianya
+   lagi di sini. Ikut terhapus bareng riwayat perangkat,
+   karena sesudah itu pesan lama memang tidak dimuat lagi.
+   Tidak dikirim ke server/pasangan. Tanpa AI. */
+const mediaDibersihkanKey = () => "duan:mediaDibersihkan:" + roomId;
+function loadMediaDibersihkan() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(mediaDibersihkanKey()) || "[]");
+    return new Set(Array.isArray(arr) ? arr.filter((x) => typeof x === "string") : []);
+  } catch { return new Set(); }
+}
+function saveMediaDibersihkan(set) {
+  try { localStorage.setItem(mediaDibersihkanKey(), JSON.stringify([...set].slice(-1000))); } catch {}
+}
 function restore() {
   try {
+    const tombMedia = loadMediaDibersihkan();
     const tomb = typeof loadHilang === "function" ? loadHilang() : new Set();
     const tombHapus = typeof loadTerhapus === "function" ? loadTerhapus() : new Set();
     const tombLokal = typeof loadHapusLokal === "function" ? loadHapusLokal() : new Set();
@@ -2830,6 +2962,8 @@ function restore() {
       if (!m.deleted && m.lokasi) m.lokasi = lokasiSah(m.lokasi) || undefined;
       if (!m.deleted && m.kontak) m.kontak = kontakSah(m.kontak) || undefined;
       if (m.sekaliLihat && typeof loadSekaliLihatDibuka === "function" && loadSekaliLihatDibuka().has(m.id)) { m.sekaliLihatDibuka = true; m.imgId = undefined; }
+      if (!m.deleted && !m.sekaliLihat && (m.mediaDibersihkan || tombMedia.has(m.id)))
+        Object.assign(m, bersihkanMediaPesan(m));
       if (m.status === "mengirim") m.status = "antre";
       messages.set(m.id, m);
     }
@@ -2870,7 +3004,7 @@ function saveStarred(arr) {
 }
 function isStarred(id) { return loadStarred().some((x) => x.id === id); }
 function starLabel(m) {
-  const isi = m.sekaliLihat ? "Foto sekali lihat" : (kontakSah(m.kontak) ? "Kontak" : (lokasiSah(m.lokasi) ? "Lokasi" : (m.text || (m.voice ? "voice note" : m.imgId ? "foto" : m.sticker ? "stiker" : "pesan"))));
+  const isi = m.mediaDibersihkan ? (m.text || "Media dibersihkan") : (m.sekaliLihat ? "Foto sekali lihat" : (kontakSah(m.kontak) ? "Kontak" : (lokasiSah(m.lokasi) ? "Lokasi" : (m.text || (m.voice ? "voice note" : m.imgId ? "foto" : m.sticker ? "stiker" : "pesan")))));
   return ((labelTeruskan(m) && m.text && !lokasiSah(m.lokasi) && !kontakSah(m.kontak) ? labelTeruskan(m) + ": " : "") + isi).slice(0, 160);
 }
 function toggleStar(m) {
@@ -3498,7 +3632,8 @@ function render(keepScroll = true) {
     const mine = m.from === clientId;
     const sig = [m.status || "", m.ts <= readUpTo ? "dibaca" : "",
       JSON.stringify(m.reactions || []) + JSON.stringify(m.pollVotes || []), bintang.has(m.id) ? "★" : "", pengingat.has(m.id) ? "🔔" + pengingat.get(m.id) : "",
-      m.editedAt || 0, m.forwarded || 0, (m.text || "").length, JSON.stringify(m.lokasi || ""), JSON.stringify(m.kontak || ""), m.sekaliLihat ? (m.sekaliLihatDibuka ? "sl-dibuka" : "sl") : "",
+      m.editedAt || 0, m.forwarded || 0, (m.text || "").length,
+      m.mediaDibersihkan ? "media-bersih" : (m.imgId || m.sticker || m.voice || m.fileName ? "media" : ""), JSON.stringify(m.lokasi || ""), JSON.stringify(m.kontak || ""), m.sekaliLihat ? (m.sekaliLihatDibuka ? "sl-dibuka" : "sl") : "",
       prev && prev.from === m.from ? "sama" : "beda",
       partnerLabel()].join("|");
     const lama = barisLama.get(m.id);
@@ -3554,6 +3689,22 @@ function render(keepScroll = true) {
       b.className = "bubble"; b.style.fontStyle = "italic"; b.style.opacity = ".65";
       b.textContent = "🚫 Pesan ini dihapus";
       row.append(b);
+    } else if (m.mediaDibersihkan) {
+      const b = document.createElement("div");
+      b.className = "bubble"; b.style.fontStyle = "italic"; b.style.opacity = ".75";
+      b.setAttribute("aria-label", "Media dibersihkan. Tidak tersimpan lagi di perangkat ini.");
+      const judul = document.createElement("span");
+      judul.textContent = "Media dibersihkan";
+      const sub = document.createElement("small");
+      sub.style.display = "block";
+      sub.textContent = "Tidak tersimpan lagi di perangkat ini";
+      b.append(judul, sub);
+      row.append(b);
+      if (m.text) {
+        const cap = document.createElement("div");
+        cap.className = "bubble caption"; cap.textContent = m.text;
+        row.append(cap);
+      }
     } else if (m.sticker && m.sticker.startsWith("twemoji:")) {
       const img = document.createElement("img");
       img.className = "stickertw";
@@ -4055,6 +4206,8 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
     const lama = messages.get(obj.id);
     const sudahDihapus = loadTerhapus().has(obj.id) || !!(lama && lama.deleted);
     const slDibuka = !!(lama && lama.sekaliLihatDibuka) || loadSekaliLihatDibuka().has(obj.id);
+    const mediaBersih = !sudahDihapus && !obj.sekaliLihat &&
+      (!!(lama && lama.mediaDibersihkan) || loadMediaDibersihkan().has(obj.id));
     messages.set(obj.id, { id:obj.id, from:obj.from, fromRole:obj.role, name:obj.name,
       deleted: sudahDihapus || undefined,
       // riwayat server menyimpan teks asli; hasil edit lokal yang
@@ -4062,7 +4215,8 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
       text: sudahDihapus ? "" : (lama && lama.editedAt ? lama.text : (obj.text || "")),
       editedAt: lama ? lama.editedAt : undefined,
       editSeq: lama ? lama.editSeq : undefined,
-      ts:obj.ts, status:"terkirim", imgId:(sudahDihapus || slDibuka) ? undefined : obj.imgId, sekaliLihat: (obj.sekaliLihat === true && !lokasiSah(obj.lokasi) && !kontakSah(obj.kontak)) || undefined, sekaliLihatDibuka: slDibuka || undefined, w:obj.w, h:obj.h, sticker:sudahDihapus ? undefined : obj.sticker, imgType:obj.imgType, stickerPhoto:sudahDihapus ? undefined : obj.stickerPhoto, voice:sudahDihapus ? undefined : obj.voice, dur:obj.dur, quote:sudahDihapus ? undefined : obj.quote, fileName:sudahDihapus ? undefined : obj.fileName, fileSize:obj.fileSize, sementara:jangkaSah(obj.sementara) || undefined, forwarded:sudahDihapus ? undefined : (Number(obj.forwarded) >= 2 ? 2 : Number(obj.forwarded) === 1 ? 1 : undefined), poll:sudahDihapus ? undefined : (pollSah(obj.poll) || undefined), lokasi:sudahDihapus ? undefined : (lokasiSah(obj.lokasi) || undefined), kontak:sudahDihapus ? undefined : (kontakSah(obj.kontak) || undefined), pollVotes:sudahDihapus ? undefined : (lama ? lama.pollVotes : undefined), hilangPada:lama ? lama.hilangPada : undefined });
+      mediaDibersihkan: mediaBersih || undefined,
+      ts:obj.ts, status:"terkirim", imgId:(sudahDihapus || slDibuka || mediaBersih) ? undefined : obj.imgId, sekaliLihat: (obj.sekaliLihat === true && !lokasiSah(obj.lokasi) && !kontakSah(obj.kontak)) || undefined, sekaliLihatDibuka: slDibuka || undefined, w:mediaBersih ? undefined : obj.w, h:mediaBersih ? undefined : obj.h, sticker:(sudahDihapus || mediaBersih) ? undefined : obj.sticker, imgType:mediaBersih ? undefined : obj.imgType, stickerPhoto:(sudahDihapus || mediaBersih) ? undefined : obj.stickerPhoto, voice:(sudahDihapus || mediaBersih) ? undefined : obj.voice, dur:mediaBersih ? undefined : obj.dur, quote:sudahDihapus ? undefined : obj.quote, fileName:(sudahDihapus || mediaBersih) ? undefined : obj.fileName, fileSize:mediaBersih ? undefined : obj.fileSize, sementara:jangkaSah(obj.sementara) || undefined, forwarded:sudahDihapus ? undefined : (Number(obj.forwarded) >= 2 ? 2 : Number(obj.forwarded) === 1 ? 1 : undefined), poll:sudahDihapus ? undefined : (pollSah(obj.poll) || undefined), lokasi:sudahDihapus ? undefined : (lokasiSah(obj.lokasi) || undefined), kontak:sudahDihapus ? undefined : (kontakSah(obj.kontak) || undefined), pollVotes:sudahDihapus ? undefined : (lama ? lama.pollVotes : undefined), hilangPada:lama ? lama.hilangPada : undefined });
     const tersimpanJajak = messages.get(obj.id);
     if (tersimpanJajak) tersimpanJajak.pollVotes = tersimpanJajak.poll ? suaraNorm(tersimpanJajak) : undefined;
     if (!punyaSaya) {
@@ -5083,7 +5237,7 @@ $("menuInstall").addEventListener("click", async () => {
   }
 });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-$("menuSettings").addEventListener("click", () => { $("menuDlg").close(); renderJadwal(); segarkanNamaPanggilan(); $("settings").showModal(); });
+$("menuSettings").addEventListener("click", () => { $("menuDlg").close(); renderJadwal(); segarkanNamaPanggilan(); renderPenyimpananLokal(); $("settings").showModal(); });
 async function enablePush() {
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
     toast("browser ini tidak mendukung notifikasi push"); return false;
@@ -5122,13 +5276,108 @@ $("notifBtn").addEventListener("click", async () => {
   unlockAudio();
   if (await enablePush()) toast("notifikasi aktif, panggilan bakal berdering walau halaman tertutup");
 });
+
+/* ---------- pengelola penyimpanan lokal di Pengaturan ---------- */
+// Daftar sasaran dikunci saat dialog konfirmasi dibuka
+// (potret id): pesan yang masuk sesudah itu tidak ikut
+// dibersihkan. Perlindungan dicek lagi saat tombol ditekan,
+// jadi pesan yang baru dibintangi/disematkan tetap selamat.
+// Tanpa AI, tidak ada sinyal ke server/pasangan.
+let potretBersihMedia = null;
+function daftarRiwayatTersimpan() {
+  return [...messages.values()].sort((a, b) => a.ts - b.ts).slice(-500);
+}
+function rencanaPenyimpananLokal() {
+  const daftar = daftarRiwayatTersimpan();
+  const idBintang = new Set(loadStarred().map((x) => x.id));
+  const semat = loadPinned();
+  return { daftar, hitung: hitungPenyimpananLokal(daftar),
+    rencana: rencanaBersihMedia(daftar, idBintang, semat ? semat.id : null) };
+}
+function renderPenyimpananLokal() {
+  const box = $("penyimpananList");
+  if (!box) return;
+  const { hitung, rencana } = rencanaPenyimpananLokal();
+  box.replaceChildren();
+  const baris = [["Foto", hitung.foto], ["Suara", hitung.suara],
+    ["Stiker", hitung.stiker], ["Berkas", hitung.berkas],
+    ["Pesan teks", hitung.teks]];
+  if (hitung.lainnya > 0) baris.push(["Lainnya", hitung.lainnya]);
+  baris.push(["Total", hitung.total]);
+  for (const [label, byte] of baris) {
+    const d = document.createElement("div");
+    d.style.cssText = "display:flex;justify-content:space-between;gap:12px";
+    d.setAttribute("aria-label", label + ": " + formatUkuranPenyimpanan(byte) +
+      " tersimpan di perangkat ini");
+    const kiri = document.createElement("span");
+    kiri.textContent = label;
+    if (label === "Total") kiri.style.fontWeight = "700";
+    const kanan = document.createElement("span");
+    kanan.textContent = formatUkuranPenyimpanan(byte);
+    if (label === "Total") kanan.style.fontWeight = "700";
+    d.append(kiri, kanan);
+    box.append(d);
+  }
+  $("bersihkanMediaBtn").disabled = rencana.sasaran.length === 0;
+}
+$("bersihkanMediaBtn").addEventListener("click", () => {
+  const { rencana } = rencanaPenyimpananLokal();
+  if (!rencana.sasaran.length) { renderPenyimpananLokal(); return; }
+  potretBersihMedia = { sasaran: [...rencana.sasaran], dilewati: rencana.dilewati };
+  $("bersihkanMediaIsi").textContent =
+    rencana.sasaran.length + " media pesan biasa yang sudah terkirim akan dibersihkan. " +
+    "Foto, suara, stiker, dan berkas itu dihapus dari perangkat ini dan tidak bisa dikembalikan di perangkat ini. " +
+    "Pesan teks dan keterangannya tetap. Pasangan tetap punya salinannya, dan tidak ada penanda apa pun di sisi pasangan. " +
+    (rencana.dilewati
+      ? rencana.dilewati + " media dilewati karena dilindungi: pesan berbintang, pesan tersemat, media yang masih antre belum terkirim, atau foto sekali lihat yang belum dilihat."
+      : "Tidak ada media yang dilewati.");
+  $("bersihkanMediaDlg").showModal();
+});
+$("bersihkanMediaBatal").addEventListener("click", () => {
+  potretBersihMedia = null;
+  $("bersihkanMediaDlg").close();
+});
+$("bersihkanMediaDlg").addEventListener("close", () => { potretBersihMedia = null; });
+$("bersihkanMediaJalan").addEventListener("click", () => {
+  const potret = potretBersihMedia;
+  potretBersihMedia = null;
+  $("bersihkanMediaDlg").close();
+  if (!potret) return;
+  const idBintang = new Set(loadStarred().map((x) => x.id));
+  const semat = loadPinned();
+  const idSemat = semat ? semat.id : null;
+  const tomb = loadMediaDibersihkan();
+  const byteTombSebelum = byteTeksPenyimpanan(JSON.stringify([...tomb]));
+  let dibersihkan = 0, bebas = 0;
+  for (const id of potret.sasaran) {
+    const m = messages.get(id);
+    if (!m || !jenisMediaPesan(m) || m.sekaliLihat) continue;
+    if (alasanMediaDilindungi(m, idBintang, idSemat)) continue;
+    const sebelum = byteTeksPenyimpanan(JSON.stringify(m));
+    if (m.imgId && photoCache.has(m.imgId)) {
+      try { URL.revokeObjectURL(photoCache.get(m.imgId)); } catch {}
+      photoCache.delete(m.imgId);
+    }
+    const hasil = bersihkanMediaPesan(m);
+    messages.set(id, hasil);
+    tomb.add(id);
+    bebas += sebelum - byteTeksPenyimpanan(JSON.stringify(hasil));
+    dibersihkan++;
+  }
+  if (!dibersihkan) { renderPenyimpananLokal(); toast("tidak ada media yang dibersihkan"); return; }
+  saveMediaDibersihkan(tomb);
+  bebas -= byteTeksPenyimpanan(JSON.stringify([...tomb].slice(-1000))) - byteTombSebelum;
+  persist(); render(); renderPenyimpananLokal();
+  toast(dibersihkan + " media dibersihkan, " +
+    formatUkuranPenyimpanan(Math.max(0, bebas)) + " dibebaskan di perangkat ini");
+});
 $("clearBtn").addEventListener("click", () => {
   const nJadwal = loadJadwal().length;
   if (!confirm("Hapus riwayat chat di perangkat ini? Di perangkat dia tetap ada." +
     (nJadwal ? " " + nJadwal + " pesan terjadwal ikut batal dan tidak akan dikirim." : ""))) return;
   localStorage.setItem("duan:cleared:" + roomId, String(Date.now()));
   messages.clear(); localStorage.removeItem(storeKey());
-  localStorage.removeItem(starredKey()); localStorage.removeItem(pinnedKey()); localStorage.removeItem(remindersKey()); try { localStorage.removeItem(capDibacaKey()); } catch {} try { localStorage.removeItem(jadwalKey()); } catch {} renderJadwal(); try { localStorage.removeItem(terhapusKey()); localStorage.removeItem(hapusLokalKey()); } catch {} clearAllDrafts();
+  localStorage.removeItem(starredKey()); localStorage.removeItem(pinnedKey()); localStorage.removeItem(remindersKey()); try { localStorage.removeItem(capDibacaKey()); } catch {} try { localStorage.removeItem(jadwalKey()); } catch {} renderJadwal(); try { localStorage.removeItem(terhapusKey()); localStorage.removeItem(hapusLokalKey()); localStorage.removeItem(mediaDibersihkanKey()); } catch {} clearAllDrafts();
   try { localStorage.removeItem(belumKey()); } catch {} renderBelum();
   // nama panggilan lokal ikut terhapus bareng riwayat (Fulla)
   try { localStorage.removeItem(kunciNamaPanggilan(roomId)); } catch {}
@@ -5253,6 +5502,7 @@ function canDeleteForAll(m) {
 }
 function terapkanHapus(m) {
   m.deleted = true;
+  m.mediaDibersihkan = undefined;
   m.text = ""; m.imgId = undefined; m.sticker = undefined;
   m.stickerPhoto = undefined; m.voice = undefined;
   m.fileName = undefined; m.quote = undefined; m.reactions = undefined;
@@ -5440,7 +5690,7 @@ $("actReply").addEventListener("click", () => {
     // kutipan ikut terkirim ke pasangan: nama di muatan harus
     // nama asli, nama panggilan lokal tidak boleh bocor
     name: actionMsg.from === clientId ? myName : namaAsliPasangan(),
-    text: (actionMsg.sekaliLihat ? "Foto sekali lihat" : (kontakSah(actionMsg.kontak) ? "Kontak" : (lokasiSah(actionMsg.lokasi) ? "Lokasi" : (actionMsg.text || (actionMsg.voice ? "voice note" : actionMsg.imgId ? "foto" : "stiker"))))).slice(0, 120),
+    text: (actionMsg.mediaDibersihkan ? (actionMsg.text || "Media dibersihkan") : (actionMsg.sekaliLihat ? "Foto sekali lihat" : (kontakSah(actionMsg.kontak) ? "Kontak" : (lokasiSah(actionMsg.lokasi) ? "Lokasi" : (actionMsg.text || (actionMsg.voice ? "voice note" : actionMsg.imgId ? "foto" : "stiker")))))).slice(0, 120),
   };
   $("replyText").textContent = "balas " +
     (actionMsg.from === clientId ? myName : partnerLabel()) + ": " + replyingTo.text;
@@ -6216,7 +6466,9 @@ function galeriEntri() {
     const pengirim = m.from === clientId ? myName : partnerLabel();
     const kapan = fmtDay(m.ts) + " " + fmtTime(m.ts);
     const ukuran = m.fileSize ? " · " + Math.max(1, Math.round(m.fileSize / 1024)) + " KB" : "";
-    if (m.fileName && String(m.imgType || "").startsWith("video/")) {
+    if (m.mediaDibersihkan) {
+      // penanda media dibersihkan bukan media, tidak masuk galeri
+    } else if (m.fileName && String(m.imgType || "").startsWith("video/")) {
       out.push({ id: m.id, jenis: "video", label: "Video " + m.fileName + ukuran, pengirim, kapan });
     } else if (m.fileName) {
       out.push({ id: m.id, jenis: "berkas", label: "Berkas " + m.fileName + ukuran, pengirim, kapan });
@@ -6488,7 +6740,7 @@ function runSearch() {
   }
   const hits = [];
   for (const m of messages.values()) {
-    const hay0 = m.sekaliLihat ? "foto sekali lihat" : (!m.deleted && kontakSah(m.kontak) ? "kontak " + kontakSah(m.kontak).nama : (!m.deleted && lokasiSah(m.lokasi) ? "lokasi" : (m.text || (m.voice ? "voice note" : m.imgId ? "foto" : m.sticker ? "stiker" : ""))));
+    const hay0 = m.mediaDibersihkan ? ((m.text ? m.text + " " : "") + "media dibersihkan") : (m.sekaliLihat ? "foto sekali lihat" : (!m.deleted && kontakSah(m.kontak) ? "kontak " + kontakSah(m.kontak).nama : (!m.deleted && lokasiSah(m.lokasi) ? "lokasi" : (m.text || (m.voice ? "voice note" : m.imgId ? "foto" : m.sticker ? "stiker" : "")))));
     const hay = labelTeruskan(m) && m.text && !m.deleted && !lokasiSah(m.lokasi) && !kontakSah(m.kontak) ? labelTeruskan(m) + ": " + hay0 : hay0;
     if (!hay) continue;
     const f = foldText(hay);
@@ -7092,6 +7344,7 @@ function pinKunci() {
   try { if ($("jajakDlg").open) $("jajakDlg").close(); bersihkanDialogJajak(); } catch {}
   try { if ($("kontakDlg").open) $("kontakDlg").close(); bersihkanDialogKontak(); } catch {}
   try { if ($("mediaDlg").open) $("mediaDlg").close(); } catch {}
+  try { if ($("bersihkanMediaDlg").open) $("bersihkanMediaDlg").close(); } catch {}
   try { if ($("infoDlg").open) $("infoDlg").close(); $("infoIsi").replaceChildren(); } catch {}
   try { if ($("balasanCepatDlg").open) $("balasanCepatDlg").close(); $("balasanCepatList").replaceChildren(); $("balasanCepatInput").value = ""; $("balasanCepatForm").hidden = true; } catch {}
   document.body.classList.add("terkunci");
