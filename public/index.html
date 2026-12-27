@@ -292,7 +292,7 @@ dialog::backdrop{background:rgba(30,18,14,.5)}
 dialog h2{margin:0 0 16px;font-size:1.6rem}
 dialog .stack{display:grid;gap:11px}
 dialog label{font-weight:650;display:block;margin-bottom:6px}
-dialog input{width:100%;min-height:50px;border:1.5px solid var(--line);border-radius:14px;
+dialog input,dialog textarea{width:100%;min-height:50px;border:1.5px solid var(--line);border-radius:14px;
   background:var(--surface2);padding:11px 14px}
 dialog .note{color:var(--muted);font-size:.9rem;margin:4px 0}
 .toast{
@@ -967,6 +967,30 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
   </div>
 </dialog>
 
+<dialog id="balasanCepatDlg" class="page" aria-labelledby="balasanCepatTitle">
+  <div class="pagehead">
+    <button type="button" class="backbtn" data-back="balasanCepatDlg" aria-label="Tutup daftar balasan cepat">←</button>
+    <h2 id="balasanCepatTitle">balasan cepat</h2>
+  </div>
+  <div class="pagebody">
+    <p class="note">Ketuk untuk memasukkan ke kolom ketik. Pesan tidak langsung terkirim.</p>
+    <p class="note">Template cuma tersimpan di perangkat ini, tanpa AI, tidak ke server dan tidak ke pasangan. Maksimal 20 template, masing-masing maksimal 500 karakter. Menghapus riwayat perangkat ini tidak menghapus template; menghapus template tidak mengubah pesan yang sudah terkirim.</p>
+    <div id="balasanCepatList" style="display:grid;gap:6px"></div>
+    <div id="balasanCepatForm" hidden>
+      <label for="balasanCepatInput">Template baru, maksimal 500 karakter</label>
+      <textarea id="balasanCepatInput" rows="3" autocomplete="off" placeholder="misal: sudah sampai, nanti aku kabari lagi"></textarea>
+      <p class="note"><span id="balasanCepatCount">0/500</span></p>
+      <p class="note" id="balasanCepatError" role="alert"></p>
+      <div style="display:flex;gap:6px">
+        <button type="button" class="btn" id="balasanCepatSave" style="flex:1">Simpan</button>
+        <button type="button" class="btn ghost" id="balasanCepatCancel" style="flex:1">Batal</button>
+      </div>
+    </div>
+    <button type="button" class="btn ghost" id="balasanCepatAdd">Tambah balasan cepat</button>
+    <button type="button" class="btn ghost danger" id="balasanCepatClearAll" hidden>Hapus semua balasan cepat</button>
+  </div>
+</dialog>
+
 <div class="pinlock" id="pinLock" hidden role="dialog" aria-modal="true" aria-labelledby="pinLockTitle">
   <div class="kartu">
     <h2 id="pinLockTitle">terkunci</h2>
@@ -1019,6 +1043,8 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <p class="note">Pesan terjadwal cuma tersimpan di perangkat ini, tanpa AI, tidak ke server. Pasanganmu belum melihat apa pun. Pesan ini baru dicoba dikirim dari perangkat ini saat waktunya tiba, dan halaman ini harus terbuka. Kalau halaman tertutup, pesan tidak akan terkirim sendiri; pesan dikirim saat halaman dibuka lagi. Maksimal 20 pesan teks terjadwal per ruangan, foto tidak bisa dijadwalkan. Ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <button class="btn ghost" id="starredBtn">Pesan berbintang</button>
     <p class="note">Tekan lama pesan lalu pilih Beri bintang buat menyimpan pesan penting. Daftarnya cuma di perangkat ini, tidak terkirim ke dia, dan ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
+    <button class="btn ghost" id="balasanCepatBtn">Balasan cepat</button>
+    <p class="note">Template teks yang sering kamu pakai, cuma tersimpan di perangkat ini, tanpa AI, tidak ke server dan tidak ke pasangan. Ketuk template buat memasukkannya ke kolom ketik; pesan tidak langsung terkirim. Menghapus riwayat perangkat ini tidak menghapus template.</p>
     <button class="btn ghost" id="exportChatBtn">Ekspor riwayat chat (.txt)</button>
     <p class="note">Ekspor dibuat di perangkat ini dari riwayat yang tersimpan di sini (maksimal 500 pesan terakhir). File hasilnya teks biasa dan tidak terenkripsi, jadi simpan baik-baik dan jangan dibagikan sembarangan. Foto, stiker, dan suara ditulis sebagai penanda, bukan ikut di file.</p>
     <button class="btn ghost" id="backupLinkBtn">Unduh cadangan link ruangan</button>
@@ -1251,6 +1277,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
   <button type="button" class="menuitem" id="menuArsip"><span class="mi">🗄</span><span id="menuArsipLabel">Arsipkan ruangan ini</span></button>
   <button type="button" class="menuitem" id="menuBelum" aria-label="Tandai ruangan ini belum dibaca"><span class="mi">●</span><span id="menuBelumLabel">Tandai belum dibaca</span></button>
   <button type="button" class="menuitem" id="menuGaleri" aria-label="Buka galeri media ruangan ini"><span class="mi"><svg><use href="#i-foto"/></svg></span><span>Galeri media</span></button>
+  <button type="button" class="menuitem" id="menuBalasanCepat" aria-label="Buka balasan cepat"><span class="mi">⚡</span><span>Balasan cepat</span></button>
   <button type="button" class="menuitem" id="menuSettings"><span class="mi"><svg><use href="#i-gear"/></svg></span><span>Pengaturan</span></button>
   <button type="button" class="menuitem" id="menuRefresh"><span class="mi"><svg><use href="#i-refresh"/></svg></span><span>Refresh halaman</span></button>
   <button type="button" class="menuitem" id="menuGrupAi"><span class="mi"><svg><use href="#i-spark"/></svg></span><span>Grup bertiga</span></button>
@@ -3658,7 +3685,8 @@ $("clearBtn").addEventListener("click", () => {
   messages.clear(); localStorage.removeItem(storeKey());
   localStorage.removeItem(starredKey()); localStorage.removeItem(pinnedKey()); localStorage.removeItem(remindersKey()); try { localStorage.removeItem(jadwalKey()); } catch {} renderJadwal(); try { localStorage.removeItem(terhapusKey()); localStorage.removeItem(hapusLokalKey()); } catch {} clearAllDrafts();
   try { localStorage.removeItem(belumKey()); } catch {} renderBelum();
-  // pengaturan bisu (bisuKey) sengaja tidak dihapus: bukan isi chat
+  // pengaturan bisu (bisuKey) dan balasan cepat (duan:balasanCepat)
+  // sengaja tidak dihapus: bukan isi chat, template perangkat ini
   input.value = ""; autogrow(); render(false);
   toast("riwayat di perangkat ini dihapus. di perangkat dia tetap ada");
   $("settings").close();
@@ -4792,6 +4820,174 @@ $("menuGaleri").addEventListener("click", () => {
   renderGaleri();
   $("galeriDlg").showModal();
 });
+/* ---------- balasan cepat, lokal di perangkat ini saja ----------
+   Template teks buatan sendiri (Thor/Lodurr), tanpa AI,
+   tidak ke server/pasangan. Satu teks per template tanpa
+   judul terpisah. Maks 20 template, maks 500 karakter,
+   kunci duan:balasanCepat (array string). Data rusak:
+   entri tidak valid dilewati saat baca, tidak ditimpa
+   diam-diam. Ketuk template menyisipkan di posisi kursor
+   kolom ketik dan tidak mengirim apa pun. Hapus riwayat
+   perangkat tidak menghapus template. */
+const BALASAN_CEPAT_KEY = "duan:balasanCepat";
+const BALASAN_CEPAT_MAKS = 20, BALASAN_CEPAT_PANJANG = 500;
+function parseBalasanCepat(raw) {
+  let v;
+  try { v = JSON.parse(raw || "null"); } catch { return []; }
+  if (!Array.isArray(v)) return [];
+  const out = [];
+  for (const x of v) {
+    if (typeof x !== "string") continue;
+    const t = x.trim();
+    if (!t || t.length > BALASAN_CEPAT_PANJANG) continue;
+    if (out.includes(t)) continue;
+    out.push(t);
+    if (out.length >= BALASAN_CEPAT_MAKS) break;
+  }
+  return out;
+}
+function loadBalasanCepat() {
+  let raw = null;
+  try { raw = localStorage.getItem(BALASAN_CEPAT_KEY); } catch {}
+  return parseBalasanCepat(raw);
+}
+function saveBalasanCepat(arr) {
+  try {
+    localStorage.setItem(BALASAN_CEPAT_KEY,
+      JSON.stringify(arr.slice(0, BALASAN_CEPAT_MAKS)));
+    return true;
+  } catch { return false; }
+}
+function validasiBalasanCepat(teks, arr) {
+  const t = String(teks ?? "").trim();
+  if (!t) return { ok: false, pesan: "Template tidak boleh kosong." };
+  if (t.length > BALASAN_CEPAT_PANJANG)
+    return { ok: false, pesan: "Template kepanjangan: " + t.length +
+      " dari maksimal 500 karakter. Pendekkan dulu, tidak dipotong otomatis." };
+  if (arr.includes(t))
+    return { ok: false, pesan: "Template yang sama sudah ada." };
+  if (arr.length >= BALASAN_CEPAT_MAKS)
+    return { ok: false, pesan: "Balasan cepat sudah 20, hapus yang lama dulu." };
+  return { ok: true, teks: t };
+}
+function sisipBalasanCepat(nilai, awal, akhir, template, maks = 4000) {
+  const a = Math.max(0, Math.min(awal ?? nilai.length, nilai.length));
+  const b = Math.max(a, Math.min(akhir ?? a, nilai.length));
+  const hasil = nilai.slice(0, a) + template + nilai.slice(b);
+  if (hasil.length > maks)
+    return { ok: false, pesan: "Hasilnya kepanjangan buat kolom ketik (maksimal 4000 karakter), template tidak dimasukkan." };
+  return { ok: true, nilai: hasil, kursor: a + template.length };
+}
+function cuplikanBalasan(t) {
+  const r = t.replace(/\s+/g, " ");
+  return r.length > 60 ? r.slice(0, 60) + "…" : r;
+}
+function pakaiBalasanCepat(t) {
+  const r = sisipBalasanCepat(input.value, input.selectionStart,
+    input.selectionEnd, t, 4000);
+  if (!r.ok) { toast(r.pesan); return; }
+  input.value = r.nilai;
+  $("balasanCepatDlg").close();
+  input.focus();
+  try { input.setSelectionRange(r.kursor, r.kursor); } catch {}
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+function renderBalasanCepat() {
+  const box = $("balasanCepatList"); box.replaceChildren();
+  const arr = loadBalasanCepat();
+  $("balasanCepatClearAll").hidden = !arr.length;
+  if (!arr.length) {
+    const d = document.createElement("p"); d.className = "note";
+    d.textContent = "Belum ada balasan cepat. Tambahkan teks yang sering kamu kirim, misalnya kabar sudah sampai atau lagi di jalan, lalu ketuk buat memasukkannya ke kolom ketik.";
+    box.append(d); return;
+  }
+  for (const t of arr) {
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:6px;align-items:stretch";
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "menuitem";
+    b.style.cssText = "flex:1;text-align:left";
+    b.setAttribute("aria-label",
+      "Masukkan balasan cepat " + cuplikanBalasan(t) + " ke kolom ketik");
+    const tx = document.createElement("span");
+    tx.textContent = t;
+    b.append(tx);
+    b.addEventListener("click", () => pakaiBalasanCepat(t));
+    const del = document.createElement("button");
+    del.type = "button"; del.className = "btn ghost";
+    del.textContent = "Hapus";
+    del.setAttribute("aria-label", "Hapus balasan cepat " + cuplikanBalasan(t));
+    del.addEventListener("click", () => {
+      if (!confirm('Hapus balasan cepat "' + cuplikanBalasan(t) +
+        '" dari perangkat ini? Pesan yang sudah terkirim tidak berubah.')) return;
+      if (!saveBalasanCepat(loadBalasanCepat().filter((y) => y !== t))) {
+        toast("balasan cepat tidak terhapus di perangkat ini"); return;
+      }
+      renderBalasanCepat();
+      toast("balasan cepat dihapus dari perangkat ini");
+    });
+    row.append(b, del);
+    box.append(row);
+  }
+}
+function segarkanFormBalasanCepat() {
+  $("balasanCepatCount").textContent =
+    $("balasanCepatInput").value.trim().length + "/500";
+}
+function tutupFormBalasanCepat() {
+  $("balasanCepatForm").hidden = true;
+  $("balasanCepatInput").value = "";
+  $("balasanCepatError").textContent = "";
+  segarkanFormBalasanCepat();
+}
+function bukaBalasanCepat() {
+  tutupFormBalasanCepat();
+  renderBalasanCepat();
+  $("balasanCepatDlg").showModal();
+}
+$("balasanCepatBtn").addEventListener("click", () => {
+  $("settings").close(); bukaBalasanCepat();
+});
+$("menuBalasanCepat").addEventListener("click", () => {
+  $("menuDlg").close(); bukaBalasanCepat();
+});
+$("balasanCepatAdd").addEventListener("click", () => {
+  if (loadBalasanCepat().length >= BALASAN_CEPAT_MAKS) {
+    toast("balasan cepat sudah 20, hapus yang lama dulu"); return;
+  }
+  tutupFormBalasanCepat();
+  $("balasanCepatForm").hidden = false;
+  setTimeout(() => $("balasanCepatInput").focus(), 60);
+});
+$("balasanCepatInput").addEventListener("input", () => {
+  segarkanFormBalasanCepat();
+  $("balasanCepatError").textContent = "";
+});
+$("balasanCepatCancel").addEventListener("click", tutupFormBalasanCepat);
+$("balasanCepatSave").addEventListener("click", () => {
+  const arr = loadBalasanCepat();
+  const v = validasiBalasanCepat($("balasanCepatInput").value, arr);
+  if (!v.ok) { $("balasanCepatError").textContent = v.pesan; return; }
+  if (!saveBalasanCepat([...arr, v.teks])) {
+    $("balasanCepatError").textContent =
+      "Template tidak tersimpan di perangkat ini. Coba lagi.";
+    return;
+  }
+  tutupFormBalasanCepat();
+  renderBalasanCepat();
+  toast("balasan cepat tersimpan di perangkat ini");
+});
+$("balasanCepatClearAll").addEventListener("click", () => {
+  if (!loadBalasanCepat().length) { toast("belum ada balasan cepat"); return; }
+  if (!confirm("Hapus semua balasan cepat di perangkat ini? " +
+    "Pesan yang sudah terkirim tidak berubah.")) return;
+  if (!saveBalasanCepat([])) {
+    toast("balasan cepat tidak terhapus di perangkat ini"); return;
+  }
+  tutupFormBalasanCepat();
+  renderBalasanCepat();
+  toast("semua balasan cepat dihapus dari perangkat ini");
+});
 $("searchBtn").addEventListener("click", () => {
   $("searchDlg").showModal();
   $("searchInput").value = ""; $("searchResults").replaceChildren();
@@ -5409,6 +5605,9 @@ function pinKunci() {
   // Galeri media ikut tertutup total saat PIN mengunci
   // (Hermes): daftar dikosongkan, tidak ada nama berkas bocor.
   try { if ($("galeriDlg").open) $("galeriDlg").close(); $("galeriList").replaceChildren(); } catch {}
+  // Balasan cepat ikut tertutup total saat PIN mengunci:
+  // daftar dikosongkan dan form tambah dibersihkan.
+  try { if ($("balasanCepatDlg").open) $("balasanCepatDlg").close(); $("balasanCepatList").replaceChildren(); $("balasanCepatInput").value = ""; $("balasanCepatForm").hidden = true; } catch {}
   document.body.classList.add("terkunci");
   pinTampil("terkunci", "Masukkan PIN buat membuka chat di perangkat ini.", "Buka", false);
 }
