@@ -409,13 +409,15 @@ button{touch-action:manipulation}
 .pollbar{display:block;height:7px;border-radius:99px;background:var(--surface2);margin-top:7px;overflow:hidden}
 .pollbar i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .25s}
 .pollfoot{margin-top:9px;font-size:.82rem;opacity:.85}
-.lokasibubble{min-width:min(74vw,340px);white-space:normal}
-.lokasihead{display:flex;align-items:center;gap:7px;font-size:.8rem;font-weight:700;opacity:.85}
+.lokasibubble,.kontakbubble{min-width:min(74vw,340px);white-space:normal}
+.lokasihead,.kontakhead{display:flex;align-items:center;gap:7px;font-size:.8rem;font-weight:700;opacity:.85}
+.kontaknama{font-weight:750;margin-top:4px;overflow-wrap:anywhere}
+.kontakdetail{overflow-wrap:anywhere;margin-top:2px}
 .lokasihead svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .lokasikoord{font-weight:750;margin-top:4px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .lokasiakurasi{font-size:.85rem;opacity:.85;margin-top:2px}
-.lokasiaksi{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
-.lokasiaksi button,.lokasiaksi a{border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 12px;cursor:pointer;font:inherit;font-size:.88rem;font-weight:650;text-decoration:none}
+.lokasiaksi,.kontakaksi{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.lokasiaksi button,.lokasiaksi a,.kontakaksi button{border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 12px;cursor:pointer;font:inherit;font-size:.88rem;font-weight:650;text-decoration:none}
 .lokasinote{margin-top:9px;font-size:.82rem;opacity:.85}
 .jajakrow{display:flex;gap:7px;align-items:center;margin-top:7px}
 .jajakrow input{flex:1;min-width:0}
@@ -1231,6 +1233,29 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
   </div>
 </dialog>
 
+<dialog id="kontakDlg" aria-labelledby="kontakTitle">
+  <h2 id="kontakTitle">kirim kontak</h2>
+  <p class="note">Ketik sendiri di sini. Duan tidak membaca buku alamat perangkatmu. Kontak ini terkirim terenkripsi ke pasanganmu seperti pesan lain, tanpa AI.</p>
+  <div class="stack" style="margin-top:14px">
+    <div>
+      <label for="kontakNama">Nama, wajib</label>
+      <input id="kontakNama" maxlength="80" autocomplete="off" aria-describedby="kontakError" placeholder="misal: Budi">
+    </div>
+    <div>
+      <label for="kontakNomor">Nomor telepon, opsional</label>
+      <input id="kontakNomor" type="tel" inputmode="tel" maxlength="32" autocomplete="off" aria-describedby="kontakError" placeholder="misal: +62 812-3456-7890">
+    </div>
+    <div>
+      <label for="kontakEmail">Email, opsional</label>
+      <input id="kontakEmail" type="email" inputmode="email" maxlength="120" autocomplete="off" aria-describedby="kontakError" placeholder="misal: budi@contoh.id">
+    </div>
+    <p class="note">Isi nomor telepon atau email, salah satu saja cukup. Boleh dua-duanya.</p>
+    <p class="note" id="kontakError" role="alert" aria-live="polite"></p>
+    <button type="button" class="btn" id="kontakSend">Kirim kontak</button>
+    <button type="button" class="btn ghost" id="kontakClose">Batal</button>
+  </div>
+</dialog>
+
 <dialog id="bisuDlg" aria-label="Bisukan notifikasi">
   <h2>bisukan notifikasi</h2>
   <p class="note">Bisukan notifikasi ruangan ini di perangkat ini saja. Pesan tetap masuk, tetapi ruangan ini tidak berbunyi atau bergetar selama dibisukan. Panggilan masuk tetap berdering, dan pengingat yang kamu buat sendiri tetap tampil. Tidak terkirim ke pasangan atau server. Notifikasi push saat halaman tertutup belum ikut dibisukan.</p>
@@ -1286,6 +1311,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button type="button" id="pilihLokasi"><span class="pill" style="color:#059669"><svg><use href="#i-lokasi"/></svg></span>Lokasi</button>
     <button type="button" id="pilihStiker"><span class="pill" style="color:#d97706"><svg><use href="#i-spark"/></svg></span>Stiker</button>
     <button type="button" id="pilihJajak" aria-label="Buat jajak pendapat"><span class="pill" style="font-size:26px" aria-hidden="true">📊</span>Jajak</button>
+    <button type="button" id="pilihKontak" aria-label="Kirim kontak"><span class="pill" style="font-size:26px" aria-hidden="true">👤</span>Kontak</button>
   </div>
 </dialog>
 <dialog id="cameraDlg" aria-label="Kamera">
@@ -1679,7 +1705,7 @@ function labelTeruskan(m) {
   return n >= 2 ? "Diteruskan berkali-kali" : n === 1 ? "Diteruskan" : "";
 }
 function bisaTeruskan(m) {
-  return !!m && !m.deleted && !m.sekaliLihat && !m.system && !!m.text && !m.poll && !lokasiSah(m.lokasi) &&
+  return !!m && !m.deleted && !m.sekaliLihat && !m.system && !!m.text && !m.poll && !lokasiSah(m.lokasi) && !kontakSah(m.kontak) &&
     !m.imgId && !m.sticker && !m.voice && !m.fileName &&
     m.status !== "antre" && m.status !== "mengirim" &&
     !loadHapusLokal().has(m.id);
@@ -1693,9 +1719,11 @@ function barisEkspor(m) {
   const isi = [];
   if (m.deleted) isi.push("[pesan dihapus]");
   else if (m.quote && m.quote.text) isi.push("(membalas: " + String(m.quote.text).replace(/\s+/g, " ").slice(0, 80) + ")");
-  if (!m.deleted && labelTeruskan(m) && !lokasiSah(m.lokasi)) isi.push("(" + labelTeruskan(m).toLowerCase() + ")");
-  // lokasi diekspor sebagai penanda saja, tanpa koordinat
-  if (!m.deleted && lokasiSah(m.lokasi)) isi.push("[lokasi]");
+  if (!m.deleted && labelTeruskan(m) && !lokasiSah(m.lokasi) && !kontakSah(m.kontak)) isi.push("(" + labelTeruskan(m).toLowerCase() + ")");
+  // kontak dan lokasi diekspor sebagai penanda saja,
+  // tanpa nomor, email, atau koordinat
+  if (!m.deleted && kontakSah(m.kontak)) isi.push("[kontak]");
+  else if (!m.deleted && lokasiSah(m.lokasi)) isi.push("[lokasi]");
   else if (!m.deleted && m.text) isi.push(m.text);
   if (!m.deleted && m.sekaliLihat) isi.push(m.sekaliLihatDibuka ? "[foto sekali lihat sudah dibuka]" : "[foto sekali lihat]");
   else if (!m.deleted && m.imgId && !m.sticker) isi.push("[foto" + (m.fileSize ? " " + Math.max(1, Math.round(m.fileSize / 1024)) + " KB" : "") + "]");
@@ -1724,7 +1752,7 @@ function exportChat() {
     "Riwayat chat Duan",
     "Diekspor " + new Date().toLocaleString("id-ID") + " dari perangkat ini (UTF-8, jam lokal UTC" +
       (-new Date().getTimezoneOffset() >= 0 ? "+" : "") + (-new Date().getTimezoneOffset() / 60) + ").",
-    "Foto, stiker, dan suara ditulis sebagai penanda; file medianya tidak ikut diekspor. Lokasi ditulis [lokasi] tanpa koordinat.",
+    "Foto, stiker, dan suara ditulis sebagai penanda; file medianya tidak ikut diekspor. Lokasi ditulis [lokasi] tanpa koordinat, kontak ditulis [kontak] tanpa nomor dan email.",
     "File ini teks biasa dan tidak terenkripsi. Simpan baik-baik.",
     "",
     ...arr.map(barisEkspor),
@@ -2079,6 +2107,169 @@ function buatGelembungLokasi(m) {
   return b;
 }
 
+/* ---------- gelembung kontak ---------- */
+// Kontrak Saga 27 Des 20.01: kontak diketik manual di dialog,
+// Duan tidak membaca buku alamat perangkat. Muatan terstruktur
+// ikut di dalam pesan terenkripsi ujung ke ujung (pola lokasi/
+// poll), teks cadangan buat pasangan versi lama memuat nama,
+// nomor, dan email di pesan terenkripsi yang sama. Kontak
+// tidak bisa sekali lihat, diedit, atau diteruskan, tidak ikut
+// galeri media, pencarian hanya mengenal kata "kontak" dan
+// namanya tanpa nomor/email, ekspor menulis "[kontak]" saja,
+// kutipan dan cuplikan cuma "Kontak", dan notifikasi generik
+// tanpa nama, nomor, atau email. Ikut terhapus bareng riwayat
+// perangkat, hapus untuk semua, dan pesan sementara. Muatan
+// rusak tampil sebagai teks biasa tanpa gelembung kontak.
+// Tanpa AI sama sekali.
+function bersihKontak(v) {
+  return typeof v === "string"
+    ? v.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim()
+    : null;
+}
+function kontakSah(kontak) {
+  if (!kontak || typeof kontak !== "object" || Array.isArray(kontak)) return null;
+  const nama = bersihKontak(kontak.nama);
+  if (!nama || nama.length > 80) return null;
+  const nomor = kontak.nomor === undefined || kontak.nomor === null
+    ? "" : bersihKontak(kontak.nomor);
+  const email = kontak.email === undefined || kontak.email === null
+    ? "" : bersihKontak(kontak.email);
+  if (nomor === null || email === null) return null;
+  if (!nomor && !email) return null;
+  if (nomor && (nomor.length > 32 || !/^\+?[0-9(][0-9 \-()]*$/.test(nomor) ||
+      nomor.replace(/[^0-9]/g, "").length < 3)) return null;
+  if (email && (email.length > 120 ||
+      !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(email))) return null;
+  const hasil = { nama };
+  if (nomor) hasil.nomor = nomor;
+  if (email) hasil.email = email;
+  return hasil;
+}
+function teksCadanganKontak(kontak) {
+  const k = kontakSah(kontak);
+  return "👤 Kontak: " + [k.nama, k.nomor, k.email].filter(Boolean).join(" — ") +
+    ". Perbarui Duan untuk melihat tombol salin.";
+}
+function validasiKontak(nama, nomor, email) {
+  const n = bersihKontak(nama) || "";
+  const t = bersihKontak(nomor) || "";
+  const e = bersihKontak(email) || "";
+  if (!n) return { ok: false, kolom: "kontakNama",
+    pesan: "Isi nama kontak dulu ya, kontak belum terkirim." };
+  if (n.length > 80) return { ok: false, kolom: "kontakNama",
+    pesan: "Nama kepanjangan: " + n.length + " dari maksimal 80 karakter. Kontak belum terkirim." };
+  if (!t && !e) return { ok: false, kolom: "kontakNomor",
+    pesan: "Isi nomor telepon atau email, salah satu saja cukup." };
+  if (t && (t.length > 32 || !/^\+?[0-9(][0-9 \-()]*$/.test(t) ||
+      t.replace(/[^0-9]/g, "").length < 3))
+    return { ok: false, kolom: "kontakNomor",
+      pesan: "Nomor telepon tampaknya tidak lengkap. Periksa lagi, kontak belum terkirim." };
+  if (e && (e.length > 120 ||
+      !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(e)))
+    return { ok: false, kolom: "kontakEmail",
+      pesan: "Email tampaknya tidak lengkap. Periksa lagi, kontak belum terkirim." };
+  return { ok: true, kontak: kontakSah({ nama: n, nomor: t, email: e }) };
+}
+async function salinKontak(teks, label) {
+  try {
+    await navigator.clipboard.writeText(teks);
+    toast(label + " tersalin");
+    return;
+  } catch {}
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = teks; document.body.append(ta); ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    if (!ok) throw new Error("salin gagal");
+    toast(label + " tersalin");
+  } catch {
+    toast(label + " gagal disalin, salin manual dari gelembung kontak ya");
+  }
+}
+function buatGelembungKontak(m) {
+  const k = kontakSah(m.kontak);
+  const b = document.createElement("div");
+  b.className = "bubble kontakbubble";
+  b.setAttribute("role", "group");
+  b.setAttribute("aria-label",
+    (m.from === clientId ? "Kontak darimu: " : "Kontak dari pasanganmu: ") +
+    [k.nama, k.nomor ? "nomor " + k.nomor : "", k.email ? "email " + k.email : ""]
+      .filter(Boolean).join(", ") + ".");
+  const head = document.createElement("div"); head.className = "kontakhead";
+  head.textContent = "👤 Kontak";
+  const nama = document.createElement("div"); nama.className = "kontaknama";
+  nama.textContent = k.nama;
+  b.append(head, nama);
+  if (k.nomor) {
+    const d = document.createElement("div"); d.className = "kontakdetail";
+    d.textContent = k.nomor; b.append(d);
+  }
+  if (k.email) {
+    const d = document.createElement("div"); d.className = "kontakdetail";
+    d.textContent = k.email; b.append(d);
+  }
+  const aksi = document.createElement("div"); aksi.className = "kontakaksi";
+  if (k.nomor) {
+    const salin = document.createElement("button");
+    salin.type = "button"; salin.textContent = "Salin nomor";
+    salin.setAttribute("aria-label", "Salin nomor telepon " + k.nama);
+    salin.addEventListener("click", () => salinKontak(k.nomor, "Nomor"));
+    salin.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
+    aksi.append(salin);
+  }
+  if (k.email) {
+    const salin = document.createElement("button");
+    salin.type = "button"; salin.textContent = "Salin email";
+    salin.setAttribute("aria-label", "Salin email " + k.nama);
+    salin.addEventListener("click", () => salinKontak(k.email, "Email"));
+    salin.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
+    aksi.append(salin);
+  }
+  b.append(aksi);
+  return b;
+}
+/* dialog kirim kontak */
+function bersihkanDialogKontak() {
+  $("kontakNama").value = ""; $("kontakNomor").value = ""; $("kontakEmail").value = "";
+  $("kontakError").textContent = "";
+  for (const id of ["kontakNama", "kontakNomor", "kontakEmail"])
+    $(id).removeAttribute("aria-invalid");
+}
+function bukaKontak() {
+  if (!roomId) return;
+  if (editingMsg) { toast("selesaikan edit pesan dulu, baru kirim kontak"); return; }
+  bersihkanDialogKontak();
+  $("kontakDlg").showModal();
+  setTimeout(() => $("kontakNama").focus(), 60);
+}
+$("pilihKontak").addEventListener("click", () => { $("mediaDlg").close(); bukaKontak(); });
+for (const id of ["kontakNama", "kontakNomor", "kontakEmail"]) {
+  $(id).addEventListener("input", () => {
+    $("kontakError").textContent = "";
+    $(id).removeAttribute("aria-invalid");
+  });
+  $(id).addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); $("kontakSend").click(); }
+  });
+}
+$("kontakClose").addEventListener("click", () => $("kontakDlg").close());
+$("kontakSend").addEventListener("click", async () => {
+  const v = validasiKontak($("kontakNama").value, $("kontakNomor").value, $("kontakEmail").value);
+  if (!v.ok) {
+    $("kontakError").textContent = v.pesan;
+    for (const id of ["kontakNama", "kontakNomor", "kontakEmail"]) {
+      if (id === v.kolom) $(id).setAttribute("aria-invalid", "true");
+      else $(id).removeAttribute("aria-invalid");
+    }
+    $(v.kolom).focus();
+    return;
+  }
+  $("kontakDlg").close();
+  bersihkanDialogKontak();
+  await sendMessage({ text: teksCadanganKontak(v.kontak), kontak: v.kontak });
+});
+
 const storeKey = () => "duan:msgs:" + roomId;
 function persist() {
   const arr = [...messages.values()].sort((a,b) => a.ts-b.ts).slice(-500);
@@ -2095,9 +2286,10 @@ function restore() {
       // hapus untuk semua: penanda tetap tampil tanpa isi
       if (tombLokal.has(m.id)) continue;
       if (tombHapus.has(m.id) && !m.deleted) continue;
-      if (m.deleted) { m.text = ""; m.imgId = undefined; m.quote = undefined; m.forwarded = undefined; m.poll = undefined; m.pollVotes = undefined; m.lokasi = undefined; }
+      if (m.deleted) { m.text = ""; m.imgId = undefined; m.quote = undefined; m.forwarded = undefined; m.poll = undefined; m.pollVotes = undefined; m.lokasi = undefined; m.kontak = undefined; }
       else if (m.poll) { m.poll = pollSah(m.poll) || undefined; m.pollVotes = m.poll ? suaraNorm(m) : undefined; }
       if (!m.deleted && m.lokasi) m.lokasi = lokasiSah(m.lokasi) || undefined;
+      if (!m.deleted && m.kontak) m.kontak = kontakSah(m.kontak) || undefined;
       if (m.sekaliLihat && typeof loadSekaliLihatDibuka === "function" && loadSekaliLihatDibuka().has(m.id)) { m.sekaliLihatDibuka = true; m.imgId = undefined; }
       if (m.status === "mengirim") m.status = "antre";
       messages.set(m.id, m);
@@ -2139,8 +2331,8 @@ function saveStarred(arr) {
 }
 function isStarred(id) { return loadStarred().some((x) => x.id === id); }
 function starLabel(m) {
-  const isi = m.sekaliLihat ? "Foto sekali lihat" : (lokasiSah(m.lokasi) ? "Lokasi" : (m.text || (m.voice ? "voice note" : m.imgId ? "foto" : m.sticker ? "stiker" : "pesan")));
-  return ((labelTeruskan(m) && m.text && !lokasiSah(m.lokasi) ? labelTeruskan(m) + ": " : "") + isi).slice(0, 160);
+  const isi = m.sekaliLihat ? "Foto sekali lihat" : (kontakSah(m.kontak) ? "Kontak" : (lokasiSah(m.lokasi) ? "Lokasi" : (m.text || (m.voice ? "voice note" : m.imgId ? "foto" : m.sticker ? "stiker" : "pesan"))));
+  return ((labelTeruskan(m) && m.text && !lokasiSah(m.lokasi) && !kontakSah(m.kontak) ? labelTeruskan(m) + ": " : "") + isi).slice(0, 160);
 }
 function toggleStar(m) {
   const arr = loadStarred();
@@ -2629,7 +2821,7 @@ function render(keepScroll = true) {
   const sidik = arr.map((m) => m.id + ":" + (m.status || "") + ":" +
     (m.ts <= readUpTo ? "1" : "0") + ":" + JSON.stringify(m.reactions || []) + JSON.stringify(m.pollVotes || []) +
     ":" + (m.editedAt || 0) + ":" + (m.forwarded || 0) + ":" + (m.text || "").length +
-    ":" + JSON.stringify(m.lokasi || "") +
+    ":" + JSON.stringify(m.lokasi || "") + JSON.stringify(m.kontak || "") +
     (bintang.has(m.id) ? ":★" : "") + (pengingat.has(m.id) ? ":🔔" + pengingat.get(m.id) : "")).join("|") +
     "#" + renderLimit + "#" + partnerLabel() + "#belum:" + (tandaBelum ? tandaBelum.msgId || "-" : "");
   if (sidik === render.sidikTerakhir && inner.children.length) return;
@@ -2670,7 +2862,7 @@ function render(keepScroll = true) {
     const mine = m.from === clientId;
     const sig = [m.status || "", m.ts <= readUpTo ? "dibaca" : "",
       JSON.stringify(m.reactions || []) + JSON.stringify(m.pollVotes || []), bintang.has(m.id) ? "★" : "", pengingat.has(m.id) ? "🔔" + pengingat.get(m.id) : "",
-      m.editedAt || 0, m.forwarded || 0, (m.text || "").length, JSON.stringify(m.lokasi || ""), m.sekaliLihat ? (m.sekaliLihatDibuka ? "sl-dibuka" : "sl") : "",
+      m.editedAt || 0, m.forwarded || 0, (m.text || "").length, JSON.stringify(m.lokasi || ""), JSON.stringify(m.kontak || ""), m.sekaliLihat ? (m.sekaliLihatDibuka ? "sl-dibuka" : "sl") : "",
       prev && prev.from === m.from ? "sama" : "beda",
       partnerLabel()].join("|");
     const lama = barisLama.get(m.id);
@@ -2919,6 +3111,8 @@ function render(keepScroll = true) {
         cap.className = "bubble caption"; cap.textContent = m.text;
         row.append(cap);
       }
+    } else if (kontakSah(m.kontak)) {
+      row.append(buatGelembungKontak(m));
     } else if (lokasiSah(m.lokasi)) {
       row.append(buatGelembungLokasi(m));
     } else if (pollSah(m.poll)) {
@@ -3103,7 +3297,7 @@ async function flushQueue() {
   for (const m of messages.values()) {
     if (m.from === clientId && (m.status === "antre" || m.status === "mengirim")) {
       m.status = "mengirim";
-      const data = await seal({ kind:"chat", id:m.id, from:clientId, role:myRole, name:myName, text:m.text, ts:m.ts, imgId:m.imgId, w:m.w, h:m.h, sticker:m.sticker, imgType:m.imgType, stickerPhoto:m.stickerPhoto, voice:m.voice, dur:m.dur, quote:m.quote, fileName:m.fileName, fileSize:m.fileSize, sementara:m.sementara, sekaliLihat:m.sekaliLihat || undefined, forwarded:m.forwarded || undefined, poll:pollSah(m.poll) || undefined, lokasi:lokasiSah(m.lokasi) || undefined });
+      const data = await seal({ kind:"chat", id:m.id, from:clientId, role:myRole, name:myName, text:m.text, ts:m.ts, imgId:m.imgId, w:m.w, h:m.h, sticker:m.sticker, imgType:m.imgType, stickerPhoto:m.stickerPhoto, voice:m.voice, dur:m.dur, quote:m.quote, fileName:m.fileName, fileSize:m.fileSize, sementara:m.sementara, sekaliLihat:m.sekaliLihat || undefined, forwarded:m.forwarded || undefined, poll:pollSah(m.poll) || undefined, lokasi:lokasiSah(m.lokasi) || undefined, kontak:kontakSah(m.kontak) || undefined });
       if (wsOpen) ws.send(JSON.stringify({ type:"msg", id:m.id, ts:m.ts, from: clientId, role: myRole, fromName: myName,
         hint: m.voice ? "vn" : m.sticker ? "stiker" : m.imgId ? "foto" : "teks", data }));
       const paketChat = JSON.stringify({ id: m.id, ts: m.ts, data });
@@ -3146,7 +3340,7 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
       text: sudahDihapus ? "" : (lama && lama.editedAt ? lama.text : (obj.text || "")),
       editedAt: lama ? lama.editedAt : undefined,
       editSeq: lama ? lama.editSeq : undefined,
-      ts:obj.ts, status:"terkirim", imgId:(sudahDihapus || slDibuka) ? undefined : obj.imgId, sekaliLihat: (obj.sekaliLihat === true && !lokasiSah(obj.lokasi)) || undefined, sekaliLihatDibuka: slDibuka || undefined, w:obj.w, h:obj.h, sticker:sudahDihapus ? undefined : obj.sticker, imgType:obj.imgType, stickerPhoto:sudahDihapus ? undefined : obj.stickerPhoto, voice:sudahDihapus ? undefined : obj.voice, dur:obj.dur, quote:sudahDihapus ? undefined : obj.quote, fileName:sudahDihapus ? undefined : obj.fileName, fileSize:obj.fileSize, sementara:jangkaSah(obj.sementara) || undefined, forwarded:sudahDihapus ? undefined : (Number(obj.forwarded) >= 2 ? 2 : Number(obj.forwarded) === 1 ? 1 : undefined), poll:sudahDihapus ? undefined : (pollSah(obj.poll) || undefined), lokasi:sudahDihapus ? undefined : (lokasiSah(obj.lokasi) || undefined), pollVotes:sudahDihapus ? undefined : (lama ? lama.pollVotes : undefined), hilangPada:lama ? lama.hilangPada : undefined });
+      ts:obj.ts, status:"terkirim", imgId:(sudahDihapus || slDibuka) ? undefined : obj.imgId, sekaliLihat: (obj.sekaliLihat === true && !lokasiSah(obj.lokasi) && !kontakSah(obj.kontak)) || undefined, sekaliLihatDibuka: slDibuka || undefined, w:obj.w, h:obj.h, sticker:sudahDihapus ? undefined : obj.sticker, imgType:obj.imgType, stickerPhoto:sudahDihapus ? undefined : obj.stickerPhoto, voice:sudahDihapus ? undefined : obj.voice, dur:obj.dur, quote:sudahDihapus ? undefined : obj.quote, fileName:sudahDihapus ? undefined : obj.fileName, fileSize:obj.fileSize, sementara:jangkaSah(obj.sementara) || undefined, forwarded:sudahDihapus ? undefined : (Number(obj.forwarded) >= 2 ? 2 : Number(obj.forwarded) === 1 ? 1 : undefined), poll:sudahDihapus ? undefined : (pollSah(obj.poll) || undefined), lokasi:sudahDihapus ? undefined : (lokasiSah(obj.lokasi) || undefined), kontak:sudahDihapus ? undefined : (kontakSah(obj.kontak) || undefined), pollVotes:sudahDihapus ? undefined : (lama ? lama.pollVotes : undefined), hilangPada:lama ? lama.hilangPada : undefined });
     const tersimpanJajak = messages.get(obj.id);
     if (tersimpanJajak) tersimpanJajak.pollVotes = tersimpanJajak.poll ? suaraNorm(tersimpanJajak) : undefined;
     if (!punyaSaya) {
@@ -3165,7 +3359,7 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
       if (document.hidden) {
         unread++; document.title = "(" + unread + ") Duan";
         if (!bisu && "Notification" in window && Notification.permission === "granted") {
-          try { new Notification(partner.name || "dia", { body: pinAktif() ? "Ada pesan baru buatmu" : (lokasiSah(obj.lokasi) ? "mengirim lokasi" : obj.poll ? "mengirim jajak pendapat" : obj.sekaliLihat ? "mengirim foto sekali lihat" : Number(obj.forwarded) >= 1 ? "mengirim pesan diteruskan" : (obj.text || (obj.imgId ? "mengirim foto" : "mengirim stiker"))).slice(0,120) }); } catch {}
+          try { new Notification(partner.name || "dia", { body: pinAktif() ? "Ada pesan baru buatmu" : (kontakSah(obj.kontak) ? "mengirim kontak" : lokasiSah(obj.lokasi) ? "mengirim lokasi" : obj.poll ? "mengirim jajak pendapat" : obj.sekaliLihat ? "mengirim foto sekali lihat" : Number(obj.forwarded) >= 1 ? "mengirim pesan diteruskan" : (obj.text || (obj.imgId ? "mengirim foto" : "mengirim stiker"))).slice(0,120) }); } catch {}
         }
       } else sendRead();
     }
@@ -3210,7 +3404,7 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
     const target = messages.get(obj.msgId);
     const teksBaru = typeof obj.text === "string" ? obj.text.trim() : "";
     if (target && !target.deleted && obj.from === target.from && teksBaru && teksBaru.length <= 4000 &&
-        !target.imgId && !target.sticker && !target.voice && !target.poll && !lokasiSah(target.lokasi) &&
+        !target.imgId && !target.sticker && !target.voice && !target.poll && !lokasiSah(target.lokasi) && !kontakSah(target.kontak) &&
         Number(obj.editSeq) > (target.editSeq || 0) &&
         Number(obj.editedAt) > 0 &&
         Number(obj.editedAt) - target.ts <= 15 * 60 * 1000 + 60000) {
@@ -4110,7 +4304,7 @@ $("replyCancel").addEventListener("click", clearReply);
 const EDIT_BATAS_MS = 15 * 60 * 1000;
 function canEditMsg(m) {
   if (!m || m.deleted || m.from !== clientId || !m.text) return false;
-  if (m.imgId || m.sticker || m.voice || m.fileName || m.poll || lokasiSah(m.lokasi)) return false;
+  if (m.imgId || m.sticker || m.voice || m.fileName || m.poll || lokasiSah(m.lokasi) || kontakSah(m.kontak)) return false;
   if (m.status === "antre" || m.status === "mengirim") return true;
   return Date.now() - m.ts <= EDIT_BATAS_MS;
 }
@@ -4204,7 +4398,7 @@ function terapkanHapus(m) {
   m.text = ""; m.imgId = undefined; m.sticker = undefined;
   m.stickerPhoto = undefined; m.voice = undefined;
   m.fileName = undefined; m.quote = undefined; m.reactions = undefined;
-  m.forwarded = undefined; m.poll = undefined; m.pollVotes = undefined; m.lokasi = undefined;
+  m.forwarded = undefined; m.poll = undefined; m.pollVotes = undefined; m.lokasi = undefined; m.kontak = undefined;
   saveStarred(loadStarred().filter((x) => x.id !== m.id));
   const pin = loadPinned();
   if (pin && pin.id === m.id) { try { localStorage.removeItem(pinnedKey()); } catch {} }
@@ -4335,7 +4529,7 @@ function terapkanReaksi(m, from, emoji, seq) {
 }
 function openActions(m) {
   actionMsg = m;
-  $("actCopy").hidden = !m.text || !!lokasiSah(m.lokasi);
+  $("actCopy").hidden = !m.text || !!lokasiSah(m.lokasi) || !!kontakSah(m.kontak);
   $("actForward").hidden = !bisaTeruskan(m);
   $("actEdit").hidden = !canEditMsg(m);
   $("actDeleteAll").hidden = !canDeleteForAll(m);
@@ -4381,7 +4575,7 @@ $("actReply").addEventListener("click", () => {
   replyingTo = {
     id: actionMsg.id,
     name: actionMsg.from === clientId ? myName : partnerLabel(),
-    text: (actionMsg.sekaliLihat ? "Foto sekali lihat" : (lokasiSah(actionMsg.lokasi) ? "Lokasi" : (actionMsg.text || (actionMsg.voice ? "voice note" : actionMsg.imgId ? "foto" : "stiker")))).slice(0, 120),
+    text: (actionMsg.sekaliLihat ? "Foto sekali lihat" : (kontakSah(actionMsg.kontak) ? "Kontak" : (lokasiSah(actionMsg.lokasi) ? "Lokasi" : (actionMsg.text || (actionMsg.voice ? "voice note" : actionMsg.imgId ? "foto" : "stiker"))))).slice(0, 120),
   };
   $("replyText").textContent = "balas " + replyingTo.name + ": " + replyingTo.text;
   $("replyBar").classList.add("show");
@@ -5154,7 +5348,7 @@ function galeriEntri() {
     } else if (m.imgId && !m.sticker && !m.voice) {
       out.push({ id: m.id, jenis: "foto", label: "Foto" + ukuran, pengirim, kapan });
     }
-    if (m.text && !m.poll && !lokasiSah(m.lokasi)) {
+    if (m.text && !m.poll && !lokasiSah(m.lokasi) && !kontakSah(m.kontak)) {
       const urls = m.text.match(/https?:\/\/[^\s<>"']+/gi) || [];
       for (const mentah of urls.slice(0, 3)) {
         const bersih = mentah.replace(/[.,;:!?)]+$/, "");
@@ -5419,8 +5613,8 @@ function runSearch() {
   }
   const hits = [];
   for (const m of messages.values()) {
-    const hay0 = m.sekaliLihat ? "foto sekali lihat" : (!m.deleted && lokasiSah(m.lokasi) ? "lokasi" : (m.text || (m.voice ? "voice note" : m.imgId ? "foto" : m.sticker ? "stiker" : "")));
-    const hay = labelTeruskan(m) && m.text && !m.deleted && !lokasiSah(m.lokasi) ? labelTeruskan(m) + ": " + hay0 : hay0;
+    const hay0 = m.sekaliLihat ? "foto sekali lihat" : (!m.deleted && kontakSah(m.kontak) ? "kontak " + kontakSah(m.kontak).nama : (!m.deleted && lokasiSah(m.lokasi) ? "lokasi" : (m.text || (m.voice ? "voice note" : m.imgId ? "foto" : m.sticker ? "stiker" : ""))));
+    const hay = labelTeruskan(m) && m.text && !m.deleted && !lokasiSah(m.lokasi) && !kontakSah(m.kontak) ? labelTeruskan(m) + ": " + hay0 : hay0;
     if (!hay) continue;
     const f = foldText(hay);
     const at = f.t.indexOf(q);
@@ -6005,6 +6199,7 @@ function pinKunci() {
   // Balasan cepat ikut tertutup total saat PIN mengunci:
   // daftar dikosongkan dan form tambah dibersihkan.
   try { if ($("jajakDlg").open) $("jajakDlg").close(); bersihkanDialogJajak(); } catch {}
+  try { if ($("kontakDlg").open) $("kontakDlg").close(); bersihkanDialogKontak(); } catch {}
   try { if ($("mediaDlg").open) $("mediaDlg").close(); } catch {}
   try { if ($("balasanCepatDlg").open) $("balasanCepatDlg").close(); $("balasanCepatList").replaceChildren(); $("balasanCepatInput").value = ""; $("balasanCepatForm").hidden = true; } catch {}
   document.body.classList.add("terkunci");
