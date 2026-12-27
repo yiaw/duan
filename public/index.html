@@ -986,6 +986,8 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn ghost" id="pinAutoBtn" hidden>Kunci otomatis: 1 menit di latar</button>
     <button class="btn ghost" id="pinOffBtn" hidden>Matikan kunci PIN</button>
     <p class="note">Kunci PIN 4-6 digit cuma gerbang layar di perangkat ini, bukan enkripsi baru: orang yang bisa menyalin data browser perangkat ini tetap bisa membaca isi lokalnya. PIN tidak disimpan apa adanya (hash lambat bersalt di perangkat ini saja, tidak ke server, tidak ke dia). Lupa PIN tidak bisa dipulihkan; jalan keluarnya hapus data lokal lalu masuk lagi pakai link ruangan. Selama kunci nyala, notifikasi tidak menampilkan isi pesan. Durasi kunci otomatis bisa dipilih (segera, 30 detik, 1, 5, 15, atau 30 menit di latar; bawaannya 1 menit) dan cuma tersimpan di perangkat ini. Pilihan segera mengunci tiap kali aplikasi ke latar, kecuali saat pemilih file sedang terbuka.</p>
+    <button class="btn ghost" id="sementaraBtn">Pesan sementara: mati</button>
+    <p class="note">Pesan sementara terhapus otomatis di perangkat ini setelah jangka yang dipilih, dihitung sejak pesan terbaca. Pasangan masih bisa menyimpan, menyalin, atau menangkap layar sebelum terhapus; penghapusan di perangkat pasangan tidak dijamin, dan pesan tidak hilang di perangkat pasangan versi lama. Pengaturan ini berlaku buat pesan baru yang kamu kirim dari perangkat ini; jangka ikut di dalam muatan terenkripsi pesan, server tidak membaca isi atau jangkanya. Pesan yang belum terbaca 30 hari sejak terkirim ikut terhapus di perangkat ini. Tanpa AI.</p>
     <button class="btn ghost" id="starredBtn">Pesan berbintang</button>
     <p class="note">Tekan lama pesan lalu pilih Beri bintang buat menyimpan pesan penting. Daftarnya cuma di perangkat ini, tidak terkirim ke dia, dan ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <button class="btn ghost" id="exportChatBtn">Ekspor riwayat chat (.txt)</button>
@@ -1596,7 +1598,9 @@ function persist() {
 }
 function restore() {
   try {
+    const tomb = typeof loadHilang === "function" ? loadHilang() : new Set();
     for (const m of JSON.parse(localStorage.getItem(storeKey()) || "[]")) {
+      if (tomb.has(m.id)) continue;
       if (m.status === "mengirim") m.status = "antre";
       messages.set(m.id, m);
     }
@@ -1688,6 +1692,87 @@ function checkReminders() {
 }
 setInterval(checkReminders, 30000);
 checkReminders();
+
+/* ---------- pesan sementara, hilang sendiri sesudah terbaca ---------- */
+// Kontrak Odin/Ullr/Hlin 27 Des 07.01: jangka mati/1 jam/24 jam/
+// 7 hari/30 hari, berlaku pesan baru saja, hitungan sejak terbaca
+// (pasangan offline tidak kehilangan pesan sebelum melihat),
+// belum terbaca 30 hari sejak terkirim ikut hilang. Jangka ikut
+// muatan terenkripsi pesan; server tidak membaca isi/jangka.
+// Penghapusan lokal tiap perangkat: isi hilang dari riwayat,
+// bintang, semat, pengingat, pencarian, dan ekspor; kutipan jadi
+// penanda tanpa isi. Tombstone id lokal mencegah riwayat server
+// membangkitkan pesan yang sudah hilang di perangkat ini.
+// Tangkapan layar dan salinan tidak bisa dicegah; pasangan versi
+// lama tidak mengenal bidang jangka dan pesannya tidak hilang
+// di sana. Tanpa AI sama sekali.
+const JANGKA_SEMENTARA = [[0, "mati"], [3600, "1 jam"], [86400, "24 jam"], [604800, "7 hari"], [2592000, "30 hari"]];
+const sementaraKey = () => "duan:sementara:" + roomId;
+const hilangKey = () => "duan:hilang:" + roomId;
+function jangkaSah(v) {
+  const n = Number(v);
+  return JANGKA_SEMENTARA.some(([d]) => d === n && n > 0) ? n : 0;
+}
+function loadSementara() {
+  if (!roomId) return 0;
+  try { return jangkaSah(localStorage.getItem(sementaraKey())); } catch { return 0; }
+}
+function labelSementara(detik) {
+  const f = JANGKA_SEMENTARA.find(([d]) => d === detik);
+  return f ? f[1] : "";
+}
+function renderSementara() {
+  $("sementaraBtn").textContent = "Pesan sementara: " + labelSementara(loadSementara());
+}
+$("sementaraBtn").addEventListener("click", () => {
+  if (!roomId) return;
+  const i = JANGKA_SEMENTARA.findIndex(([d]) => d === loadSementara());
+  const [detik, label] = JANGKA_SEMENTARA[(i + 1) % JANGKA_SEMENTARA.length];
+  try {
+    if (detik) localStorage.setItem(sementaraKey(), String(detik));
+    else localStorage.removeItem(sementaraKey());
+  } catch {}
+  renderSementara();
+  toast(detik
+    ? "Pesan baru yang kamu kirim dari perangkat ini hilang " + label + " sesudah terbaca. Pesan lama tidak berubah."
+    : "Pesan sementara mati buat pesan baru dari perangkat ini.");
+});
+function loadHilang() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(hilangKey()) || "[]");
+    return new Set(Array.isArray(arr) ? arr.filter((x) => typeof x === "string") : []);
+  } catch { return new Set(); }
+}
+function segarkanSementara() {
+  if (!roomId) return;
+  const now = Date.now();
+  let berubah = false;
+  for (const m of messages.values()) {
+    if (!m.sementara || m.hilangPada) continue;
+    const terbaca = m.from === clientId ? m.ts <= readUpTo : !document.hidden;
+    if (terbaca) { m.hilangPada = now + m.sementara * 1000; berubah = true; }
+  }
+  const hilang = [];
+  for (const m of messages.values()) {
+    if (!m.sementara) continue;
+    if ((m.hilangPada && m.hilangPada <= now) ||
+        (!m.hilangPada && now - m.ts > 30 * 86400000)) hilang.push(m.id);
+  }
+  if (!hilang.length) { if (berubah) persist(); return; }
+  const tomb = loadHilang();
+  for (const id of hilang) { tomb.add(id); messages.delete(id); }
+  try { localStorage.setItem(hilangKey(), JSON.stringify([...tomb].slice(-1000))); } catch {}
+  saveStarred(loadStarred().filter((x) => !hilang.includes(x.id)));
+  const pin = loadPinned();
+  if (pin && hilang.includes(pin.id)) { try { localStorage.removeItem(pinnedKey()); } catch {} }
+  saveReminders(loadReminders().filter((x) => !hilang.includes(x.id)));
+  for (const m of messages.values()) {
+    if (m.quote && hilang.includes(m.quote.id)) m.quote.text = "Pesan sementara kedaluwarsa";
+  }
+  persist(); render(); renderPinned();
+}
+setInterval(segarkanSementara, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) segarkanSementara(); });
 /* ---------- bisukan notifikasi ruangan, lokal di perangkat ini saja ---------- */
 // Waktu berakhir absolut yang disimpan, bukan hitung mundur: dibuka lagi
 // sesudah lewat = bisu mati sendiri, tidak diperpanjang dari waktu buka.
@@ -2137,6 +2222,7 @@ function render(keepScroll = true) {
     const meta = document.createElement("div"); meta.className = "meta";
     let label = (bintang.has(m.id) ? "★ " : "") + fmtTime(m.ts) +
       (m.editedAt ? " · diedit" : "") +
+      (m.sementara ? " · sementara " + labelSementara(m.sementara) : "") +
       (pengingat.has(m.id) ? " · 🔔 " + fmtReminder(pengingat.get(m.id)) : "");
     if (mine) {
       if (m.status === "antre") label += " · menunggu koneksi";
@@ -2272,7 +2358,7 @@ async function flushQueue() {
   for (const m of messages.values()) {
     if (m.from === clientId && (m.status === "antre" || m.status === "mengirim")) {
       m.status = "mengirim";
-      const data = await seal({ kind:"chat", id:m.id, from:clientId, role:myRole, name:myName, text:m.text, ts:m.ts, imgId:m.imgId, w:m.w, h:m.h, sticker:m.sticker, imgType:m.imgType, stickerPhoto:m.stickerPhoto, voice:m.voice, dur:m.dur, quote:m.quote, fileName:m.fileName, fileSize:m.fileSize });
+      const data = await seal({ kind:"chat", id:m.id, from:clientId, role:myRole, name:myName, text:m.text, ts:m.ts, imgId:m.imgId, w:m.w, h:m.h, sticker:m.sticker, imgType:m.imgType, stickerPhoto:m.stickerPhoto, voice:m.voice, dur:m.dur, quote:m.quote, fileName:m.fileName, fileSize:m.fileSize, sementara:m.sementara });
       if (wsOpen) ws.send(JSON.stringify({ type:"msg", id:m.id, ts:m.ts, from: clientId, role: myRole, fromName: myName,
         hint: m.voice ? "vn" : m.sticker ? "stiker" : m.imgId ? "foto" : "teks", data }));
       const paketChat = JSON.stringify({ id: m.id, ts: m.ts, data });
@@ -2300,6 +2386,7 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
   const punyaSaya = obj.from === clientId;
   if (obj.name && !punyaSaya) partner.name = obj.name;
   if (obj.kind === "chat") {
+    if (loadHilang().has(obj.id)) return;
     const isNew = !messages.has(obj.id);
     const lama = messages.get(obj.id);
     messages.set(obj.id, { id:obj.id, from:obj.from, fromRole:obj.role, name:obj.name,
@@ -2308,7 +2395,7 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
       text: lama && lama.editedAt ? lama.text : (obj.text || ""),
       editedAt: lama ? lama.editedAt : undefined,
       editSeq: lama ? lama.editSeq : undefined,
-      ts:obj.ts, status:"terkirim", imgId:obj.imgId, w:obj.w, h:obj.h, sticker:obj.sticker, imgType:obj.imgType, stickerPhoto:obj.stickerPhoto, voice:obj.voice, dur:obj.dur, quote:obj.quote, fileName:obj.fileName, fileSize:obj.fileSize });
+      ts:obj.ts, status:"terkirim", imgId:obj.imgId, w:obj.w, h:obj.h, sticker:obj.sticker, imgType:obj.imgType, stickerPhoto:obj.stickerPhoto, voice:obj.voice, dur:obj.dur, quote:obj.quote, fileName:obj.fileName, fileSize:obj.fileSize, sementara:jangkaSah(obj.sementara) || undefined, hilangPada:lama ? lama.hilangPada : undefined });
     if (!punyaSaya) {
       partner.lastSeen = Math.max(partner.lastSeen, obj.ts);
       // dia balas = pesan kita sebelumnya sudah dibaca
@@ -2354,6 +2441,7 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
     if (typeof renderRingList === "function") renderRingList();
   } else if (obj.kind === "read") {
     readUpTo = Math.max(readUpTo, obj.upTo || 0);
+    segarkanSementara();
     try { localStorage.setItem("duan:readUpTo:" + roomId, String(readUpTo)); } catch {}
     render();
   } else if (obj.kind === "calllog-sync") {
@@ -2391,6 +2479,7 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
   } else if (obj.kind && obj.kind.startsWith("call-")) {
     handleCallSignal(obj);
   }
+  if (obj.kind === "chat") segarkanSementara();
   setStatus();
 }
 // Sinyal edit tersimpan di server sebagai blob terenkripsi;
@@ -2595,6 +2684,8 @@ async function sendMessage(extra) {
     toast("Ruangan dikeluarkan dari arsip di perangkat ini karena kamu mengirim pesan.");
   }
   const m = { id: crypto.randomUUID(), from: clientId, name: myName, text: "", ts: Date.now(), status: "antre", ...extra };
+  const jangka = loadSementara();
+  if (jangka) m.sementara = jangka;
   messages.set(m.id, m);
   render(false); persist();
   await flushQueue();
@@ -3065,7 +3156,7 @@ $("closePhotoFullBtn").addEventListener("click", () => $("photoFull").close());
 
 /* ---------- langsung chat ---------- */
 async function enterRoom() {
-  restore(); restoreDraft(); render(false); setStatus(); connect();
+  restore(); segarkanSementara(); renderSementara(); restoreDraft(); render(false); setStatus(); connect();
   setTimeout(() => input.focus(), 350);
 }
 
