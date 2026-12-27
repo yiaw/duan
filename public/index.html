@@ -303,7 +303,9 @@ dialog h2{margin:0 0 16px;font-size:1.6rem}
 dialog .stack{display:grid;gap:11px}
 dialog label{font-weight:650;display:block;margin-bottom:6px}
 dialog input,dialog textarea{width:100%;min-height:50px;border:1.5px solid var(--line);border-radius:14px;
-  background:var(--surface2);padding:11px 14px}
+  background:var(--surface2);padding:11px 14px;color:var(--ink)}
+dialog label.pilihan{display:flex;gap:10px;align-items:center;min-height:44px;margin:0;cursor:pointer}
+dialog label.pilihan input{width:auto;min-height:auto;accent-color:var(--accent)}
 dialog .note{color:var(--muted);font-size:.9rem;margin:4px 0}
 .toast{
   position:fixed;left:50%;bottom:calc(118px + env(safe-area-inset-bottom));transform:translate(-50%,16px);
@@ -1094,7 +1096,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn ghost" id="balasanCepatBtn">Balasan cepat</button>
     <p class="note">Template teks yang sering kamu pakai, cuma tersimpan di perangkat ini, tanpa AI, tidak ke server dan tidak ke pasangan. Ketuk template buat memasukkannya ke kolom ketik; pesan tidak langsung terkirim. Menghapus riwayat perangkat ini tidak menghapus template.</p>
     <button class="btn ghost" id="exportChatBtn">Ekspor riwayat chat (.txt)</button>
-    <p class="note">Ekspor dibuat di perangkat ini dari riwayat yang tersimpan di sini (maksimal 500 pesan terakhir). File hasilnya teks biasa dan tidak terenkripsi, jadi simpan baik-baik dan jangan dibagikan sembarangan. Foto, stiker, dan suara ditulis sebagai penanda, bukan ikut di file.</p>
+    <p class="note">Ekspor dibuat di perangkat ini dari riwayat yang tersimpan di sini (maksimal 500 pesan terakhir). Di dialog ekspor kamu memilih 7 hari terakhir, 30 hari terakhir, atau Semua riwayat; rentang dihitung dari tanggal lokal perangkat ini saat ekspor, dari pukul 00.00.00 hari pertama rentang sampai akhir hari ini. Rentang 7 / 30 hari hanya berisi pesan yang sudah terkirim atau diterima dan waktunya masuk rentang: pesan antre dan pesan terjadwal yang belum terkirim tidak masuk rentang mana pun, sedangkan Semua riwayat seperti sebelumnya, termasuk penanda belum terkirim untuk pesan antre. Reaksi hanya ikut menempel pada pesan induknya yang masuk rentang. Riwayat di perangkat ini hanya menyimpan maksimal 500 pesan terakhir, jadi rentang lama mungkin tidak lengkap. Kalau tidak ada pesan pada rentang ini di perangkat ini, tidak ada file yang dibuat. Pilihan rentang tidak disimpan, tidak ke server atau pasangan, dan tidak masuk cadangan terenkripsi. File hasilnya teks biasa dan tidak terenkripsi, jadi simpan baik-baik dan jangan dibagikan sembarangan. Foto, stiker, dan suara ditulis sebagai penanda, bukan ikut di file.</p>
     <button class="btn ghost" id="backupChatBtn">Unduh cadangan chat terenkripsi kata sandi</button>
     <button class="btn ghost" id="restoreChatBtn">Pulihkan chat dari cadangan terenkripsi</button>
     <input type="file" id="restoreChatInput" accept=".json,application/json" class="sr" aria-label="Pilih file cadangan chat terenkripsi">
@@ -1134,6 +1136,20 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
   <div class="stack" style="margin-top:14px">
     <button type="button" class="btn ghost danger" id="bersihkanMediaJalan">Bersihkan media</button>
     <button type="button" class="btn ghost" id="bersihkanMediaBatal">Batal</button>
+  </div>
+</dialog>
+
+<dialog id="exportDlg" aria-labelledby="exportTitle">
+  <h2 id="exportTitle">Ekspor riwayat</h2>
+  <div class="stack" style="margin-top:14px">
+    <label class="pilihan"><input type="radio" name="exportRange" value="7">7 hari terakhir</label>
+    <label class="pilihan"><input type="radio" name="exportRange" value="30">30 hari terakhir</label>
+    <label class="pilihan"><input type="radio" name="exportRange" value="semua" checked>Semua riwayat</label>
+    <p class="note">Rentang 7 / 30 hari dihitung dari tanggal lokal perangkat ini saat ekspor, dari pukul 00.00.00 hari pertama rentang sampai akhir hari ini, dan hanya berisi pesan yang sudah terkirim atau diterima: pesan antre dan pesan terjadwal yang belum terkirim tidak masuk rentang mana pun. Semua riwayat seperti sebelumnya, termasuk penanda belum terkirim untuk pesan antre. Reaksi hanya ikut menempel pada pesan induknya yang masuk rentang.</p>
+    <p class="note">Berkas ekspor tidak terenkripsi. Simpan di tempat aman dan jangan bagikan sembarangan. Riwayat di perangkat ini maksimal 500 pesan, jadi ekspor mungkin tidak lengkap.</p>
+    <p class="note" id="exportKosong" role="alert" aria-live="polite" hidden>Tidak ada pesan pada rentang ini di perangkat ini.</p>
+    <button type="button" class="btn" id="exportJalan">Ekspor</button>
+    <button type="button" class="btn ghost" id="exportBatal">Batal</button>
   </div>
 </dialog>
 
@@ -2173,22 +2189,92 @@ function barisEkspor(m) {
   if (m.status === "antre" || m.status === "mengirim") baris += "  (belum terkirim)";
   return baris;
 }
+/* RENTANG-EKSPOR-MULAI */
+// Rentang ekspor chat, lokal saja, tanpa AI, tidak ke server
+// atau pasangan, tidak masuk cadangan terenkripsi, dan
+// pilihannya tidak disimpan. Kontrak Saga: "7"/"30" adalah
+// tanggal lokal perangkat saat ekspor, inklusif: 7 hari dari
+// pukul 00.00.00 lokal 6 hari sebelum hari ini sampai akhir
+// hari ini, 30 hari dari 29 hari sebelum hari ini sampai
+// akhir hari ini. Pesan tepat tengah malam masuk tanggal
+// barunya, tidak dobel. Pesan di luar rentang atau bertanda
+// waktu tidak sah tidak ikut. Rentang 7/30 hanya pesan yang
+// sudah terkirim/diterima: antre, mengirim, dan terjadwal
+// yang belum terkirim tidak masuk rentang mana pun (putusan
+// koordinator, masukan Vidar+Syn). "semua" (dan pilihan tak
+// dikenal) tanpa saringan, perilaku lama persis, termasuk
+// penanda belum terkirim dari barisEkspor; antre terjadwal
+// memang tidak pernah masuk ekspor. Reaksi hanya menempel
+// pada pesan induknya di barisEkspor, jadi reaksi pesan di
+// luar rentang tidak ikut.
+function saringRentangEkspor(arr, pilihan, sekarang) {
+  const hari = pilihan === "7" ? 7 : pilihan === "30" ? 30 : 0;
+  if (!hari) return { arr, hari: 0, mulai: null, sampai: null };
+  const d = new Date(sekarang);
+  const mulai = new Date(d.getFullYear(), d.getMonth(),
+    d.getDate() - (hari - 1), 0, 0, 0, 0).getTime();
+  const sampai = new Date(d.getFullYear(), d.getMonth(),
+    d.getDate(), 23, 59, 59, 999).getTime();
+  return {
+    arr: arr.filter((m) => Number.isFinite(m.ts) && m.ts >= mulai && m.ts <= sampai &&
+      m.status !== "antre" && m.status !== "mengirim" && m.status !== "terjadwal"),
+    hari, mulai, sampai,
+  };
+}
+function waktuEksporLokal(ts) {
+  const d = new Date(ts), pad = (n) => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
+    " " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+}
+function tanggalEksporLokal(ts) {
+  return waktuEksporLokal(ts).slice(0, 10);
+}
+/* RENTANG-EKSPOR-SELESAI */
+function bukaDialogEkspor() {
+  if (!messages.size) { toast("belum ada riwayat chat di perangkat ini"); return; }
+  // pilihan rentang tidak disimpan: tiap dialog dibuka mulai
+  // dari Semua riwayat lagi
+  document.querySelector('input[name="exportRange"][value="semua"]').checked = true;
+  $("exportKosong").hidden = true;
+  $("exportDlg").showModal();
+}
 function exportChat() {
-  const arr = [...messages.values()].sort((a, b) => a.ts - b.ts || String(a.id).localeCompare(String(b.id)));
-  if (!arr.length) { toast("belum ada riwayat chat di perangkat ini"); return; }
-  if (!confirm("Ekspor " + arr.length + " pesan jadi file teks? File hasilnya tidak terenkripsi.")) return;
+  const semua = [...messages.values()].sort((a, b) => a.ts - b.ts || String(a.id).localeCompare(String(b.id)));
+  if (!semua.length) { toast("belum ada riwayat chat di perangkat ini"); return; }
+  const sekarang = Date.now();
+  const pilihan = document.querySelector('input[name="exportRange"]:checked')?.value || "semua";
+  const hasil = saringRentangEkspor(semua, pilihan, sekarang);
+  const arr = hasil.arr;
+  if (hasil.hari && !arr.length) {
+    // rentang kosong: tidak ada berkas, label di dialog saja
+    $("exportKosong").hidden = false;
+    return;
+  }
+  $("exportDlg").close();
+  const zonaWaktu = (Intl.DateTimeFormat().resolvedOptions().timeZone || "zona waktu perangkat ini");
+  const rentangTeks = hasil.hari
+    ? tanggalEksporLokal(hasil.mulai) + " s.d. " + tanggalEksporLokal(hasil.sampai)
+    : "semua tanggal yang tersimpan";
   const isi = [
-    "Riwayat chat Duan",
-    "Diekspor " + new Date().toLocaleString("id-ID") + " dari perangkat ini (UTF-8, jam lokal UTC" +
-      (-new Date().getTimezoneOffset() >= 0 ? "+" : "") + (-new Date().getTimezoneOffset() / 60) + ").",
+    "Riwayat chat Duan — tidak terenkripsi — rentang " + rentangTeks +
+      " (tanggal lokal perangkat ini, zona waktu " + zonaWaktu + ") — " +
+      "dari riwayat perangkat ini saja, maksimal 500 pesan terakhir.",
+    "Diekspor " + new Date(sekarang).toLocaleString("id-ID") + " dari perangkat ini (UTF-8, jam lokal UTC" +
+      (-new Date(sekarang).getTimezoneOffset() >= 0 ? "+" : "") + (-new Date(sekarang).getTimezoneOffset() / 60) + ").",
+    ...(hasil.hari ? ["Rentang: " + hasil.hari + " hari tanggal lokal, dari " +
+      waktuEksporLokal(hasil.mulai) + " sampai " + waktuEksporLokal(hasil.sampai) +
+      " waktu lokal, batas awal dan akhir ikut. Isi: " + arr.length +
+      " pesan yang tersimpan di perangkat ini. Riwayat di perangkat ini hanya menyimpan " +
+      "maksimal 500 pesan terakhir, jadi rentang lama mungkin tidak lengkap."] : []),
     "Foto, stiker, dan suara ditulis sebagai penanda; file medianya tidak ikut diekspor. Media yang sudah dibersihkan di perangkat ini ditulis [media dibersihkan]. Lokasi ditulis [lokasi] tanpa koordinat, kontak ditulis [kontak] tanpa nomor dan email.",
     "File ini teks biasa dan tidak terenkripsi. Simpan baik-baik.",
     "",
     ...arr.map(barisEkspor),
     "",
   ].join("\n");
-  const d = new Date(), pad = (n) => String(n).padStart(2, "0");
-  const namaFile = "duan-riwayat-" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + ".txt";
+  const d = new Date(sekarang), pad = (n) => String(n).padStart(2, "0");
+  const namaFile = "duan-ekspor-" + (hasil.hari ? hasil.hari + "hari" : "semua") + "-" +
+    d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + ".txt";
   const blob = new Blob([isi], { type: "text/plain;charset=utf-8" });
   // Browser yang tidak mendukung atribut download (sebagian
   // browser dalam aplikasi/iOS): pakai share sheet, terakhir
@@ -2211,7 +2297,9 @@ function exportChat() {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   toast("riwayat chat terunduh sebagai file teks, cek folder unduhan ya");
 }
-$("exportChatBtn").addEventListener("click", exportChat);
+$("exportChatBtn").addEventListener("click", bukaDialogEkspor);
+$("exportJalan").addEventListener("click", exportChat);
+$("exportBatal").addEventListener("click", () => $("exportDlg").close());
 $("backupLinkBtn").addEventListener("click", downloadLinkBackup);
 $("restoreLinkBtn").addEventListener("click", () => $("restoreLinkInput").click());
 $("restoreLinkInput").addEventListener("change", (e) => restoreLinkBackup(e.target.files[0]));
@@ -8000,6 +8088,9 @@ function pinKunci() {
   try { if ($("kontakDlg").open) $("kontakDlg").close(); bersihkanDialogKontak(); } catch {}
   try { if ($("mediaDlg").open) $("mediaDlg").close(); } catch {}
   try { if ($("bersihkanMediaDlg").open) $("bersihkanMediaDlg").close(); } catch {}
+  // Dialog ekspor ikut tertutup: tidak boleh mengekspor
+  // selagi layar terkunci PIN.
+  try { if ($("exportDlg").open) $("exportDlg").close(); } catch {}
   try { if ($("infoDlg").open) $("infoDlg").close(); $("infoIsi").replaceChildren(); } catch {}
   try { if ($("jadwalDlg").open) $("jadwalDlg").close(); if ($("jadwalListDlg").open) $("jadwalListDlg").close(); $("jadwalListDlgIsi").replaceChildren(); $("jadwalList").replaceChildren(); } catch {}
   try { if (typeof keluarPilih === "function") keluarPilih(); } catch {}
