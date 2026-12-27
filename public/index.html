@@ -1049,7 +1049,13 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <label for="myNameInput">Nama saya, tampil di hp dia</label>
     <input id="myNameInput" maxlength="32" autocomplete="off">
     <button class="btn" id="saveNameBtn">Simpan nama saya</button>
-    <p class="note">Nama dia sekarang: <b id="partnerNameNote">-</b>. Nama dia cuma bisa diganti dari pengaturan di hp dia sendiri, begitu juga namamu cuma dari sini. Foto profil dan wallpaper berlaku bersama, diganti satu orang berubah di dua hp.</p>
+    <p class="note">Nama asli dia sekarang: <b id="partnerNameNote">-</b>. Nama asli dia cuma bisa diganti dari pengaturan di hp dia sendiri, begitu juga namamu cuma dari sini. Foto profil dan wallpaper berlaku bersama, diganti satu orang berubah di dua hp.</p>
+    <label for="namaPanggilanInput">Nama panggilan lokal</label>
+    <input id="namaPanggilanInput" maxlength="32" autocomplete="off" placeholder="Tulis nama panggilan">
+    <p class="note">Nama asli: <b id="namaAsliPasangan">-</b></p>
+    <p class="note">Hanya tersimpan di perangkat ini. Pasanganmu tidak melihat nama ini, nama aslinya tidak berubah, dan nama panggilan ini tidak tersinkron ke perangkat lain. Notifikasi push saat halaman tertutup tetap memakai nama asli, karena server tidak tahu nama panggilan ini. Ekspor chat dan cadangan terenkripsi dari perangkat ini memakai nama yang tampil di sini. Mengosongkan kolom lalu menyimpan mengembalikan nama asli, dan nama panggilan ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
+    <button class="btn" id="simpanPanggilanBtn">Simpan nama panggilan</button>
+    <button class="btn ghost" id="hapusPanggilanBtn">Kembalikan nama asli</button>
     <button class="btn" id="copyInviteBtn">Salin link buat dia</button>
     <button class="btn ghost" id="copyMineBtn">Salin link saya</button>
     <button class="btn ghost" id="ukuranTeksBtn">Ukuran teks chat: Normal</button>
@@ -1302,11 +1308,12 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <div class="arch"><img src="icon-512.png" alt=""></div>
     <h2 id="profileName">Pasangan</h2>
     <p id="profileStatus">ruangan chat dua orang</p>
+    <p class="note">Nama asli: <b id="profileRealName">-</b>. Nama panggilan lokal diganti di Pengaturan dan cuma tampil di perangkat ini.</p>
   </div>
   <div class="stack">
     <label for="editMyName">Nama saya</label>
     <input id="editMyName" maxlength="32" autocomplete="off">
-    <label for="editPartnerName">Nama dia</label>
+    <label for="editPartnerName">Nama asli dia, tampil di dua hp</label>
     <input id="editPartnerName" maxlength="32" autocomplete="off">
     <button class="btn" id="profileSave">Simpan profil</button>
     <button class="btn ghost" id="profilePhotoEdit">Ganti foto profil bersama</button>
@@ -1555,6 +1562,93 @@ let myName = "";
 let shared = { names: { aku: "Aku", pasangan: "Pasangan" },
                wallpaper: null, wallpaperImgId: null, profileImgId: null, ts: 0 };
 let keyBytes = null, cryptoKey = null, roomId = null, myRole = null, roomProof = "";
+/* ---------- nama panggilan lokal buat pasangan ---------- */
+// Kontrak Odin/Saga/Tyr/Fulla 28 Des 00.01: nama panggilan
+// cuma label tampilan di perangkat ini, per ruangan, tanpa AI.
+// Tidak masuk sinyal profil bersama, tidak ke server, tidak
+// ke pasangan, dan tidak ikut cadangan link. Pasangan ganti
+// nama asli: panggilan tetap menang di sini, menghapus
+// panggilan kembali ke nama asli terbaru. Muatan keluar
+// (pesan, sinyal, kutipan, log panggilan tersinkron, profil
+// bersama) selalu memakai nama asli, bukan panggilan.
+// Ekspor .txt dan cadangan terenkripsi memakai nama yang
+// tampil di perangkat ini. Notifikasi push dari server
+// memakai nama asli karena server tidak tahu panggilan ini.
+// Ikut terhapus saat riwayat/data lokal perangkat dihapus.
+/* NAMA-PANGGILAN-MULAI */
+function bersihNamaPanggilan(mentah) {
+  if (typeof mentah !== "string") return "";
+  let hasil = mentah
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g, "")
+    .replace(/[\u00AD\u180E\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 32)
+    .trim();
+  // potongan 32 jangan menyisakan separuh pasangan surrogate
+  if (hasil && hasil.charCodeAt(hasil.length - 1) >= 0xD800 &&
+      hasil.charCodeAt(hasil.length - 1) <= 0xDBFF)
+    hasil = hasil.slice(0, -1).trim();
+  return hasil;
+}
+function pilihLabelPasangan(panggilan, namaAsli) {
+  return bersihNamaPanggilan(panggilan) ||
+    (typeof namaAsli === "string" && namaAsli ? namaAsli : "Pasangan");
+}
+function kunciNamaPanggilan(ruangan) {
+  return "duan:namaPanggilan:" + ruangan;
+}
+/* NAMA-PANGGILAN-SELESAI */
+let panggilanCache = null, panggilanCacheRuangan = null;
+function namaAsliPasangan() {
+  return (shared.names && shared.names[myRole === "aku" ? "pasangan" : "aku"]) || "Pasangan";
+}
+function loadNamaPanggilan() {
+  if (!roomId) return "";
+  if (panggilanCacheRuangan === roomId && panggilanCache !== null)
+    return panggilanCache;
+  let hasil = "";
+  try {
+    const mentah = localStorage.getItem(kunciNamaPanggilan(roomId));
+    hasil = bersihNamaPanggilan(mentah);
+    // nilai rusak/kosong di storage dianggap tidak ada
+    if (mentah !== null && !hasil)
+      localStorage.removeItem(kunciNamaPanggilan(roomId));
+  } catch {}
+  panggilanCache = hasil;
+  panggilanCacheRuangan = roomId;
+  return hasil;
+}
+function partnerLabel() {
+  return pilihLabelPasangan(loadNamaPanggilan(), namaAsliPasangan());
+}
+function segarkanNamaPanggilan() {
+  const asli = namaAsliPasangan();
+  if ($("partnerNameNote")) $("partnerNameNote").textContent = asli;
+  if ($("namaAsliPasangan")) $("namaAsliPasangan").textContent = asli;
+  if ($("profileRealName")) $("profileRealName").textContent = asli;
+  const kolom = $("namaPanggilanInput");
+  if (kolom && document.activeElement !== kolom)
+    kolom.value = loadNamaPanggilan();
+  $("partnerName").textContent = partnerLabel();
+  if ($("profileName")) $("profileName").textContent = partnerLabel();
+  if ($("callName")) $("callName").textContent = partnerLabel();
+}
+function simpanNamaPanggilan(mentah) {
+  const bersih = bersihNamaPanggilan(mentah);
+  if (roomId) {
+    try {
+      if (bersih) localStorage.setItem(kunciNamaPanggilan(roomId), bersih);
+      else localStorage.removeItem(kunciNamaPanggilan(roomId));
+    } catch {}
+  }
+  panggilanCache = bersih;
+  panggilanCacheRuangan = roomId;
+  segarkanNamaPanggilan();
+  if (typeof render === "function") render(false);
+  if (typeof setStatus === "function") setStatus();
+  return bersih;
+}
 let penanda = null, sessionToken = "", sessionExp = 0, sesiPromise = null, authGagalToast = false;
 async function hitungProof() {
   if (!keyBytes || !roomId) return;
@@ -1768,7 +1862,9 @@ function barisEkspor(m) {
   const pad = (n) => String(n).padStart(2, "0");
   const waktu = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
     " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
-  const siapa = String(m.from === clientId ? (myName || "Saya") : (m.name || partner.name || "Dia")).replace(/\s+/g, " ").trim() || "Tanpa nama";
+  // ekspor memakai nama yang tampil di perangkat ini:
+  // nama panggilan lokal kalau ada, bukan snapshot nama asli
+  const siapa = String(m.from === clientId ? (myName || "Saya") : partnerLabel()).replace(/\s+/g, " ").trim() || "Tanpa nama";
   const isi = [];
   if (m.deleted) isi.push("[pesan dihapus]");
   else if (m.quote && m.quote.text) isi.push("(membalas: " + String(m.quote.text).replace(/\s+/g, " ").slice(0, 80) + ")");
@@ -2095,7 +2191,23 @@ async function jalanCadangan() {
     if (cadanganMode === "ekspor") {
       const arr = [...messages.values()].sort((a, b) => a.ts - b.ts || String(a.id).localeCompare(String(b.id)));
       const layak = arr.filter((m) => pesanUntukCadangan(m));
-      const dipilih = layak.slice(-CADANGAN_MAKS_PESAN);
+      const dipilih = layak.slice(-CADANGAN_MAKS_PESAN).map((m) => {
+        // cadangan dari perangkat ini memakai nama yang tampil
+        // di sini (nama panggilan lokal); berkas ini lokal dan
+        // tidak dikirim ke pasangan/server
+        const salinan = { ...m };
+        const dariPasangan = m.fromRole ? m.fromRole !== myRole
+          : (m.from !== clientId && m.from !== "system");
+        if (dariPasangan) salinan.name = partnerLabel();
+        if (m.quote && m.quote.id) {
+          const asli = messages.get(m.quote.id);
+          if (asli && asli.from !== clientId)
+            salinan.quote = { ...m.quote, name: partnerLabel() };
+          else if (asli)
+            salinan.quote = { ...m.quote, name: myName };
+        }
+        return salinan;
+      });
       const muatan = muatanCadangan(roomId, dipilih, loadStarred(), loadPinned());
       const berkas = await enkripsiCadangan(muatan, kataSandi);
       const d = new Date(), pad = (n) => String(n).padStart(2, "0");
@@ -3626,7 +3738,14 @@ function render(keepScroll = true) {
     }
     if (!m.deleted && m.quote && m.quote.text) {
       const q = document.createElement("div"); q.className = "quote bubble";
-      const qb = document.createElement("b"); qb.textContent = m.quote.name || "";
+      const qb = document.createElement("b");
+      // tampilan kutipan ikut nama panggilan lokal kalau pesan
+      // aslinya masih ada di riwayat perangkat ini; snapshot
+      // nama asli cuma cadangan, tidak diubah/dikirim ulang
+      const dikutip = m.quote.id ? messages.get(m.quote.id) : null;
+      qb.textContent = dikutip
+        ? (dikutip.from === clientId ? myName : partnerLabel())
+        : (m.quote.name || "");
       q.append(qb, document.createTextNode(String(m.quote.text).slice(0, 160)));
       row.insertBefore(q, row.children[row.querySelector(".sender") ? 1 : 0] || null);
     }
@@ -3676,7 +3795,7 @@ function setStatus() {
   else if (sembunyiOnline) txt.textContent = "terhubung";
   else if (!wsOpen) txt.textContent = partner.online ? "online sekarang"
     : partner.lastSeen ? lastSeenText(partner.lastSeen) : "terhubung, menunggu dia masuk";
-  else if (Date.now() < partner.typingUntil) txt.textContent = (partner.name || "dia") + " lagi ngetik…";
+  else if (Date.now() < partner.typingUntil) txt.textContent = partnerLabel() + " lagi ngetik…";
   else if (partner.online) txt.textContent = "online sekarang";
   else if (partner.lastSeen) txt.textContent = lastSeenText(partner.lastSeen);
   else txt.textContent = "menunggu dia masuk";
@@ -3855,7 +3974,7 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
       if (document.hidden) {
         unread++; document.title = "(" + unread + ") Duan";
         if (!bisu && "Notification" in window && Notification.permission === "granted") {
-          try { new Notification(partner.name || "dia", { body: pinAktif() ? "Ada pesan baru buatmu" : (kontakSah(obj.kontak) ? "mengirim kontak" : lokasiSah(obj.lokasi) ? "mengirim lokasi" : obj.poll ? "mengirim jajak pendapat" : obj.sekaliLihat ? "mengirim foto sekali lihat" : Number(obj.forwarded) >= 1 ? "mengirim pesan diteruskan" : (obj.text || (obj.imgId ? "mengirim foto" : "mengirim stiker"))).slice(0,120) }); } catch {}
+          try { new Notification(partnerLabel(), { body: pinAktif() ? "Ada pesan baru buatmu" : (kontakSah(obj.kontak) ? "mengirim kontak" : lokasiSah(obj.lokasi) ? "mengirim lokasi" : obj.poll ? "mengirim jajak pendapat" : obj.sekaliLihat ? "mengirim foto sekali lihat" : Number(obj.forwarded) >= 1 ? "mengirim pesan diteruskan" : (obj.text || (obj.imgId ? "mengirim foto" : "mengirim stiker"))).slice(0,120) }); } catch {}
         }
       } else sendRead();
     }
@@ -4851,7 +4970,7 @@ $("menuInstall").addEventListener("click", async () => {
   }
 });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-$("menuSettings").addEventListener("click", () => { $("menuDlg").close(); renderJadwal(); $("settings").showModal(); });
+$("menuSettings").addEventListener("click", () => { $("menuDlg").close(); renderJadwal(); segarkanNamaPanggilan(); $("settings").showModal(); });
 async function enablePush() {
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
     toast("browser ini tidak mendukung notifikasi push"); return false;
@@ -4898,6 +5017,10 @@ $("clearBtn").addEventListener("click", () => {
   messages.clear(); localStorage.removeItem(storeKey());
   localStorage.removeItem(starredKey()); localStorage.removeItem(pinnedKey()); localStorage.removeItem(remindersKey()); try { localStorage.removeItem(jadwalKey()); } catch {} renderJadwal(); try { localStorage.removeItem(terhapusKey()); localStorage.removeItem(hapusLokalKey()); } catch {} clearAllDrafts();
   try { localStorage.removeItem(belumKey()); } catch {} renderBelum();
+  // nama panggilan lokal ikut terhapus bareng riwayat (Fulla)
+  try { localStorage.removeItem(kunciNamaPanggilan(roomId)); } catch {}
+  panggilanCache = ""; panggilanCacheRuangan = roomId;
+  segarkanNamaPanggilan();
   // pengaturan bisu (bisuKey) dan balasan cepat (duan:balasanCepat)
   // sengaja tidak dihapus: bukan isi chat, template perangkat ini
   input.value = ""; autogrow(); render(false);
@@ -5196,10 +5319,13 @@ $("actReply").addEventListener("click", () => {
   if (!actionMsg) return;
   replyingTo = {
     id: actionMsg.id,
-    name: actionMsg.from === clientId ? myName : partnerLabel(),
+    // kutipan ikut terkirim ke pasangan: nama di muatan harus
+    // nama asli, nama panggilan lokal tidak boleh bocor
+    name: actionMsg.from === clientId ? myName : namaAsliPasangan(),
     text: (actionMsg.sekaliLihat ? "Foto sekali lihat" : (kontakSah(actionMsg.kontak) ? "Kontak" : (lokasiSah(actionMsg.lokasi) ? "Lokasi" : (actionMsg.text || (actionMsg.voice ? "voice note" : actionMsg.imgId ? "foto" : "stiker"))))).slice(0, 120),
   };
-  $("replyText").textContent = "balas " + replyingTo.name + ": " + replyingTo.text;
+  $("replyText").textContent = "balas " +
+    (actionMsg.from === clientId ? myName : partnerLabel()) + ": " + replyingTo.text;
   $("replyBar").classList.add("show");
   $("msgActions").close();
   input.focus();
@@ -5301,8 +5427,9 @@ for (const ev of ["touchend","touchmove","touchcancel"]) {
 /* ---------- profil dari header ---------- */
 document.querySelector("header.bar .who").addEventListener("click", () => {
   $("profileName").textContent = partnerLabel();
+  $("profileRealName").textContent = namaAsliPasangan();
   $("editMyName").value = shared.names[myRole] || myName;
-  $("editPartnerName").value = partnerLabel();
+  $("editPartnerName").value = namaAsliPasangan();
   $("profileStatus").textContent = partner.online
     ? "lagi online, di ruangan kita 🩷" : "ruangan chat dua orang";
   $("profileDlg").showModal();
@@ -5317,6 +5444,7 @@ $("profileSave").addEventListener("click", () => {
   shared.names[myRole === "aku" ? "pasangan" : "aku"] = theirs;
   applyShared(); pushShared();
   $("profileName").textContent = partnerLabel();
+  $("profileRealName").textContent = namaAsliPasangan();
   toast("profil kesimpan, berubah di dua hp");
 });
 $("profilePhotoEdit").addEventListener("click", () => $("profilePhotoInput").click());
@@ -5381,7 +5509,9 @@ function recordCall(outcome) {
   let log = [];
   try { log = JSON.parse(localStorage.getItem("duan:calllog") || "[]"); } catch {}
   log.unshift({ id: callMeta.id, ts: callMeta.startedAt, dir: callMeta.dir, video: callMeta.video,
-                outcome, dur, name: partnerLabel() });
+                // log ini tersinkron ke pasangan: nama asli saja,
+                // nama panggilan lokal tidak boleh ikut
+                outcome, dur, name: namaAsliPasangan() });
   try { localStorage.setItem("duan:calllog", JSON.stringify(log.slice(0, 200))); } catch {}
   const fmtDur = (sec) => sec >= 3600
     ? Math.floor(sec/3600) + " jam " + Math.floor(sec%3600/60) + " mnt"
@@ -5403,7 +5533,6 @@ function recordCall(outcome) {
   syncCallLog();
 }
 let iceQueue = [], callTimer = null, callStarted = 0, ringTimer = null, facing = "user";
-const partnerLabel = () => shared.names[myRole === "aku" ? "pasangan" : "aku"];
 function callUiShow(status, incoming = false) {
   $("callName").textContent = partnerLabel();
   $("callStatus").textContent = status;
@@ -6468,7 +6597,7 @@ function renderCallLog() {
     ic.textContent = item.video ? "📹" : "📞";
     const main = document.createElement("div"); main.className = "cl-main";
     const name = document.createElement("div"); name.className = "cl-name";
-    name.textContent = item.name || partnerLabel();
+    name.textContent = partnerLabel();
     const sub = document.createElement("div"); sub.className = "cl-sub";
     const when = new Date(item.ts).toLocaleString("id-ID",
       { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -6590,8 +6719,7 @@ async function applyShared() {
     if (typeof renderRingList === "function") renderRingList();
   }
   myName = shared.names[myRole] || myName;
-  $("partnerName").textContent = partnerLabel();
-  $("partnerNameNote").textContent = partnerLabel();
+  segarkanNamaPanggilan();
   if (document.activeElement !== $("myNameInput")) $("myNameInput").value = myName;
   if (shared.wallpaper && WALL_NAMES.includes(shared.wallpaper)) {
     if (shared.wallpaper === "sendiri" && shared.wallpaperImgId) {
@@ -6673,6 +6801,23 @@ $("saveNameBtn").addEventListener("click", () => {
   applyShared();
   pushShared();
   toast("nama kamu diganti, di hp dia ikut berubah");
+});
+$("simpanPanggilanBtn").addEventListener("click", () => {
+  if (!roomId) { toast("ruangan belum siap, tunggu sebentar ya"); return; }
+  const bersih = simpanNamaPanggilan($("namaPanggilanInput").value);
+  $("namaPanggilanInput").value = bersih;
+  toast(bersih
+    ? "nama panggilan kesimpan di perangkat ini saja"
+    : "nama panggilan dikosongkan, kembali ke nama asli " + namaAsliPasangan());
+});
+$("hapusPanggilanBtn").addEventListener("click", () => {
+  if (!roomId) { toast("ruangan belum siap, tunggu sebentar ya"); return; }
+  simpanNamaPanggilan("");
+  $("namaPanggilanInput").value = "";
+  toast("kembali ke nama asli " + namaAsliPasangan());
+});
+$("namaPanggilanInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); $("simpanPanggilanBtn").click(); }
 });
 $("profilePhotoBtn").addEventListener("click", () => $("profilePhotoInput").click());
 $("profilePhotoInput").addEventListener("change", async (e) => {
