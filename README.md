@@ -35,6 +35,7 @@ Duan has no AI at all. There is no chatbot and no assistant reading along. The s
 - Message reminders: long-press a message and choose Remind me (1 hour, 3 hours, or tomorrow 08:00). One active reminder per message, up to 50 per room, stored only on this device and never sent to your partner. If the page is closed when it comes due, it shows as overdue when you reopen; with the chat PIN lock on, the notification carries no message text.
 - Chat export: Settings can export the history stored on this device (up to the last 500 messages) as a plain text file with timestamps, sender, media markers, reactions, and unsent markers. The export is made on the device and is not encrypted, so keep it somewhere private.
 - Self-hosted: the server is your own Cloudflare Worker, Durable Object, and R2 bucket.
+- Reactions are one per person: tap the same emoji again to remove yours, tap another to replace it, and the same emoji from both people shows as one chip with a count. Reactions travel end-to-end encrypted like messages and are stored on the server only as encrypted blobs for seven days so an offline partner catches up; a partner on an older version can still add a reaction but cannot remove one. View-once photos cannot be reacted to.
 - Photos, stickers, voice notes, files, reactions, replies, chat search, typing and read indicators, online status, wallpaper, light and dark themes, and optional push notifications with your own VAPID keys.
 
 ## Measured size

@@ -400,6 +400,8 @@ button{touch-action:manipulation}
 .reactions{display:flex;gap:4px;margin-top:3px}
 .reactions span{background:var(--surface);border:1px solid var(--line);border-radius:999px;
   padding:1px 8px;font-size:.92rem;box-shadow:0 2px 8px rgba(84,48,32,.12)}
+.reactions span.mine{outline:2px solid var(--accent);outline-offset:1px;font-weight:700}
+#reactRow button.aktif{outline:2px solid var(--accent);outline-offset:1px}
 .typingbubble{display:none;align-self:flex-start;background:var(--bubble-them);border:1px solid var(--line);
   border-radius:20px 20px 20px 6px;padding:13px 16px;gap:5px;margin-top:10px}
 .typingbubble.show{display:flex}
@@ -1586,7 +1588,7 @@ function barisEkspor(m) {
   // terlihat seperti pesan baru (masukan Ullr)
   let baris = "[" + waktu + "] " + siapa + ": " + isi.join(" ").replace(/\n/g, "\n    ");
   if (m.editedAt) baris += "  (diedit)";
-    if (Array.isArray(m.reactions) && m.reactions.length) baris += "  (reaksi: " + m.reactions.join(" ") + ")";
+    if (reaksiTampil(m).length) baris += "  (reaksi: " + reaksiTampil(m).map((r) => r.emoji + (r.from ? (r.from === clientId ? " (kamu)" : " (pasangan)") : "")).join(" ") + ")";
   if (m.status === "antre" || m.status === "mengirim") baris += "  (belum terkirim)";
   return baris;
 }
@@ -2122,7 +2124,7 @@ function render(keepScroll = true) {
   const bintang = new Set(loadStarred().map((x) => x.id));
   const pengingat = new Map(loadReminders().map((x) => [x.id, x.at]));
   const sidik = arr.map((m) => m.id + ":" + (m.status || "") + ":" +
-    (m.ts <= readUpTo ? "1" : "0") + ":" + (m.reactions || []).join("") +
+    (m.ts <= readUpTo ? "1" : "0") + ":" + JSON.stringify(m.reactions || []) +
     ":" + (m.editedAt || 0) + ":" + (m.text || "").length +
     (bintang.has(m.id) ? ":★" : "") + (pengingat.has(m.id) ? ":🔔" + pengingat.get(m.id) : "")).join("|") +
     "#" + renderLimit + "#" + partnerLabel();
@@ -2156,7 +2158,7 @@ function render(keepScroll = true) {
     }
     const mine = m.from === clientId;
     const sig = [m.status || "", m.ts <= readUpTo ? "dibaca" : "",
-      (m.reactions || []).join(""), bintang.has(m.id) ? "★" : "", pengingat.has(m.id) ? "🔔" + pengingat.get(m.id) : "",
+      JSON.stringify(m.reactions || []), bintang.has(m.id) ? "★" : "", pengingat.has(m.id) ? "🔔" + pengingat.get(m.id) : "",
       m.editedAt || 0, (m.text || "").length, m.sekaliLihat ? (m.sekaliLihatDibuka ? "sl-dibuka" : "sl") : "",
       prev && prev.from === m.from ? "sama" : "beda",
       partnerLabel()].join("|");
@@ -2416,9 +2418,22 @@ function render(keepScroll = true) {
       q.append(qb, document.createTextNode(String(m.quote.text).slice(0, 160)));
       row.insertBefore(q, row.children[row.querySelector(".sender") ? 1 : 0] || null);
     }
-    if (!m.deleted && Array.isArray(m.reactions) && m.reactions.length) {
+    if (!m.deleted && reaksiTampil(m).length) {
       const rx = document.createElement("div"); rx.className = "reactions";
-      for (const e of m.reactions) { const sp = document.createElement("span"); sp.textContent = e; rx.append(sp); }
+      const kelompok = new Map();
+      for (const r of reaksiTampil(m)) {
+        if (!kelompok.has(r.emoji)) kelompok.set(r.emoji, []);
+        kelompok.get(r.emoji).push(r.from);
+      }
+      for (const [e, dari] of kelompok) {
+        const sp = document.createElement("span");
+        sp.textContent = e + (dari.length > 1 ? " " + dari.length : "");
+        if (dari.includes(clientId)) sp.className = "mine";
+        const siapa = dari.map((f) => f === clientId ? "kamu" : f ? "pasanganmu" : "reaksi lama").join(" dan ");
+        sp.setAttribute("aria-label", "Reaksi " + e + " dari " + siapa + ".");
+        sp.title = sp.getAttribute("aria-label");
+        rx.append(sp);
+      }
       row.append(rx);
     }
     const meta = document.createElement("div"); meta.className = "meta";
@@ -2520,7 +2535,7 @@ async function sendSignal(obj) {
   try {
     const data = await seal({ ...obj, from: clientId, role: myRole, name: myName, ts: Date.now() });
     if (wsOpen) ws.send(JSON.stringify({ type:"signal", from: clientId, role: myRole, fromName: myName, hint, data }));
-    if (obj.kind && (obj.kind.startsWith("call-") || obj.kind === "presence" || obj.kind === "ringtone" || obj.kind === "read" || obj.kind === "edit" || obj.kind === "delete")) {
+    if (obj.kind && (obj.kind.startsWith("call-") || obj.kind === "presence" || obj.kind === "ringtone" || obj.kind === "read" || obj.kind === "edit" || obj.kind === "delete" || obj.kind === "react")) {
       const paket = JSON.stringify({ id: Math.random().toString(36).slice(2), ts: Date.now(), data });
       fetch("/api/room/" + roomId + "/sinyal", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -2701,10 +2716,13 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
     }
   } else if (obj.kind === "react") {
     const target = messages.get(obj.msgId);
-    if (target && !target.deleted) {
-      target.reactions = target.reactions || [];
-      if (!target.reactions.includes(obj.emoji)) target.reactions.push(obj.emoji);
-      persist(); render();
+    if (target && obj.from) {
+      // Format lama (tanpa reactSeq/hapus) diterima sebagai
+      // reaksi pengirimnya; lepas hanya dari versi baru.
+      const emoji = obj.hapus ? null : obj.emoji;
+      if (terapkanReaksi(target, obj.from, emoji, obj.reactSeq || obj.ts)) {
+        persist(); render();
+      }
     }
   } else if (obj.kind && obj.kind.startsWith("call-")) {
     handleCallSignal(obj);
@@ -3723,6 +3741,43 @@ $("actDeleteLocal").addEventListener("click", () => {
     toast("penghapusan diurungkan");
   });
 });
+/* Reaksi satu per orang (Odin/Saga/Ullr/Hlin 27 Des 13.01):
+   entri {emoji, from, seq}; emoji null = tombstone lepas
+   berversi supaya putar ulang sinyal lama tidak
+   membangkitkan reaksi yang sudah dilepas. Data lama
+   string jadi entri warisan anonim from null, tidak
+   dikarang pemiliknya; reaksi baru siapa pun menggantikannya. */
+const EMOJI_REAKSI = ["❤️","🩷","😂","🥺","😘","👍"];
+function reaksiNorm(m) {
+  if (!m || !Array.isArray(m.reactions)) return [];
+  const per = new Map();
+  for (const e of m.reactions) {
+    const r = typeof e === "string" ? { emoji: e, from: null, seq: 0 }
+      : (e && typeof e === "object" ? { emoji: e.emoji ?? null, from: e.from || null, seq: Number(e.seq) || 0 } : null);
+    if (!r || (r.emoji !== null && !EMOJI_REAKSI.includes(r.emoji))) continue;
+    if (!r.from && !r.emoji) continue;
+    const kunci = r.from || ("warisan:" + r.emoji);
+    const lama = per.get(kunci);
+    if (!lama || r.seq >= lama.seq) per.set(kunci, r);
+  }
+  return [...per.values()];
+}
+function reaksiTampil(m) { return reaksiNorm(m).filter((r) => r.emoji); }
+function reaksiSaya(m) {
+  const r = reaksiNorm(m).find((x) => x.from === clientId);
+  return r && r.emoji ? r.emoji : null;
+}
+function terapkanReaksi(m, from, emoji, seq) {
+  if (!m || m.deleted || m.sekaliLihat || !from) return false;
+  if (emoji !== null && !EMOJI_REAKSI.includes(emoji)) return false;
+  const waktu = Number(seq) || Date.now();
+  const arr = reaksiNorm(m);
+  const lama = arr.find((r) => r.from === from);
+  if (lama && lama.seq >= waktu) return false;
+  m.reactions = arr.filter((r) => r.from !== from && r.from !== null)
+    .concat([{ emoji: emoji || null, from, seq: waktu }]);
+  return true;
+}
 function openActions(m) {
   actionMsg = m;
   $("actCopy").hidden = !m.text;
@@ -3735,17 +3790,32 @@ function openActions(m) {
   $("actPin").textContent = loadPinned()?.id === m.id ? "Lepas sematan" : "Sematkan pesan";
   const pengingatAda = reminderFor(m.id);
   $("actRemind").textContent = pengingatAda ? "🔔 Pengingat " + fmtReminder(pengingatAda.at) : "🔔 Ingatkan saya";
+  $("reactRow").hidden = !!m.sekaliLihat;
+  const aktif = reaksiSaya(m);
+  for (const b of $("reactRow").children) {
+    const e = b.dataset.emoji;
+    b.classList.toggle("aktif", e === aktif);
+    b.setAttribute("aria-pressed", e === aktif ? "true" : "false");
+    b.setAttribute("aria-label", e === aktif
+      ? "Reaksi " + e + " kamu aktif. Ketuk untuk melepas."
+      : (aktif ? "Ganti reaksi menjadi " + e : "Reaksi " + e));
+  }
   $("msgActions").showModal();
 }
-for (const e of ["❤️","🩷","😂","🥺","😘","👍"]) {
+for (const e of EMOJI_REAKSI) {
   const b = document.createElement("button");
-  b.type = "button"; b.textContent = e; b.setAttribute("aria-label", "Reaksi " + e);
+  b.type = "button"; b.textContent = e; b.dataset.emoji = e;
+  b.setAttribute("aria-label", "Reaksi " + e);
   b.addEventListener("click", () => {
-    if (!actionMsg) return;
-    actionMsg.reactions = actionMsg.reactions || [];
-    if (!actionMsg.reactions.includes(e)) actionMsg.reactions.push(e);
+    if (!actionMsg || actionMsg.sekaliLihat || actionMsg.deleted) return;
+    // Ketuk emoji sama melepas, emoji lain mengganti.
+    // hapus:true supaya pasangan versi lama tidak menerima
+    // emoji null; versi lama memang belum bisa melepas.
+    const lepas = reaksiSaya(actionMsg) === e;
+    const seq = Date.now();
+    terapkanReaksi(actionMsg, clientId, lepas ? null : e, seq);
     persist(); render();
-    sendSignal({ kind: "react", msgId: actionMsg.id, emoji: e });
+    sendSignal({ kind: "react", msgId: actionMsg.id, emoji: e, hapus: lepas, reactSeq: seq });
     $("msgActions").close();
   });
   $("reactRow").append(b);
