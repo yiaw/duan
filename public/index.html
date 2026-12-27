@@ -1099,6 +1099,8 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn ghost" id="actStar">Beri bintang</button>
     <button class="btn ghost" id="actPin">Sematkan pesan</button>
     <button class="btn ghost" id="actRemind">🔔 Ingatkan saya</button>
+    <button class="btn ghost danger" id="actDeleteAll" hidden>Hapus untuk semua orang</button>
+    <button class="btn ghost danger" id="actDeleteLocal">Hapus di perangkat ini saja</button>
     <button class="btn ghost" id="actClose">Tutup</button>
   </div>
 </dialog>
@@ -1526,12 +1528,13 @@ function barisEkspor(m) {
     " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
   const siapa = String(m.from === clientId ? (myName || "Saya") : (m.name || partner.name || "Dia")).replace(/\s+/g, " ").trim() || "Tanpa nama";
   const isi = [];
-  if (m.quote && m.quote.text) isi.push("(membalas: " + String(m.quote.text).replace(/\s+/g, " ").slice(0, 80) + ")");
-  if (m.text) isi.push(m.text);
-  if (m.imgId && !m.sticker) isi.push("[foto" + (m.fileSize ? " " + Math.max(1, Math.round(m.fileSize / 1024)) + " KB" : "") + "]");
-  if (m.sticker || m.stickerPhoto) isi.push("[stiker]");
-  if (m.voice) isi.push("[pesan suara" + (m.dur ? " " + Math.round(m.dur) + " detik" : "") + "]");
-  if (m.fileName) isi.push("[file: " + m.fileName + "]");
+  if (m.deleted) isi.push("[pesan dihapus]");
+  else if (m.quote && m.quote.text) isi.push("(membalas: " + String(m.quote.text).replace(/\s+/g, " ").slice(0, 80) + ")");
+  if (!m.deleted && m.text) isi.push(m.text);
+  if (!m.deleted && m.imgId && !m.sticker) isi.push("[foto" + (m.fileSize ? " " + Math.max(1, Math.round(m.fileSize / 1024)) + " KB" : "") + "]");
+  if (!m.deleted && (m.sticker || m.stickerPhoto)) isi.push("[stiker]");
+  if (!m.deleted && m.voice) isi.push("[pesan suara" + (m.dur ? " " + Math.round(m.dur) + " detik" : "") + "]");
+  if (!m.deleted && m.fileName) isi.push("[file: " + m.fileName + "]");
   if (!isi.length) isi.push("[pesan]");
   // baris lanjutan pesan multi-baris diindentasi, biar tidak
   // terlihat seperti pesan baru (masukan Ullr)
@@ -1599,8 +1602,13 @@ function persist() {
 function restore() {
   try {
     const tomb = typeof loadHilang === "function" ? loadHilang() : new Set();
+    const tombHapus = typeof loadTerhapus === "function" ? loadTerhapus() : new Set();
     for (const m of JSON.parse(localStorage.getItem(storeKey()) || "[]")) {
       if (tomb.has(m.id)) continue;
+      // hapus lokal: tidak bangkit dari riwayat tersimpan;
+      // hapus untuk semua: penanda tetap tampil tanpa isi
+      if (tombHapus.has(m.id) && !m.deleted) continue;
+      if (m.deleted) { m.text = ""; m.imgId = undefined; m.quote = undefined; }
       if (m.status === "mengirim") m.status = "antre";
       messages.set(m.id, m);
     }
@@ -2057,7 +2065,12 @@ function render(keepScroll = true) {
       const sn = document.createElement("div"); sn.className = "sender";
       sn.textContent = partnerLabel(); row.append(sn);
     }
-    if (m.sticker && m.sticker.startsWith("twemoji:")) {
+    if (m.deleted) {
+      const b = document.createElement("div");
+      b.className = "bubble"; b.style.fontStyle = "italic"; b.style.opacity = ".65";
+      b.textContent = "🚫 Pesan ini dihapus";
+      row.append(b);
+    } else if (m.sticker && m.sticker.startsWith("twemoji:")) {
       const img = document.createElement("img");
       img.className = "stickertw";
       img.src = "stiker-twemoji/" + m.sticker.slice(8) + ".svg";
@@ -2208,13 +2221,13 @@ function render(keepScroll = true) {
       const b = document.createElement("div"); b.className = "bubble"; b.textContent = m.text;
       row.append(b);
     }
-    if (m.quote && m.quote.text) {
+    if (!m.deleted && m.quote && m.quote.text) {
       const q = document.createElement("div"); q.className = "quote bubble";
       const qb = document.createElement("b"); qb.textContent = m.quote.name || "";
       q.append(qb, document.createTextNode(String(m.quote.text).slice(0, 160)));
       row.insertBefore(q, row.children[row.querySelector(".sender") ? 1 : 0] || null);
     }
-    if (Array.isArray(m.reactions) && m.reactions.length) {
+    if (!m.deleted && Array.isArray(m.reactions) && m.reactions.length) {
       const rx = document.createElement("div"); rx.className = "reactions";
       for (const e of m.reactions) { const sp = document.createElement("span"); sp.textContent = e; rx.append(sp); }
       row.append(rx);
@@ -2316,7 +2329,7 @@ async function sendSignal(obj) {
   try {
     const data = await seal({ ...obj, from: clientId, role: myRole, name: myName, ts: Date.now() });
     if (wsOpen) ws.send(JSON.stringify({ type:"signal", from: clientId, role: myRole, fromName: myName, hint, data }));
-    if (obj.kind && (obj.kind.startsWith("call-") || obj.kind === "presence" || obj.kind === "ringtone" || obj.kind === "read" || obj.kind === "edit")) {
+    if (obj.kind && (obj.kind.startsWith("call-") || obj.kind === "presence" || obj.kind === "ringtone" || obj.kind === "read" || obj.kind === "edit" || obj.kind === "delete")) {
       const paket = JSON.stringify({ id: Math.random().toString(36).slice(2), ts: Date.now(), data });
       fetch("/api/room/" + roomId + "/sinyal", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -2382,20 +2395,22 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
   let obj;
   try { obj = await openSealed(data); } catch { return; }
   if (!obj) return;
-  if (onlyEdit && obj.kind !== "edit") return;
+  if (onlyEdit && obj.kind !== "edit" && obj.kind !== "delete") return;
   const punyaSaya = obj.from === clientId;
   if (obj.name && !punyaSaya) partner.name = obj.name;
   if (obj.kind === "chat") {
     if (loadHilang().has(obj.id)) return;
     const isNew = !messages.has(obj.id);
     const lama = messages.get(obj.id);
+    const sudahDihapus = loadTerhapus().has(obj.id) || !!(lama && lama.deleted);
     messages.set(obj.id, { id:obj.id, from:obj.from, fromRole:obj.role, name:obj.name,
+      deleted: sudahDihapus || undefined,
       // riwayat server menyimpan teks asli; hasil edit lokal yang
       // lebih baru tidak boleh ketimpa teks lama saat muat ulang
-      text: lama && lama.editedAt ? lama.text : (obj.text || ""),
+      text: sudahDihapus ? "" : (lama && lama.editedAt ? lama.text : (obj.text || "")),
       editedAt: lama ? lama.editedAt : undefined,
       editSeq: lama ? lama.editSeq : undefined,
-      ts:obj.ts, status:"terkirim", imgId:obj.imgId, w:obj.w, h:obj.h, sticker:obj.sticker, imgType:obj.imgType, stickerPhoto:obj.stickerPhoto, voice:obj.voice, dur:obj.dur, quote:obj.quote, fileName:obj.fileName, fileSize:obj.fileSize, sementara:jangkaSah(obj.sementara) || undefined, hilangPada:lama ? lama.hilangPada : undefined });
+      ts:obj.ts, status:"terkirim", imgId:sudahDihapus ? undefined : obj.imgId, w:obj.w, h:obj.h, sticker:sudahDihapus ? undefined : obj.sticker, imgType:obj.imgType, stickerPhoto:sudahDihapus ? undefined : obj.stickerPhoto, voice:sudahDihapus ? undefined : obj.voice, dur:obj.dur, quote:sudahDihapus ? undefined : obj.quote, fileName:sudahDihapus ? undefined : obj.fileName, fileSize:obj.fileSize, sementara:jangkaSah(obj.sementara) || undefined, hilangPada:lama ? lama.hilangPada : undefined });
     if (!punyaSaya) {
       partner.lastSeen = Math.max(partner.lastSeen, obj.ts);
       // dia balas = pesan kita sebelumnya sudah dibaca
@@ -2456,7 +2471,7 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
     // pesan asli (toleransi selisih jam 60 detik, Thor).
     const target = messages.get(obj.msgId);
     const teksBaru = typeof obj.text === "string" ? obj.text.trim() : "";
-    if (target && obj.from === target.from && teksBaru && teksBaru.length <= 4000 &&
+    if (target && !target.deleted && obj.from === target.from && teksBaru && teksBaru.length <= 4000 &&
         !target.imgId && !target.sticker && !target.voice &&
         Number(obj.editSeq) > (target.editSeq || 0) &&
         Number(obj.editedAt) > 0 &&
@@ -2469,9 +2484,25 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
       }
       persist(); render();
     }
+  } else if (obj.kind === "delete") {
+    // Hapus untuk semua hanya diterima dari pengirim asli,
+    // dalam batas 24 jam dari pesan asli (toleransi jam 60
+    // detik, kasus Vidar). Sinyal yang datang sebelum pesan
+    // aslinya disimpan sebagai tombstone: pesan yang menyusul
+    // langsung jadi penanda, isinya tidak pernah tampil.
+    // Berulang tidak apa-apa, hasil akhir satu penanda.
+    const target = messages.get(obj.msgId);
+    const deletedAt = Number(obj.deletedAt);
+    if (typeof obj.msgId === "string" && deletedAt > 0 &&
+        (!target || (obj.from === target.from &&
+          deletedAt - target.ts <= HAPUS_SEMUA_BATAS_MS + 60000))) {
+      simpanTerhapus(obj.msgId);
+      if (target && !target.deleted) terapkanHapus(target);
+      persist(); render(); renderPinned();
+    }
   } else if (obj.kind === "react") {
     const target = messages.get(obj.msgId);
-    if (target) {
+    if (target && !target.deleted) {
       target.reactions = target.reactions || [];
       if (!target.reactions.includes(obj.emoji)) target.reactions.push(obj.emoji);
       persist(); render();
@@ -3232,7 +3263,7 @@ $("clearBtn").addEventListener("click", () => {
   if (!confirm("Hapus riwayat chat di perangkat ini? Di perangkat dia tetap ada.")) return;
   localStorage.setItem("duan:cleared:" + roomId, String(Date.now()));
   messages.clear(); localStorage.removeItem(storeKey());
-  localStorage.removeItem(starredKey()); localStorage.removeItem(pinnedKey()); localStorage.removeItem(remindersKey()); clearAllDrafts();
+  localStorage.removeItem(starredKey()); localStorage.removeItem(pinnedKey()); localStorage.removeItem(remindersKey()); try { localStorage.removeItem(terhapusKey()); } catch {} clearAllDrafts();
   // pengaturan bisu (bisuKey) sengaja tidak dihapus: bukan isi chat
   input.value = ""; autogrow(); render(false);
   toast("riwayat di perangkat ini dihapus. di perangkat dia tetap ada");
@@ -3259,7 +3290,7 @@ $("replyCancel").addEventListener("click", clearReply);
 // teks lama; tidak ada pesan pengganti yang dikirim diam-diam.
 const EDIT_BATAS_MS = 15 * 60 * 1000;
 function canEditMsg(m) {
-  if (!m || m.from !== clientId || !m.text) return false;
+  if (!m || m.deleted || m.from !== clientId || !m.text) return false;
   if (m.imgId || m.sticker || m.voice || m.fileName) return false;
   if (m.status === "antre" || m.status === "mengirim") return true;
   return Date.now() - m.ts <= EDIT_BATAS_MS;
@@ -3320,10 +3351,83 @@ $("actEdit").addEventListener("click", () => {
   startEdit(actionMsg);
 });
 $("editCancel").addEventListener("click", cancelEdit);
+
+/* ---------- hapus pesan untuk semua orang ---------- */
+// Kontrak Saga/Syn/Vidar 27 Des 08.01: pesan sendiri yang sudah
+// terkirim bisa dihapus untuk semua orang dalam 24 jam; sinyal
+// terenkripsi ujung ke ujung seperti edit, tersimpan di server
+// sebagai blob terenkripsi biar pasangan offline menerimanya
+// (diambil 7 hari ke belakang). Kedua sisi gelembung berubah
+// jadi penanda tanpa isi; bintang, semat, pengingat, kutipan,
+// pencarian, dan ekspor ikut bersih. Yang tidak bisa ditarik:
+// tangkapan layar, salinan, dan ekspor lama yang sudah keluar.
+// Pasangan versi lama mengabaikan sinyal ini dan tetap melihat
+// isi lama. Tanpa AI sama sekali.
+const HAPUS_SEMUA_BATAS_MS = 24 * 3600 * 1000;
+const terhapusKey = () => "duan:terhapus:" + roomId;
+function loadTerhapus() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(terhapusKey()) || "[]");
+    return new Set(Array.isArray(arr) ? arr.filter((x) => typeof x === "string") : []);
+  } catch { return new Set(); }
+}
+function simpanTerhapus(id) {
+  const tomb = loadTerhapus(); tomb.add(id);
+  try { localStorage.setItem(terhapusKey(), JSON.stringify([...tomb].slice(-1000))); } catch {}
+}
+function canDeleteForAll(m) {
+  if (!m || m.from !== clientId || m.deleted) return false;
+  if (m.status === "antre" || m.status === "mengirim") return false;
+  return Date.now() - m.ts <= HAPUS_SEMUA_BATAS_MS;
+}
+function terapkanHapus(m) {
+  m.deleted = true;
+  m.text = ""; m.imgId = undefined; m.sticker = undefined;
+  m.stickerPhoto = undefined; m.voice = undefined;
+  m.fileName = undefined; m.quote = undefined; m.reactions = undefined;
+  saveStarred(loadStarred().filter((x) => x.id !== m.id));
+  const pin = loadPinned();
+  if (pin && pin.id === m.id) { try { localStorage.removeItem(pinnedKey()); } catch {} }
+  saveReminders(loadReminders().filter((x) => x.id !== m.id));
+  for (const x of messages.values()) {
+    if (x.quote && x.quote.id === m.id) x.quote.text = "Pesan terhapus";
+  }
+  if (replyingTo && replyingTo.id === m.id) clearReply();
+  if (editingMsg && editingMsg.id === m.id) endEdit();
+}
+$("actDeleteAll").addEventListener("click", () => {
+  const m = actionMsg;
+  if (!m || !canDeleteForAll(m)) return;
+  $("msgActions").close();
+  if (!confirm("Hapus pesan ini untuk semua orang? Isinya hilang dari ruangan ini di kedua sisi dan berubah jadi penanda. Tangkapan layar dan salinan yang sudah dibuat tidak bisa ditarik.")) return;
+  simpanTerhapus(m.id);
+  terapkanHapus(m);
+  persist(); render(); renderPinned();
+  sendSignal({ kind: "delete", msgId: m.id, deletedAt: Date.now() });
+  toast("pesan dihapus untuk semua orang");
+});
+$("actDeleteLocal").addEventListener("click", () => {
+  const m = actionMsg;
+  if (!m) return;
+  $("msgActions").close();
+  if (!confirm("Hapus pesan ini di perangkat ini saja? Pasangan tetap melihatnya.")) return;
+  simpanTerhapus(m.id);
+  messages.delete(m.id);
+  saveStarred(loadStarred().filter((x) => x.id !== m.id));
+  const pin = loadPinned();
+  if (pin && pin.id === m.id) { try { localStorage.removeItem(pinnedKey()); } catch {} }
+  saveReminders(loadReminders().filter((x) => x.id !== m.id));
+  for (const x of messages.values()) {
+    if (x.quote && x.quote.id === m.id) x.quote.text = "Pesan terhapus";
+  }
+  persist(); render(); renderPinned();
+  toast("pesan dihapus di perangkat ini");
+});
 function openActions(m) {
   actionMsg = m;
   $("actCopy").hidden = !m.text;
   $("actEdit").hidden = !canEditMsg(m);
+  $("actDeleteAll").hidden = !canDeleteForAll(m);
   $("actStar").textContent = isStarred(m.id) ? "Hapus bintang" : "Beri bintang";
   $("actPin").textContent = loadPinned()?.id === m.id ? "Lepas sematan" : "Sematkan pesan";
   const pengingatAda = reminderFor(m.id);
