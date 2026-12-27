@@ -949,6 +949,24 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
   </div>
 </dialog>
 
+<dialog id="galeriDlg" class="page" aria-labelledby="galeriTitle">
+  <div class="pagehead">
+    <button type="button" class="backbtn" data-back="galeriDlg" aria-label="Kembali">←</button>
+    <h2 id="galeriTitle">galeri media ruangan ini</h2>
+  </div>
+  <div class="pagebody">
+    <p class="note">Foto, video, berkas, dan tautan dari 500 pesan terakhir yang tersimpan di perangkat ini. Media dari pesan yang lebih lama, sudah terhapus, atau sekali lihat tidak tampil di sini. Ketuk baris buat lompat ke pesan aslinya; galeri ini tidak mengunduh apa pun dan tidak ke server.</p>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px" role="tablist" aria-label="Filter galeri media">
+      <button type="button" class="btn ghost" data-galeri="semua" aria-selected="true">Semua</button>
+      <button type="button" class="btn ghost" data-galeri="foto" aria-selected="false" aria-label="Tampilkan foto saja">Foto</button>
+      <button type="button" class="btn ghost" data-galeri="video" aria-selected="false" aria-label="Tampilkan video saja">Video</button>
+      <button type="button" class="btn ghost" data-galeri="berkas" aria-selected="false" aria-label="Tampilkan berkas saja">Berkas</button>
+      <button type="button" class="btn ghost" data-galeri="tautan" aria-selected="false" aria-label="Tampilkan tautan saja">Tautan</button>
+    </div>
+    <div id="galeriList" style="display:grid;gap:6px"></div>
+  </div>
+</dialog>
+
 <div class="pinlock" id="pinLock" hidden role="dialog" aria-modal="true" aria-labelledby="pinLockTitle">
   <div class="kartu">
     <h2 id="pinLockTitle">terkunci</h2>
@@ -1232,6 +1250,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 <dialog id="menuDlg" class="sheet" aria-label="Menu">
   <button type="button" class="menuitem" id="menuArsip"><span class="mi">🗄</span><span id="menuArsipLabel">Arsipkan ruangan ini</span></button>
   <button type="button" class="menuitem" id="menuBelum" aria-label="Tandai ruangan ini belum dibaca"><span class="mi">●</span><span id="menuBelumLabel">Tandai belum dibaca</span></button>
+  <button type="button" class="menuitem" id="menuGaleri" aria-label="Buka galeri media ruangan ini"><span class="mi"><svg><use href="#i-foto"/></svg></span><span>Galeri media</span></button>
   <button type="button" class="menuitem" id="menuSettings"><span class="mi"><svg><use href="#i-gear"/></svg></span><span>Pengaturan</span></button>
   <button type="button" class="menuitem" id="menuRefresh"><span class="mi"><svg><use href="#i-refresh"/></svg></span><span>Refresh halaman</span></button>
   <button type="button" class="menuitem" id="menuGrupAi"><span class="mi"><svg><use href="#i-spark"/></svg></span><span>Grup bertiga</span></button>
@@ -4687,6 +4706,92 @@ $("starredBtn").addEventListener("click", () => {
   renderStarred();
   $("starredDlg").showModal();
 });
+/* ---------- galeri media ruangan, lokal saja ----------
+   Dari riwayat perangkat ini (maks 500 pesan), tanpa AI,
+   tidak ke server/pasangan, tidak mengunduh media baru:
+   barisnya metadata saja, ketuk lompat ke pesan asli.
+   Foto sekali lihat, pesan terhapus, dan pesan sistem
+   tidak pernah tampil (Hermes). Tautan cuma http/https
+   dari teks pesan; skema lain tidak ditautkan. */
+let galeriFilter = "semua";
+function galeriEntri() {
+  const out = [];
+  const semua = [...messages.values()].sort((a, b) => b.ts - a.ts);
+  for (const m of semua) {
+    if (!m || m.deleted || m.sekaliLihat || m.system) continue;
+    const pengirim = m.from === clientId ? myName : partnerLabel();
+    const kapan = fmtDay(m.ts) + " " + fmtTime(m.ts);
+    const ukuran = m.fileSize ? " · " + Math.max(1, Math.round(m.fileSize / 1024)) + " KB" : "";
+    if (m.fileName && String(m.imgType || "").startsWith("video/")) {
+      out.push({ id: m.id, jenis: "video", label: "Video " + m.fileName + ukuran, pengirim, kapan });
+    } else if (m.fileName) {
+      out.push({ id: m.id, jenis: "berkas", label: "Berkas " + m.fileName + ukuran, pengirim, kapan });
+    } else if (m.imgId && !m.sticker && !m.voice) {
+      out.push({ id: m.id, jenis: "foto", label: "Foto" + ukuran, pengirim, kapan });
+    }
+    if (m.text) {
+      const urls = m.text.match(/https?:\/\/[^\s<>"']+/gi) || [];
+      for (const mentah of urls.slice(0, 3)) {
+        const bersih = mentah.replace(/[.,;:!?)]+$/, "");
+        let domain = "";
+        try { domain = new URL(bersih).hostname; } catch { continue; }
+        if (domain) out.push({ id: m.id, jenis: "tautan", label: "Tautan " + domain, pengirim, kapan });
+      }
+    }
+  }
+  return out;
+}
+function renderGaleri() {
+  const box = $("galeriList"); box.replaceChildren();
+  document.querySelectorAll("[data-galeri]").forEach((b) =>
+    b.setAttribute("aria-selected", b.dataset.galeri === galeriFilter ? "true" : "false"));
+  const arr = galeriEntri().filter((x) => galeriFilter === "semua" || x.jenis === galeriFilter);
+  if (!arr.length) {
+    const d = document.createElement("p"); d.className = "note";
+    d.textContent = galeriFilter === "semua"
+      ? "Belum ada media di ruangan ini. Foto, video, berkas, dan tautan yang masih ada di perangkat ini akan tampil di sini."
+      : "Belum ada " + galeriFilter + " di 500 pesan terakhir.";
+    box.append(d); return;
+  }
+  for (const x of arr) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "menuitem";
+    b.style.cssText = "text-align:left";
+    b.setAttribute("aria-label", x.label + " dari " + x.pengirim + ", " + x.kapan + ". Ketuk untuk melompat ke pesan.");
+    const tx = document.createElement("span");
+    tx.textContent = x.label;
+    const sm = document.createElement("small");
+    sm.textContent = x.pengirim + " · " + x.kapan;
+    tx.append(sm); b.append(tx);
+    b.addEventListener("click", () => {
+      if (!messages.has(x.id)) {
+        toast("Pesan asal sudah tidak ada di perangkat ini.");
+        renderGaleri(); return;
+      }
+      $("galeriDlg").close();
+      const all = [...messages.values()].sort((a, c) => a.ts - c.ts);
+      const idx = all.findIndex((m) => m.id === x.id);
+      renderLimit = Math.max(30, all.length - idx + 10);
+      render();
+      const el = inner.querySelector('[data-msg-id="' + x.id + '"]');
+      if (el) {
+        el.scrollIntoView({ block: "center" });
+        el.style.transition = "background .3s";
+        el.style.background = "var(--accent-soft)";
+        setTimeout(() => { el.style.background = ""; }, 1600);
+      }
+    });
+    box.append(b);
+  }
+}
+document.querySelectorAll("[data-galeri]").forEach((b) =>
+  b.addEventListener("click", () => { galeriFilter = b.dataset.galeri; renderGaleri(); }));
+$("menuGaleri").addEventListener("click", () => {
+  $("menuDlg").close();
+  galeriFilter = "semua";
+  renderGaleri();
+  $("galeriDlg").showModal();
+});
 $("searchBtn").addEventListener("click", () => {
   $("searchDlg").showModal();
   $("searchInput").value = ""; $("searchResults").replaceChildren();
@@ -5301,6 +5406,9 @@ function pinTampil(judul, catatan, tombol, bolehBatal) {
 function pinKunci() {
   if (!pinAktif()) return;
   pinMode = "buka"; pinTerkunci = true;
+  // Galeri media ikut tertutup total saat PIN mengunci
+  // (Hermes): daftar dikosongkan, tidak ada nama berkas bocor.
+  try { if ($("galeriDlg").open) $("galeriDlg").close(); $("galeriList").replaceChildren(); } catch {}
   document.body.classList.add("terkunci");
   pinTampil("terkunci", "Masukkan PIN buat membuka chat di perangkat ini.", "Buka", false);
 }
