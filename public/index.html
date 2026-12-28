@@ -1107,7 +1107,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn ghost" id="unduhOtomatisBtn">Unduh media otomatis: Selalu</button>
     <p class="note">Unduh media otomatis mengatur kapan media masuk yang belum ada di perangkat ini (foto, suara, berkas, stiker) diunduh: Selalu, Hanya Wi-Fi, atau Ketuk dulu. Bedanya dengan Hemat Data: pengaturan ini soal kapan unduhan otomatis jalan, Hemat Data soal ukuran dan kualitas foto yang kamu kirim sekaligus menahan media masuk. Keduanya tidak saling menimpa, yang lebih menahan yang menang: Hemat Data nyala tetap menahan walau mode Selalu, dan mode Ketuk dulu tetap menahan walau Hemat Data mati. Hanya Wi-Fi cuma jalan kalau browser melaporkan jaringan Wi-Fi; banyak browser tidak melaporkan jenis jaringan, dan kalau jenisnya tidak diketahui media ditahan dengan label apa adanya sampai kamu ketuk atau Wi-Fi terdeteksi. Hotspot dari hp lain bisa terlihat sebagai Wi-Fi oleh browser, jadi kuota hotspot itu tetap bisa terpakai. Media yang ditahan mulai diunduh sendiri begitu Wi-Fi terdeteksi, unduhan yang sudah jalan tidak diputus waktu jaringan pindah, dan ketuk placeholder selalu bisa mengunduh satu media itu sekarang tanpa mengubah pengaturan. Foto sekali lihat tidak pernah diunduh otomatis. Pilihan ini cuma di perangkat ini, tidak ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus bareng riwayat perangkat.</p>
     <button class="btn ghost" id="vnBerurutanBtn" aria-pressed="true">Putar pesan suara berurutan: nyala</button>
-    <p class="note">Sesudah satu pesan suara selesai, Duan lanjut ke pesan suara berikutnya di ruangan ini. Hanya di perangkat ini, pasanganmu tidak diberi tahu, dan tidak ada transkrip.</p>
+    <p class="note">Sesudah satu pesan suara selesai, Duan lanjut ke pesan suara berikutnya di ruangan ini. Hanya di perangkat ini, pasanganmu tidak diberi tahu, dan tidak ada transkrip. Tombol kecil di gelembung pesan suara menggilir kecepatan putar 1x, 1,5x, lalu 2x; pilihan itu tersimpan di perangkat ini saja, berlaku juga untuk pesan suara berikutnya dan yang sedang diputar, tidak dikirim ke server atau pasangan, dan tidak masuk ekspor atau cadangan.</p>
     <button class="btn ghost" id="sembunyiDibacaBtn" aria-pressed="false">Sembunyikan tanda dibaca: mati</button>
     <button class="btn ghost" id="sembunyiOnlineBtn" aria-pressed="false">Sembunyikan terakhir dilihat/online: mati</button>
     <p class="note">Dua sakelar ini cuma di perangkat ini, tanpa AI, dan tidak disimpan di data bersama server. Menyembunyikan berarti berhenti mengirim sinyalnya, bukan cuma menyembunyikan tampilan: tanda dibaca tidak dikirim dan tidak ditulis ke data bersama, terakhir dilihat/online dan indikator mengetik juga berhenti. Timbal balik: selama kamu menyembunyikan, status pasangan yang sama juga tidak ditampilkan ke kamu. Sinyal yang sudah terkirim sebelum sakelar menyala tidak bisa ditarik, pasangan versi lama mungkin masih menampilkan status terakhir yang sudah mereka terima, dan perangkat lain tetap mengirim sampai sakelar ini dinyalakan di sana. Saat sakelar dimatikan lagi hanya sinyal baru yang berjalan; bacaan selama sembunyi tidak dikirim susulan. Server tetap tahu kapan perangkatmu tersambung dan mengambil pesan, jadi ini menyembunyikan dari pasangan, bukan dari server. Pesan sementara yang kamu kirim dihitung sejak tanda dibaca pasangan diterima; kalau pasangan menyembunyikan tanda dibacanya, pesan itu bisa bertahan sampai batas belum terbaca 30 hari di perangkatmu.</p>
@@ -1819,9 +1819,35 @@ function vnRencanaLanjut(sisa, masihAda, ditahan) {
 function vnBolehLanjut(pengaturanAktif, rantaiAda, terkunci) {
   return !!(pengaturanAktif && rantaiAda && !terkunci);
 }
+/* Kecepatan putar pesan suara 1x / 1,5x / 2x: tombol kecil di
+   gelembung suara bergilir 1x -> 1,5x -> 2x -> 1x. Pilihan
+   tersimpan di perangkat ini saja (localStorage
+   "duan:vnKecepatan"), nilai rusak jatuh ke 1x dan ditulis
+   ulang sah. Berlaku untuk putar berikutnya, putar berurutan,
+   dan yang sedang diputar bila diganti di tengah; seek tidak
+   mengubahnya. Mengganti kecepatan tidak memutar apa pun,
+   jadi pesan sekali dengar tetap sekali: tidak memberi putar
+   ulang dan tidak menandai sudah didengar. Tidak dikirim ke
+   server atau pasangan, tidak masuk ekspor dan cadangan
+   terenkripsi, dan tidak ikut terhapus bareng riwayat.
+   Tanpa AI sama sekali. */
+function vnKecepatanNilai(tersimpan) {
+  return tersimpan === "1.5" ? 1.5 : tersimpan === "2" ? 2 : 1;
+}
 function vnKecepatanBerikutnya(k) { return k === 1 ? 1.5 : k === 1.5 ? 2 : 1; }
-function vnLabelKecepatan(k) { return (k === 1.5 ? "1.5" : k === 2 ? "2" : "1") + "x"; }
-function vnTerapkanKecepatan(audio, k) { if (audio) audio.playbackRate = k; return k; }
+function vnLabelKecepatan(k) { return (k === 1.5 ? "1,5" : k === 2 ? "2" : "1") + "x"; }
+function vnAriaKecepatan(k) {
+  return "Kecepatan putar pesan suara " + vnLabelKecepatan(k) +
+    ". Ketuk untuk mengubah ke " + vnLabelKecepatan(vnKecepatanBerikutnya(k)) + ".";
+}
+function vnTerapkanKecepatan(audio, k) {
+  const sah = vnKecepatanNilai(String(k));
+  if (audio) {
+    try { if ("preservesPitch" in audio) audio.preservesPitch = true; } catch {}
+    audio.playbackRate = sah;
+  }
+  return sah;
+}
 function vnSeekSelesai(target, durasi, sedangPutar, putarSesudah) {
   return durasi > 0 && target >= durasi && !!(sedangPutar || putarSesudah);
 }
@@ -1830,7 +1856,15 @@ let vnBerurutan = (() => {
   try { return vnBerurutanNilai(localStorage.getItem("duan:vnBerurutan")); }
   catch { return true; }
 })();
-let vnKecepatan = 1;
+let vnKecepatan = (() => {
+  try {
+    const tersimpan = localStorage.getItem("duan:vnKecepatan");
+    const k = vnKecepatanNilai(tersimpan);
+    if (tersimpan !== null && tersimpan !== String(k))
+      localStorage.setItem("duan:vnKecepatan", String(k));
+    return k;
+  } catch { return 1; }
+})();
 let vnAktifId = null;
 let vnRantai = null;
 let vnGenerasi = 0;
@@ -1874,11 +1908,17 @@ function vnUmumkan(teks) {
   const el = document.getElementById("vnRantaiUmum");
   if (el) el.textContent = teks;
 }
+function vnSegarkanTombolKecepatan(tombol) {
+  if (!tombol) return;
+  tombol.textContent = vnLabelKecepatan(vnKecepatan);
+  tombol.setAttribute("aria-label", vnAriaKecepatan(vnKecepatan));
+  tombol.title = vnAriaKecepatan(vnKecepatan);
+}
 function vnDaftarUi(id, ui) {
   const e = vnEntri.get(id) || {};
   e.ui = ui;
   vnEntri.set(id, e);
-  ui.speed.textContent = vnLabelKecepatan(vnKecepatan);
+  vnSegarkanTombolKecepatan(ui.speed);
   ui.aktif.hidden = vnAktifId !== id;
   if (e.audio) {
     ui.play.textContent = !e.audio.paused && vnAktifId === id ? "⏸" : "▶";
@@ -2103,13 +2143,33 @@ function vnPeriksaAktif() {
   if (vnBolehLanjut(vnBerurutan, !!vnRantai, vnTerkunciPin())) vnLanjutRantai();
   else vnAkhiriRantai(null);
 }
-function vnUbahKecepatan() {
-  vnKecepatan = vnKecepatanBerikutnya(vnKecepatan);
-  for (const e of vnEntri.values())
-    if (e.ui) e.ui.speed.textContent = vnLabelKecepatan(vnKecepatan);
+function vnTerapkanPilihanKecepatan(k) {
+  vnKecepatan = vnKecepatanNilai(String(k));
+  for (const e of vnEntri.values()) {
+    if (e.ui) vnSegarkanTombolKecepatan(e.ui.speed);
+    if (e.audio) vnTerapkanKecepatan(e.audio, vnKecepatan);
+  }
   if (vnBunyi) vnTerapkanKecepatan(vnBunyi, vnKecepatan);
   return vnKecepatan;
 }
+function vnUbahKecepatan() {
+  const k = vnKecepatanBerikutnya(vnKecepatan);
+  try { localStorage.setItem("duan:vnKecepatan", String(k)); } catch {}
+  vnTerapkanPilihanKecepatan(k);
+  vnUmumkan("Kecepatan putar pesan suara " + vnLabelKecepatan(vnKecepatan) + ".");
+  return vnKecepatan;
+}
+/* Tab lain di perangkat ini menyusul lewat storage event tanpa
+   menulis balik, kecuali nilai rusak yang ditulis ulang sah
+   sekali lalu berhenti (tidak loop). */
+window.addEventListener("storage", (e) => {
+  if (e.key !== "duan:vnKecepatan") return;
+  const k = vnKecepatanNilai(e.newValue);
+  if (e.newValue !== null && e.newValue !== String(k)) {
+    try { localStorage.setItem("duan:vnKecepatan", String(k)); } catch {}
+  }
+  vnTerapkanPilihanKecepatan(k);
+});
 $("vnRantaiJeda").addEventListener("click", () => vnJedaManual(true));
 $("vnRantaiBerhenti").addEventListener("click", () => vnBerhentiTotal(true));
 $("vnRantaiBerikut").addEventListener("click", () => {
@@ -5276,8 +5336,7 @@ function render(keepScroll = true) {
       } catch {}
       const speed = document.createElement("button");
       speed.type = "button"; speed.className = "vnspeed";
-      speed.textContent = vnLabelKecepatan(vnKecepatan);
-      speed.setAttribute("aria-label", "Kecepatan putar");
+      vnSegarkanTombolKecepatan(speed);
       const aktif = document.createElement("span");
       aktif.className = "vnaktif"; aktif.textContent = "Sedang diputar"; aktif.hidden = true;
       mid.append(aktif);
@@ -7096,6 +7155,7 @@ $("clearBtn").addEventListener("click", () => {
   panggilanCache = ""; panggilanCacheRuangan = roomId;
   segarkanNamaPanggilan();
   // tema (duan:theme), pengaturan putar suara berurutan (duan:vnBerurutan),
+  // kecepatan putar pesan suara (duan:vnKecepatan),
   // pengaturan bisu (bisuKey), nada notifikasi ruangan (nadaKey),
   // jam tenang berulang (duan:jamTenang), pengingat cadangan
   // (duan:pengingatCadangan), dan balas cepat (duan:balasCepat)
