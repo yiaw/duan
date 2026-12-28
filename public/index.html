@@ -1002,7 +1002,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
         <button type="button" class="attachbtn" id="fileBtn" aria-label="Lampirkan" title="Lampirkan">
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-klip"/></svg>
         </button>
-        <input type="file" id="fileInput" class="sr" aria-label="Pilih file atau video">
+        <input type="file" id="fileInput" class="sr" aria-label="Pilih dokumen, maksimal 11 MB">
         <input type="file" id="videoInput" accept="video/*" class="sr" aria-label="Pilih video">
         <div class="field">
           <label class="sr" for="input">Tulis pesan</label>
@@ -1104,9 +1104,9 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     </div>
     <p class="note">Tema hanya berlaku di perangkat ini. Pasanganmu tidak ikut berubah, dan wallpaper bersama tetap sama.</p>
     <button class="btn ghost" id="hematDataBtn" aria-pressed="false">Hemat data: mati</button>
-    <p class="note">Hemat data bikin foto yang kamu kirim lebih kecil, dan media yang masuk tidak diunduh otomatis sampai kamu ketuk. Ukurannya ditampilkan dulu sebelum unduh bila diketahui, jadi kuota yang keluar ketahuan.</p>
+    <p class="note">Hemat data bikin foto yang kamu kirim lebih kecil, dan media yang masuk tidak diunduh otomatis sampai kamu ketuk. Ukurannya ditampilkan dulu sebelum unduh bila diketahui, jadi kuota yang keluar ketahuan. Dokumen tidak pernah diunduh otomatis: gelembungnya menampilkan nama dan ukuran, ketuk buat unduh, dan hemat data meminta konfirmasi ukuran dulu.</p>
     <button class="btn ghost" id="unduhOtomatisBtn">Unduh media otomatis: Selalu</button>
-    <p class="note">Unduh media otomatis mengatur kapan media masuk yang belum ada di perangkat ini (foto, suara, berkas, stiker) diunduh: Selalu, Hanya Wi-Fi, atau Ketuk dulu. Bedanya dengan Hemat Data: pengaturan ini soal kapan unduhan otomatis jalan, Hemat Data soal ukuran dan kualitas foto yang kamu kirim sekaligus menahan media masuk. Keduanya tidak saling menimpa, yang lebih menahan yang menang: Hemat Data nyala tetap menahan walau mode Selalu, dan mode Ketuk dulu tetap menahan walau Hemat Data mati. Hanya Wi-Fi cuma jalan kalau browser melaporkan jaringan Wi-Fi; banyak browser tidak melaporkan jenis jaringan, dan kalau jenisnya tidak diketahui media ditahan dengan label apa adanya sampai kamu ketuk atau Wi-Fi terdeteksi. Hotspot dari hp lain bisa terlihat sebagai Wi-Fi oleh browser, jadi kuota hotspot itu tetap bisa terpakai. Media yang ditahan mulai diunduh sendiri begitu Wi-Fi terdeteksi, unduhan yang sudah jalan tidak diputus waktu jaringan pindah, dan ketuk placeholder selalu bisa mengunduh satu media itu sekarang tanpa mengubah pengaturan. Foto sekali lihat tidak pernah diunduh otomatis. Pilihan ini cuma di perangkat ini, tidak ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus bareng riwayat perangkat.</p>
+    <p class="note">Unduh media otomatis mengatur kapan media masuk yang belum ada di perangkat ini (foto, suara, berkas, stiker) diunduh: Selalu, Hanya Wi-Fi, atau Ketuk dulu. Bedanya dengan Hemat Data: pengaturan ini soal kapan unduhan otomatis jalan, Hemat Data soal ukuran dan kualitas foto yang kamu kirim sekaligus menahan media masuk. Keduanya tidak saling menimpa, yang lebih menahan yang menang: Hemat Data nyala tetap menahan walau mode Selalu, dan mode Ketuk dulu tetap menahan walau Hemat Data mati. Hanya Wi-Fi cuma jalan kalau browser melaporkan jaringan Wi-Fi; banyak browser tidak melaporkan jenis jaringan, dan kalau jenisnya tidak diketahui media ditahan dengan label apa adanya sampai kamu ketuk atau Wi-Fi terdeteksi. Hotspot dari hp lain bisa terlihat sebagai Wi-Fi oleh browser, jadi kuota hotspot itu tetap bisa terpakai. Media yang ditahan mulai diunduh sendiri begitu Wi-Fi terdeteksi, unduhan yang sudah jalan tidak diputus waktu jaringan pindah, dan ketuk placeholder selalu bisa mengunduh satu media itu sekarang tanpa mengubah pengaturan. Foto sekali lihat dan dokumen tidak pernah diunduh otomatis apa pun modenya; dokumen selalu ketuk dulu. Pilihan ini cuma di perangkat ini, tidak ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus bareng riwayat perangkat.</p>
     <button class="btn ghost" id="vnBerurutanBtn" aria-pressed="true">Putar pesan suara berurutan: nyala</button>
     <p class="note">Sesudah satu pesan suara selesai, Duan lanjut ke pesan suara berikutnya di ruangan ini. Hanya di perangkat ini, pasanganmu tidak diberi tahu, dan tidak ada transkrip. Tombol kecil di gelembung pesan suara menggilir kecepatan putar 1x, 1,5x, lalu 2x; pilihan itu tersimpan di perangkat ini saja, berlaku juga untuk pesan suara berikutnya dan yang sedang diputar, tidak dikirim ke server atau pasangan, dan tidak masuk ekspor atau cadangan.</p>
     <button class="btn ghost" id="sembunyiDibacaBtn" aria-pressed="false">Sembunyikan tanda dibaca: mati</button>
@@ -1534,7 +1534,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
   <div class="pagebody">
     <input id="searchInput" type="search" placeholder="ketik kata yang dicari…" autocomplete="off"
       style="width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:14px;background:var(--surface2);padding:10px 14px;color:var(--ink)">
-    <p class="note">Pencarian cuma di perangkat ini, dari 500 pesan terakhir. Foto sekali lihat dan pesan terhapus tidak ikut dicari.</p>
+    <p class="note">Pencarian cuma di perangkat ini, dari 500 pesan terakhir. Foto sekali lihat dan pesan terhapus tidak ikut dicari. Cari nama berkas, bukan isi dokumen.</p>
     <div class="carichips" role="group" aria-label="Filter jenis pesan">
       <button type="button" class="btn ghost" data-cari-jenis="semua" aria-pressed="true">Semua</button>
       <button type="button" class="btn ghost" data-cari-jenis="teks" aria-pressed="false">Teks</button>
@@ -1654,6 +1654,148 @@ let hematData = (() => {
   if (tersimpan !== null) return tersimpan === "1";
   return !!(navigator.connection && navigator.connection.saveData);
 })();
+
+/* Dokumen/file umum (Odin/Saga 29 Des 01.01): jalur blob yang
+   sama dengan foto, tanpa AI, tanpa tipe muatan baru, jadi
+   pasangan versi lama menerima gelembung berkas yang sama.
+   Blob-nya biner (IV 12 byte + AES-GCM, tag 16 byte), bukan
+   base64: unggahan = ukuran asli + 28 byte. Batas file asli
+   11.000.000 byte (dilabeli maks 11 MB) jauh di bawah batas
+   worker 11 x 1024 x 1024 byte. Nama, jenis, dan ukuran ada
+   di muatan chat terenkripsi; server cuma melihat blob dan
+   petunjuk generik. Sekali-lihat ditolak buat dokumen: file
+   yang sudah diunduh/dibuka aplikasi lain di luar kendali
+   Duan, labelnya cuma janji UI (Var). */
+/* DOKUMEN-MULAI */
+const MAKS_DOKUMEN = 11000000;
+const AMBANG_HEMAT_DOKUMEN = 2000000;
+const EKSTENSI_BERBAHAYA = ["exe","msi","apk","bat","cmd","ps1","sh","js","mjs","jar","scr","com","dll","vbs","wsf","hta","cpl","gadget","docm","xlsm","pptm","xltm","html","htm","svg","xhtml","swf","reg","inf","lnk","url","scf","pif","application","appref-ms","msc","msp","vbe","jse","sct","wsh","psm1","deb","rpm","dmg","pkg","appimage","run","bin","elf"];
+const EKSTENSI_ARSIP = ["zip","rar","7z","tar","gz","tgz","bz2","xz","cab","iso"];
+function ekstensiBerkas(nama) {
+  const n = String(nama || "");
+  const i = n.lastIndexOf(".");
+  if (i <= 0 || i === n.length - 1) return "";
+  const ext = n.slice(i + 1).toLowerCase();
+  return /^[a-z0-9][a-z0-9+-]{0,15}$/.test(ext) ? ext : "";
+}
+function sanitasiNamaBerkas(nama) {
+  let n = String(nama == null ? "" : nama).split(/[\\/]/).pop() || "";
+  n = n.replace(/[\r\n]+/g, " ")
+    .replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "")
+    .replace(/[<>:\"|?*]/g, "_")
+    .replace(/^[ ]+/, "").replace(/[ .]+$/, "");
+  if (n.startsWith(".")) n = "_" + n;
+  const ext = ekstensiBerkas(n);
+  let dasar = ext ? n.slice(0, n.length - ext.length - 1) : n;
+  dasar = dasar.replace(/[ .]+$/, "");
+  if (!dasar) dasar = "berkas";
+  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(dasar)) dasar = "_" + dasar;
+  const akhiran = ext ? "." + ext : "";
+  const ruang = Math.max(1, 100 - Array.from(akhiran).length);
+  dasar = Array.from(dasar).slice(0, ruang).join("").replace(/[ .]+$/, "") || "berkas";
+  return dasar + akhiran;
+}
+function formatUkuranDokumen(byte) {
+  const n = Math.max(0, Math.floor(Number(byte) || 0));
+  if (n < 1000) return n + " B";
+  if (n < 1000000) return Math.round(n / 1000) + " KB";
+  return (n / 1000000).toFixed(1).replace(".", ",") + " MB";
+}
+function potongTengahNama(nama, maks) {
+  const batas = maks || 48;
+  const arr = Array.from(String(nama || ""));
+  if (arr.length <= batas) return String(nama || "");
+  const ext = ekstensiBerkas(nama);
+  const akhiran = ext ? "." + ext : "";
+  const ruang = batas - Array.from(akhiran).length - 1;
+  const depan = Math.ceil(ruang / 2), belakang = Math.floor(ruang / 2);
+  const dasar = Array.from(ext ? String(nama).slice(0, String(nama).length - akhiran.length) : String(nama));
+  return dasar.slice(0, depan).join("") + "…" +
+    (belakang ? dasar.slice(-belakang).join("") : "") + akhiran;
+}
+function penandaDokumen(nama, ukuran) {
+  const n = potongTengahNama(sanitasiNamaBerkas(nama), 48);
+  const u = Number.isFinite(ukuran) && ukuran >= 0
+    ? formatUkuranDokumen(ukuran) : "ukuran tidak diketahui";
+  return "📎 Dokumen: " + n + " (" + u + ")";
+}
+function jenisDokumenLabel(nama) {
+  const ext = ekstensiBerkas(nama);
+  return ext ? ext.toUpperCase() : "Berkas";
+}
+function tandaAwalBerkas(bytes) {
+  const b = bytes || [];
+  const sama = (awal, geser) => awal.every((v, i) => b[(geser || 0) + i] === v);
+  if (sama([0x4d, 0x5a])) return "exe";
+  if (sama([0x7f, 0x45, 0x4c, 0x46])) return "elf";
+  if (sama([0xfe, 0xed, 0xfa, 0xce]) || sama([0xfe, 0xed, 0xfa, 0xcf]) ||
+      sama([0xce, 0xfa, 0xed, 0xfe]) || sama([0xcf, 0xfa, 0xed, 0xfe]) ||
+      sama([0xca, 0xfe, 0xba, 0xbe])) return "macho";
+  if (sama([0x50, 0x4b, 0x03, 0x04]) || sama([0x50, 0x4b, 0x05, 0x06])) return "zip";
+  if (sama([0x25, 0x50, 0x44, 0x46])) return "pdf";
+  if (sama([0x52, 0x61, 0x72, 0x21])) return "rar";
+  if (sama([0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c])) return "7z";
+  if (sama([0x1f, 0x8b])) return "gzip";
+  if (sama([0xd0, 0xcf, 0x11, 0xe0])) return "ole";
+  return "";
+}
+function nilaiBerkasBerbahaya(nama, mime, bytes) {
+  const bersih = sanitasiNamaBerkas(nama);
+  const ext = ekstensiBerkas(bersih);
+  const bagian = bersih.toLowerCase().split(".");
+  const alasan = [];
+  if (EKSTENSI_BERBAHAYA.includes(ext)) alasan.push("ekstensi");
+  if (bagian.length > 2 && bagian.slice(1, -1).some((x) => EKSTENSI_BERBAHAYA.includes(x)))
+    alasan.push("ekstensi-ganda");
+  const tanda = tandaAwalBerkas(bytes);
+  if (["exe", "elf", "macho"].includes(tanda)) alasan.push("isi-program");
+  const harap = { pdf: "pdf", zip: "zip", docx: "zip", xlsx: "zip", pptx: "zip",
+    odt: "zip", ods: "zip", odp: "zip", epub: "zip", rar: "rar", "7z": "7z",
+    gz: "gzip", tgz: "gzip" }[ext];
+  if (tanda && harap && tanda !== harap) alasan.push("isi-tidak-cocok");
+  if (tanda && ["txt","md","csv","log","json"].includes(ext) &&
+      ["zip","pdf","rar","7z","gzip","ole"].includes(tanda)) alasan.push("isi-tidak-cocok");
+  if (tanda === "ole" && ["doc","xls","ppt"].includes(ext)) alasan.push("makro");
+  const mt = String(mime || "").toLowerCase();
+  if (/(x-msdownload|x-executable|x-mach-binary|x-sh|x-shellscript|java-archive|vnd\.android\.package-archive)/.test(mt))
+    alasan.push("jenis-program");
+  return { berbahaya: alasan.length > 0, arsip: EKSTENSI_ARSIP.includes(ext),
+    alasan: [...new Set(alasan)], ekstensi: ext, tanda };
+}
+function rencanaKirimDokumen(nama, ukuran, hemat, nilai) {
+  const bersih = sanitasiNamaBerkas(nama);
+  const n = Math.max(0, Math.floor(Number(ukuran) || 0));
+  if (n > MAKS_DOKUMEN) return { ok: false, nama: bersih,
+    pesan: "Dokumennya kegedean: " + bersih + " ukurannya " +
+      formatUkuranDokumen(n) + ", maksimal 11 MB. Tidak ada yang terkirim." };
+  const baris = ["Kirim dokumen ini?", "",
+    bersih + " • ukuran asli " + formatUkuranDokumen(n) +
+      " dari maks 11 MB • perkiraan unggah terenkripsi ±" +
+      formatUkuranDokumen(n + 28) + "."];
+  if (hemat && n > AMBANG_HEMAT_DOKUMEN)
+    baris.push("Hemat data sedang menyala dan berkas ini lebih dari 2 MB. Kirim tetap?");
+  if (nilai && nilai.berbahaya)
+    baris.push("⚠ Berkas ini bisa menjalankan program di perangkat pasanganmu. Duan tidak bisa memastikan aman.");
+  if (nilai && nilai.arsip)
+    baris.push("Isi arsip tidak diperiksa Duan.");
+  baris.push("Penerima mengunduhnya manual, tidak otomatis. Dokumen tidak ada sekali-lihat: sesudah terunduh, penerima bisa menyimpan dan meneruskannya, dan kamu tidak bisa menarik salinannya.");
+  return { ok: true, nama: bersih, pesan: baris.join("\n") };
+}
+function labelStatusDokumen(status, nama, ukuran, persen) {
+  const jenis = jenisDokumenLabel(nama);
+  const u = formatUkuranDokumen(ukuran);
+  if (status === "mengunduh")
+    return "Mengunduh… " + Math.max(0, Math.min(100, Math.round(persen || 0))) + "% · ketuk buat batal";
+  if (status === "gagal") return "Gagal unduh — ketuk Coba lagi";
+  if (status === "siap") return "Sudah diunduh • " + jenis + " • " + u + " · ketuk buat simpan";
+  if (status === "tersimpan") return "Tersimpan di perangkat • " + jenis + " • " + u;
+  return "Belum diunduh • " + jenis + " • " + u + " · ketuk buat unduh";
+}
+function dokumenVideo(m) {
+  return !!m && String(m.imgType || "").startsWith("video/") &&
+    ["mp4","webm","mov","m4v","3gp","mkv"].includes(ekstensiBerkas(m.fileName || ""));
+}
+/* DOKUMEN-SELESAI */
 function segarkanHematData() {
   const b = document.getElementById("hematDataBtn");
   if (!b) return;
@@ -3044,12 +3186,12 @@ function isiEkspor(m) {
   else if (!m.deleted && m.text && !m.sekaliBaca) isi.push(m.text);
   if (!m.deleted && m.mediaDibersihkan) isi.push("[media dibersihkan]");
   else if (!m.deleted && m.sekaliLihat) isi.push(m.sekaliLihatDibuka ? "[foto sekali lihat sudah dibuka]" : "[foto sekali lihat]");
-  else if (!m.deleted && m.imgId && !m.sticker) isi.push("[foto" + (m.fileSize ? " " + Math.max(1, Math.round(m.fileSize / 1024)) + " KB" : "") + "]");
+  else if (!m.deleted && m.imgId && !m.sticker && !m.fileName) isi.push("[foto" + (m.fileSize ? " " + Math.max(1, Math.round(m.fileSize / 1024)) + " KB" : "") + "]");
   if (!m.deleted && !m.mediaDibersihkan && (m.sticker || m.stickerPhoto)) isi.push("[stiker]");
   if (!m.deleted && !m.mediaDibersihkan && m.voice && m.sekaliDengar) isi.push(m.sekaliDengarDidengar ? "[pesan suara sekali dengar sudah didengar]" : "[pesan suara sekali dengar]");
   else if (!m.deleted && m.sekaliBaca) isi.push(m.sekaliBacaDibuka ? "[pesan teks sekali lihat sudah dibuka]" : "[pesan teks sekali lihat]");
   else if (!m.deleted && !m.mediaDibersihkan && m.voice) isi.push("[pesan suara" + (m.dur ? " " + Math.round(m.dur) + " detik" : "") + "]");
-  if (!m.deleted && !m.mediaDibersihkan && m.fileName) isi.push("[file: " + m.fileName + "]");
+  if (!m.deleted && !m.mediaDibersihkan && m.fileName) isi.push(penandaDokumen(m.fileName, m.fileSize));
   if (!isi.length) isi.push("[pesan]");
   return isi.join(" ");
 }
@@ -3608,7 +3750,7 @@ function penandaMediaCadangan(m) {
   if (m.mediaDibersihkan) return "[media dibersihkan]";
   if (m.voice) return "[pesan suara" + (m.dur ? " " + Math.round(m.dur) + " detik" : "") + " — berkas media tidak ikut cadangan]";
   if (m.sticker || m.stickerPhoto) return "[stiker — berkas media tidak ikut cadangan]";
-  if (m.fileName) return "[berkas: " + String(m.fileName).slice(0, 120) + " — berkas media tidak ikut cadangan]";
+  if (m.fileName) return "[" + penandaDokumen(m.fileName, m.fileSize) + " — berkas media tidak ikut cadangan]";
   if (m.imgId) return "[foto" + (m.fileSize ? " " + Math.max(1, Math.round(m.fileSize / 1024)) + " KB" : "") + " — berkas media tidak ikut cadangan]";
   return "";
 }
@@ -4748,7 +4890,7 @@ function saveStarred(arr) {
 }
 function isStarred(id) { return loadStarred().some((x) => x.id === id); }
 function starLabel(m) {
-  const isi = m.mediaDibersihkan ? (m.text || "Media dibersihkan") : (m.sekaliLihat ? "Foto sekali lihat" : (kontakSah(m.kontak) ? "Kontak" : (lokasiSah(m.lokasi) ? "Lokasi" : (m.text || (m.voice ? "voice note" : m.imgId ? "foto" : m.sticker ? "stiker" : "pesan")))));
+  const isi = m.mediaDibersihkan ? (m.text || "Media dibersihkan") : (m.sekaliLihat ? "Foto sekali lihat" : (kontakSah(m.kontak) ? "Kontak" : (lokasiSah(m.lokasi) ? "Lokasi" : (m.fileName && !dokumenVideo(m) ? penandaDokumen(m.fileName, m.fileSize) : (m.text || (m.voice ? "voice note" : m.imgId ? "foto" : m.sticker ? "stiker" : "pesan"))))));
   return ((labelTeruskan(m) && m.text && !lokasiSah(m.lokasi) && !kontakSah(m.kontak) ? labelTeruskan(m) + ": " : "") + isi).slice(0, 160);
 }
 function toggleStar(m) {
@@ -4915,12 +5057,15 @@ function checkReminders() {
     const isi = !asliAda && historyLoaded
       ? "Pesan asli sudah tidak ada di riwayat perangkat ini."
       : (r.text || "Ada pesan yang kamu tandai.");
-    toast((terlambat ? "🔔 Pengingat terlambat: " : "🔔 Pengingat: ") + isi);
+    const labelPengingat = isi.startsWith("📎 Dokumen: ")
+      ? "Pengingat dokumen: " + isi.slice("📎 Dokumen: ".length)
+      : "Pengingat: " + isi;
+    toast((terlambat ? "🔔 Pengingat terlambat — " : "🔔 ") + labelPengingat);
     bunyiNada("pengingat"); // nada bawaan walau dibisukan, tunduk PIN/panggilan
     if ("Notification" in window && Notification.permission === "granted") {
       try {
         new Notification("Pengingat Duan", {
-          body: pinAktif() ? "Ada pesan yang kamu tandai" : isi.slice(0, 120),
+          body: pinAktif() ? "Ada pesan yang kamu tandai" : labelPengingat.slice(0, 120),
         });
       } catch {}
     }
@@ -6179,9 +6324,7 @@ function render(keepScroll = true) {
         row.append(img);
       }
     } else if (m.imgId && m.fileName) {
-      const fmtSize = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + " MB"
-        : n > 1024 ? Math.round(n / 1024) + " KB" : (n || 0) + " B";
-      if ((m.imgType || "").startsWith("video/")) {
+      if (dokumenVideo(m)) {
         const buatVideo = (url) => {
           const vid = document.createElement("video");
           vid.controls = true; vid.playsInline = true; vid.preload = "metadata";
@@ -6201,57 +6344,92 @@ function render(keepScroll = true) {
           row.append(vid);
         }
       } else {
+        /* Dokumen: nama+ukuran tampil dulu, unduh manual dua
+           langkah (unduh, lalu simpan), tidak pernah otomatis
+           dan tidak pernah dibuka Duan. Berbahaya/arsip
+           diperingatkan di gelembung dan lagi sebelum simpan. */
+        const namaBersih = sanitasiNamaBerkas(m.fileName);
+        const nilaiAwal = nilaiBerkasBerbahaya(namaBersih, m.imgType, null);
         const fb = document.createElement("button");
         fb.type = "button"; fb.className = "bubble";
-        fb.style.cssText = "display:flex;gap:10px;align-items:center;text-align:left;cursor:pointer;font:inherit";
+        fb.style.cssText = "display:flex;gap:10px;align-items:center;text-align:left;cursor:pointer;font:inherit;min-height:48px";
+        fb.setAttribute("aria-label", penandaDokumen(namaBersih, m.fileSize) +
+          ". Ketuk buat unduh manual.");
         const ic = document.createElement("span"); ic.innerHTML = '<svg width="26" height="26" style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><use href="#i-file"/></svg>'; ic.style.fontSize = "1.5rem";
         const tx = document.createElement("span");
-        const nm = document.createElement("b"); nm.textContent = m.fileName;
+        const nm = document.createElement("b"); nm.textContent = namaBersih;
         nm.style.cssText = "display:block;word-break:break-all";
         const sz = document.createElement("small");
-        const ukuranBerkas = " (" + fmtSize(m.fileSize) + ")";
-        const alasanBerkas = mediaMasukDitahan(m, mine);
-        const segarkanBerkas = (a) => {
-          const [j, sub] = teksMediaDitahan(a, m, ukuranBerkas);
-          sz.textContent = j + " · " + sub.charAt(0).toLowerCase() + sub.slice(1);
+        sz.style.display = "block";
+        let statusDok = photoCache.has(m.imgId) ? "siap" : "belum";
+        let blobDok = null, nilaiIsi = null, batalDok = null;
+        const segarkanDok = (persen) => {
+          sz.textContent = labelStatusDokumen(statusDok, namaBersih, m.fileSize, persen) +
+            (statusDok === "belum" && !mine && hematData ? " · Hemat data nyala" : "");
         };
-        if (alasanBerkas) segarkanBerkas(alasanBerkas);
-        else sz.textContent = fmtSize(m.fileSize) + " · ketuk buat unduh";
-        tx.append(nm, sz); fb.append(ic, tx);
-        let berkasJalan = false;
-        let catatanBerkas = !!alasanBerkas;
-        fb.addEventListener("click", async () => {
-          if (berkasJalan) return;
-          berkasJalan = true;
-          try {
-            if (!photoCache.has(m.imgId)) toast("mengunduh file…");
-            const blob = await ambilBlobMedia(m.imgId, m.imgType);
-            if (!blob) { toast("file gagal dimuat"); return; }
-            mediaDitahan.delete(m.id);
-            catatanBerkas = false;
-            sz.textContent = fmtSize(m.fileSize) + " · sudah diunduh, ketuk buat simpan";
-            const a = document.createElement("a");
-            a.href = URL.createObjectURL(blob); a.download = m.fileName;
-            a.click();
-            setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-          } finally { berkasJalan = false; }
-        });
-        /* Berkas biasa memang baru diunduh saat diketuk; kalau
-           ditahan mode unduh otomatis, begitu Wi-Fi terdeteksi
-           berkasnya diunduh duluan ke perangkat ini (tidak
-           disimpan sebagai file tanpa ketuk). */
-        const unduhBerkasDuluan = async () => {
-          const url = await loadPhoto(m.imgId, m.imgType);
-          if (url && catatanBerkas) {
-            catatanBerkas = false;
-            sz.textContent = fmtSize(m.fileSize) + " · sudah diunduh, ketuk buat simpan";
-          }
-        };
-        if (alasanBerkas) daftarMediaDitahan(m.id, fb, unduhBerkasDuluan, segarkanBerkas);
-        else if (!mine && unduhOtomatis === "wifi" && !photoCache.has(m.imgId)) {
-          catatanBerkas = true;
-          unduhBerkasDuluan();
+        segarkanDok();
+        tx.append(nm, sz);
+        if (nilaiAwal.berbahaya || nilaiAwal.arsip) {
+          const wr = document.createElement("small");
+          wr.style.cssText = "display:block;margin-top:4px;font-weight:700";
+          wr.textContent = nilaiAwal.berbahaya
+            ? "⚠ Berkas ini bisa menjalankan program di perangkatmu. Duan tidak bisa memastikan aman."
+            : "Isi arsip tidak diperiksa Duan.";
+          tx.append(wr);
         }
+        fb.append(ic, tx);
+        fb.addEventListener("click", async () => {
+          if (statusDok === "mengunduh") {
+            if (batalDok) batalDok.abort();
+            return;
+          }
+          if (statusDok === "siap" || statusDok === "tersimpan") {
+            try {
+              if (!blobDok) blobDok = await ambilBlobMedia(m.imgId, m.imgType);
+              if (!blobDok) throw new Error("gagal");
+              if (!nilaiIsi) nilaiIsi = nilaiBerkasBerbahaya(namaBersih, m.imgType,
+                new Uint8Array(await blobDok.slice(0, 16).arrayBuffer()));
+              if (nilaiIsi.berbahaya && !confirm(
+                "⚠ " + namaBersih + " bisa menjalankan program di perangkatmu. " +
+                "Duan tidak bisa memastikan aman, dan sesudah tersimpan Duan tidak " +
+                "bisa mencegah sistem membukanya. Simpan tetap?")) return;
+              if (nilaiIsi.arsip && !confirm(
+                namaBersih + ": isi arsip tidak diperiksa Duan. Simpan tetap?")) return;
+              const a = document.createElement("a");
+              a.href = URL.createObjectURL(blobDok); a.download = namaBersih;
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+              statusDok = "tersimpan"; segarkanDok();
+            } catch { toast("dokumen gagal disimpan, ketuk buat coba lagi"); }
+            return;
+          }
+          const peringatan = [];
+          if (!mine && hematData)
+            peringatan.push("Unduh berkas ini? Ukurannya " +
+              formatUkuranDokumen(m.fileSize) + ". Hemat data sedang menyala.");
+          if (nilaiAwal.berbahaya)
+            peringatan.push("⚠ " + namaBersih + " bisa menjalankan program di perangkatmu. Duan tidak bisa memastikan aman.");
+          if (nilaiAwal.arsip)
+            peringatan.push("Isi arsip tidak diperiksa Duan.");
+          if (peringatan.length && !confirm(peringatan.join("\n\n") +
+              "\n\nUnduh sekarang?")) return;
+          statusDok = "mengunduh"; segarkanDok(0);
+          batalDok = new AbortController();
+          try {
+            blobDok = await unduhBlobDokumen(m,
+              (persen) => { if (statusDok === "mengunduh") segarkanDok(persen); },
+              batalDok.signal);
+            nilaiIsi = nilaiBerkasBerbahaya(namaBersih, m.imgType,
+              new Uint8Array(await blobDok.slice(0, 16).arrayBuffer()));
+            statusDok = "siap"; segarkanDok();
+            toast("Dokumen terunduh. Ketuk lagi buat simpan; Duan tidak membukanya.");
+          } catch (e) {
+            const dibatalkan = e && e.name === "AbortError";
+            statusDok = dibatalkan ? "belum" : "gagal"; segarkanDok();
+            toast(dibatalkan ? "Unduhan dibatalkan."
+              : "Gagal unduh — ketuk Coba lagi");
+          } finally { batalDok = null; }
+        });
         row.append(fb);
       }
       if (m.text) {
@@ -6587,7 +6765,7 @@ async function flushQueue() {
   for (const m of messages.values()) {
     if (m.from === clientId && (m.status === "antre" || m.status === "mengirim")) {
       m.status = "mengirim";
-      const data = await seal({ kind:"chat", id:m.id, from:clientId, role:myRole, name:myName, text:m.text, ts:m.ts, imgId:m.imgId, w:m.w, h:m.h, sticker:m.sticker, imgType:m.imgType, stickerPhoto:m.stickerPhoto, voice:m.voice, dur:m.dur, quote:m.quote, fileName:m.fileName, fileSize:m.fileSize, sementara:m.sementara, sekaliLihat:m.sekaliLihat || undefined, sekaliDengar:m.sekaliDengar || undefined, sekaliBaca:m.sekaliBaca || undefined, forwarded:m.forwarded || undefined, poll:pollSah(m.poll) || undefined, lokasi:lokasiSah(m.lokasi) || undefined, kontak:kontakSah(m.kontak) || undefined });
+      const data = await seal({ kind:"chat", id:m.id, from:clientId, role:myRole, name:myName, text:m.text, ts:m.ts, imgId:m.imgId, w:m.w, h:m.h, sticker:m.sticker, imgType:m.imgType, stickerPhoto:m.stickerPhoto, voice:m.voice, dur:m.dur, quote:m.quote, fileName:m.fileName ? sanitasiNamaBerkas(m.fileName) : m.fileName, fileSize:m.fileSize, sementara:m.sementara, sekaliLihat:m.sekaliLihat || undefined, sekaliDengar:m.sekaliDengar || undefined, sekaliBaca:m.sekaliBaca || undefined, forwarded:m.forwarded || undefined, poll:pollSah(m.poll) || undefined, lokasi:lokasiSah(m.lokasi) || undefined, kontak:kontakSah(m.kontak) || undefined });
       if (wsOpen) ws.send(JSON.stringify({ type:"msg", id:m.id, ts:m.ts, from: clientId, role: myRole, fromName: myName,
         hint: m.voice ? "vn" : m.sticker ? "stiker" : m.imgId ? "foto" : "teks", data }));
       const paketChat = JSON.stringify({ id: m.id, ts: m.ts, data });
@@ -6644,7 +6822,7 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
       editSeq: lama ? lama.editSeq : undefined,
       editPending: lama ? lama.editPending : undefined,
       mediaDibersihkan: mediaBersih || undefined,
-      ts:obj.ts, status:"terkirim", imgId:(sudahDihapus || slDibuka || sdDidengar || mediaBersih) ? undefined : obj.imgId, sekaliLihat: (obj.sekaliLihat === true && !lokasiSah(obj.lokasi) && !kontakSah(obj.kontak)) || undefined, sekaliLihatDibuka: slDibuka || undefined, sekaliDengar: (obj.sekaliDengar === true && obj.voice === true) || undefined, sekaliDengarDidengar: sdDidengar || undefined, sekaliBaca: sbSah || undefined, sekaliBacaDibuka: sbDibuka || undefined, w:mediaBersih ? undefined : obj.w, h:mediaBersih ? undefined : obj.h, sticker:(sudahDihapus || mediaBersih) ? undefined : obj.sticker, imgType:mediaBersih ? undefined : obj.imgType, stickerPhoto:(sudahDihapus || mediaBersih) ? undefined : obj.stickerPhoto, voice:(sudahDihapus || mediaBersih) ? undefined : obj.voice, dur:mediaBersih ? undefined : obj.dur, quote:sudahDihapus ? undefined : obj.quote, fileName:(sudahDihapus || mediaBersih) ? undefined : obj.fileName, fileSize:mediaBersih ? undefined : obj.fileSize, sementara:jangkaSah(obj.sementara) || undefined, forwarded:sudahDihapus ? undefined : (Number(obj.forwarded) >= 2 ? 2 : Number(obj.forwarded) === 1 ? 1 : undefined), poll:sudahDihapus ? undefined : (pollSah(obj.poll) || undefined), lokasi:sudahDihapus ? undefined : (lokasiSah(obj.lokasi) || undefined), kontak:sudahDihapus ? undefined : (kontakSah(obj.kontak) || undefined), pollVotes:sudahDihapus ? undefined : (lama ? lama.pollVotes : undefined), hilangPada:lama ? lama.hilangPada : undefined });
+      ts:obj.ts, status:"terkirim", imgId:(sudahDihapus || slDibuka || sdDidengar || mediaBersih) ? undefined : obj.imgId, sekaliLihat: (obj.sekaliLihat === true && !obj.fileName && !lokasiSah(obj.lokasi) && !kontakSah(obj.kontak)) || undefined, sekaliLihatDibuka: slDibuka || undefined, sekaliDengar: (obj.sekaliDengar === true && obj.voice === true) || undefined, sekaliDengarDidengar: sdDidengar || undefined, sekaliBaca: sbSah || undefined, sekaliBacaDibuka: sbDibuka || undefined, w:mediaBersih ? undefined : obj.w, h:mediaBersih ? undefined : obj.h, sticker:(sudahDihapus || mediaBersih) ? undefined : obj.sticker, imgType:mediaBersih ? undefined : obj.imgType, stickerPhoto:(sudahDihapus || mediaBersih) ? undefined : obj.stickerPhoto, voice:(sudahDihapus || mediaBersih) ? undefined : obj.voice, dur:mediaBersih ? undefined : obj.dur, quote:sudahDihapus ? undefined : obj.quote, fileName:(sudahDihapus || mediaBersih || !obj.fileName) ? undefined : sanitasiNamaBerkas(obj.fileName), fileSize:mediaBersih ? undefined : (Number.isFinite(obj.fileSize) && obj.fileSize >= 0 ? Math.floor(obj.fileSize) : undefined), sementara:jangkaSah(obj.sementara) || undefined, forwarded:sudahDihapus ? undefined : (Number(obj.forwarded) >= 2 ? 2 : Number(obj.forwarded) === 1 ? 1 : undefined), poll:sudahDihapus ? undefined : (pollSah(obj.poll) || undefined), lokasi:sudahDihapus ? undefined : (lokasiSah(obj.lokasi) || undefined), kontak:sudahDihapus ? undefined : (kontakSah(obj.kontak) || undefined), pollVotes:sudahDihapus ? undefined : (lama ? lama.pollVotes : undefined), hilangPada:lama ? lama.hilangPada : undefined });
     const tersimpanJajak = messages.get(obj.id);
     if (tersimpanJajak) tersimpanJajak.pollVotes = tersimpanJajak.poll ? suaraNorm(tersimpanJajak) : undefined;
     if (!punyaSaya) {
@@ -6677,7 +6855,7 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
           try {
             const teksNotif = teksNotifPesan({ sembunyi: sembunyiIsiNotifikasi,
               pin: pinAktif(), judul: partnerLabel(),
-              isi: kontakSah(obj.kontak) ? "mengirim kontak" : lokasiSah(obj.lokasi) ? "mengirim lokasi" : obj.poll ? "mengirim jajak pendapat" : obj.sekaliLihat ? "mengirim foto sekali lihat" : obj.sekaliDengar ? "mengirim pesan suara sekali dengar" : sbSah ? "mengirim pesan teks sekali lihat" : Number(obj.forwarded) >= 1 ? "mengirim pesan diteruskan" : (obj.text || (obj.imgId ? "mengirim foto" : "mengirim stiker")) });
+              isi: kontakSah(obj.kontak) ? "mengirim kontak" : lokasiSah(obj.lokasi) ? "mengirim lokasi" : obj.poll ? "mengirim jajak pendapat" : obj.fileName ? "mengirim dokumen" : obj.sekaliLihat ? "mengirim foto sekali lihat" : obj.sekaliDengar ? "mengirim pesan suara sekali dengar" : sbSah ? "mengirim pesan teks sekali lihat" : Number(obj.forwarded) >= 1 ? "mengirim pesan diteruskan" : (obj.text || (obj.imgId ? "mengirim foto" : "mengirim stiker")) });
             new Notification(teksNotif.title, { body: teksNotif.body });
           } catch {}
         }
@@ -7345,6 +7523,55 @@ async function loadPhoto(imgId, imgType) {
     return url;
   } catch { return null; }
 }
+/* Dokumen: unduh manual saja, tidak pernah otomatis apa pun
+   mode unduh/hemat datanya. Progres dari byte yang diterima,
+   ketuk saat jalan membatalkan, hasil baru dianggap siap
+   sesudah dekripsi AES-GCM lolos dan ukurannya cocok dengan
+   metadata terenkripsi; gagal/batal kembali ke placeholder,
+   tidak ada berkas setengah jadi yang bisa disimpan. */
+async function unduhBlobDokumen(m, onProgress, signal) {
+  if (photoCache.has(m.imgId)) {
+    try { return await (await fetch(photoCache.get(m.imgId))).blob(); } catch {}
+  }
+  const res = await fetch("/api/room/" + roomId + "/blob/" + m.imgId, { signal });
+  if (!res.ok) throw new Error("unduh gagal " + res.status);
+  const total = (Number(m.fileSize) || 0) + 28;
+  const potongan = [];
+  let diterima = 0;
+  if (res.body && res.body.getReader) {
+    const reader = res.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      diterima += value.length;
+      if (diterima > MAKS_DOKUMEN + 4096) {
+        try { await reader.cancel(); } catch {}
+        throw new Error("blob kegedean");
+      }
+      potongan.push(value);
+      if (onProgress && total > 28) onProgress(Math.min(99, diterima / total * 100));
+    }
+  } else {
+    const buf = new Uint8Array(await res.arrayBuffer());
+    diterima = buf.length; potongan.push(buf);
+  }
+  const raw = new Uint8Array(diterima);
+  let geser = 0;
+  for (const c of potongan) { raw.set(c, geser); geser += c.length; }
+  if (raw.length < 29) throw new Error("blob rusak");
+  const pt = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: raw.slice(0, 12) }, cryptoKey, raw.slice(12));
+  if (Number.isFinite(m.fileSize) && m.fileSize >= 0 && pt.byteLength !== m.fileSize)
+    throw new Error("ukuran tidak cocok");
+  const nilaiAwal = nilaiBerkasBerbahaya(m.fileName, m.imgType,
+    new Uint8Array(pt.slice(0, 16)));
+  const blob = new Blob([pt], { type: nilaiAwal.berbahaya
+    ? "application/octet-stream"
+    : (String(m.imgType || "application/octet-stream").slice(0, 100)) });
+  photoCache.set(m.imgId, URL.createObjectURL(blob));
+  if (onProgress) onProgress(100);
+  return blob;
+}
 /* pilih banyak foto sekaligus: maksimal 10, semua file divalidasi dan
    dikecilkan dulu sebelum pratinjau, lalu dikirim satu-satu berurutan
    sebagai foto biasa terpisah. Tidak ada muatan baru, jadi pasangan
@@ -7676,16 +7903,33 @@ $("mediaDlg").addEventListener("click", (e) => {
 $("fileBtn").addEventListener("click", () => $("mediaDlg").showModal());
 async function kirimFile(file) {
   if (!file) return;
-  if (file.size > 10 * 1024 * 1024) { toast("filenya kegedean, maksimal 10 MB ya"); return; }
-  toast("mengirim " + file.name + "…");
-  try {
-    const imgId = crypto.randomUUID();
-    const sealed = await sealBytes(await file.arrayBuffer());
-    await uploadBlob(imgId, sealed);
-    photoCache.set(imgId, URL.createObjectURL(file));
-    await sendMessage({ imgId, imgType: file.type || "application/octet-stream",
-      fileName: file.name.slice(0, 120), fileSize: file.size });
-  } catch { toast("file gagal terkirim, cek koneksi lalu coba lagi"); }
+  let awal = null;
+  try { awal = new Uint8Array(await file.slice(0, 16).arrayBuffer()); } catch {}
+  const nilai = nilaiBerkasBerbahaya(file.name, file.type, awal);
+  const rencana = rencanaKirimDokumen(file.name, file.size, hematData, nilai);
+  if (!rencana.ok) { toast(rencana.pesan); return; }
+  if (!confirm(rencana.pesan)) return;
+  /* ID lampiran tetap selama coba lagi: unggahan ulang ID yang
+     sama dijawab 409 = sudah ada, tidak menggandakan blob. */
+  const imgId = crypto.randomUUID();
+  for (;;) {
+    toast("Mengunggah " + rencana.nama + "…");
+    try {
+      const sealed = await sealBytes(await file.arrayBuffer());
+      await uploadBlob(imgId, sealed);
+      photoCache.set(imgId, URL.createObjectURL(file));
+      await sendMessage({ imgId,
+        imgType: String(file.type || "application/octet-stream").slice(0, 100),
+        fileName: rencana.nama, fileSize: file.size });
+      return;
+    } catch {
+      if (!confirm("Gagal unggah — " + rencana.nama +
+          " belum terkirim. Coba lagi dengan berkas yang sama?")) {
+        toast("Dokumen belum terkirim.");
+        return;
+      }
+    }
+  }
 }
 $("fileInput").addEventListener("change", (e) => {
   const file = e.target.files[0]; e.target.value = "";
@@ -8477,7 +8721,7 @@ $("actReply").addEventListener("click", () => {
     // kutipan ikut terkirim ke pasangan: nama di muatan harus
     // nama asli, nama panggilan lokal tidak boleh bocor
     name: actionMsg.from === clientId ? myName : namaAsliPasangan(),
-    text: (actionMsg.mediaDibersihkan ? (actionMsg.text || "Media dibersihkan") : (actionMsg.sekaliLihat ? "Foto sekali lihat" : (kontakSah(actionMsg.kontak) ? "Kontak" : (lokasiSah(actionMsg.lokasi) ? "Lokasi" : (actionMsg.text || (actionMsg.voice ? "voice note" : actionMsg.imgId ? "foto" : "stiker")))))).slice(0, 120),
+    text: (actionMsg.mediaDibersihkan ? (actionMsg.text || "Media dibersihkan") : (actionMsg.sekaliLihat ? "Foto sekali lihat" : (kontakSah(actionMsg.kontak) ? "Kontak" : (lokasiSah(actionMsg.lokasi) ? "Lokasi" : (actionMsg.fileName && !dokumenVideo(actionMsg) ? penandaDokumen(actionMsg.fileName, actionMsg.fileSize) : (actionMsg.text || (actionMsg.voice ? "voice note" : actionMsg.imgId ? "foto" : "stiker"))))))).slice(0, 120),
   };
   $("replyText").textContent = "balas " +
     (actionMsg.from === clientId ? myName : partnerLabel()) + ": " + replyingTo.text;
@@ -9411,10 +9655,10 @@ function galeriEntri() {
     const ukuran = m.fileSize ? " · " + Math.max(1, Math.round(m.fileSize / 1024)) + " KB" : "";
     if (m.mediaDibersihkan) {
       // penanda media dibersihkan bukan media, tidak masuk galeri
-    } else if (m.fileName && String(m.imgType || "").startsWith("video/")) {
+    } else if (m.fileName && dokumenVideo(m)) {
       out.push({ id: m.id, jenis: "video", label: "Video " + m.fileName + ukuran, pengirim, kapan });
     } else if (m.fileName) {
-      out.push({ id: m.id, jenis: "berkas", label: "Berkas " + m.fileName + ukuran, pengirim, kapan });
+      out.push({ id: m.id, jenis: "berkas", label: penandaDokumen(m.fileName, m.fileSize), pengirim, kapan });
     } else if (m.imgId && !m.sticker && !m.voice) {
       out.push({ id: m.id, jenis: "foto", label: "Foto" + ukuran, pengirim, kapan });
     }
@@ -9774,9 +10018,8 @@ function teksCariPesan(m) {
   if (m.sticker || m.stickerPhoto) return "stiker";
   if (m.voice) return m.text || "pesan suara";
   if (m.fileName)
-    return (String(m.imgType || "").startsWith("video/")
-      ? "video berkas " : "berkas ") + m.fileName +
-      (m.text ? " " + m.text : "");
+    return (dokumenVideo(m) ? "video berkas " : "dokumen berkas ") +
+      sanitasiNamaBerkas(m.fileName) + (m.text ? " " + m.text : "");
   if (String(m.imgType || "").startsWith("video/"))
     return "video berkas" + (m.text ? " " + m.text : "");
   if (m.imgId) return m.text || "foto";
