@@ -1226,7 +1226,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <div id="penyimpananList" style="display:grid;gap:6px" aria-live="polite"></div>
     <button class="btn ghost danger" id="bersihkanMediaBtn" aria-describedby="bersihkanMediaNote">Bersihkan media</button>
     <p class="note" id="bersihkanMediaNote">Membersihkan media hanya membuang media pesan biasa yang sudah terkirim dari perangkat ini. Pesan berbintang, pesan tersemat, media yang masih antre, dan foto sekali lihat yang belum dilihat dilewati. Pesan teks dan keterangannya tetap. Pasangan tetap punya salinannya dan tidak melihat penanda apa pun.</p>
-    <p class="note">Antre unggah lampiran: kalau unggah foto atau dokumen gagal, salinan terenkripsinya tersimpan di perangkat ini (ciphertext saja; nama dan jenis berkas ikut di dalam amplop terenkripsi, server tidak melihat isinya), maksimal 20 lampiran, dan tidak hilang saat halaman dimuat ulang. Antre tidak terkirim sendiri saat koneksi kembali, biar kuota tidak keluar diam-diam: ketuk Coba lagi di bar antre unggah di atas chat, atau Batal buat membuangnya. Antre penuh menolak lampiran baru, yang lama tidak dibuang diam-diam. Yang tertunda lebih dari 7 hari berlabel tanggal tertundanya dan diminta konfirmasi dulu sebelum dicoba lagi, tidak pernah terkirim diam-diam. Selama terkunci PIN antre menunggu kunci dibuka. Antre cuma di perangkat ini, tidak masuk ekspor chat dan cadangan, dan ikut terhapus kalau riwayat di perangkat ini dihapus. Pasangan versi lama menerima gelembung foto atau dokumen yang sama seperti kirim biasa. Tanpa AI.</p>
+    <p class="note">Antre unggah lampiran: kalau unggah foto, dokumen, atau pesan suara gagal, salinan terenkripsinya tersimpan di perangkat ini (ciphertext saja; nama, jenis berkas, dan durasi pesan suara ikut di dalam amplop terenkripsi, audio mentah tidak pernah tersimpan, server tidak melihat isinya), maksimal 20 lampiran gabungan foto, dokumen, dan pesan suara, dan tidak hilang saat halaman dimuat ulang. Pesan suara yang belum terkirim berlabel "Pesan suara belum terkirim" dengan tanggal dan jam menunggu serta ukurannya, biar kelihatan sebelum dikirim ulang. Antre tidak terkirim sendiri saat koneksi kembali, biar kuota tidak keluar diam-diam: ketuk Coba lagi di bar antre unggah di atas chat, atau Batal buat membuangnya. Antre penuh menolak lampiran baru, yang lama tidak dibuang diam-diam. Yang tertunda lebih dari 7 hari berlabel tanggal tertundanya dan diminta konfirmasi dulu sebelum dicoba lagi, tidak pernah terkirim diam-diam. Selama terkunci PIN antre menunggu kunci dibuka dan labelnya tidak membocorkan isi. Antre cuma di perangkat ini, tidak masuk ekspor chat dan cadangan, dan ikut terhapus kalau riwayat di perangkat ini dihapus. Pasangan versi lama menerima gelembung foto, dokumen, atau pesan suara yang sama seperti kirim biasa. Tanpa AI.</p>
     <button class="btn ghost danger" id="clearBtn">Hapus riwayat di perangkat ini</button>
     <button class="btn ghost" id="resetSessionBtn">Hapus sesi di perangkat ini</button>
     <p class="note">Hapus sesi hanya kalau perangkat ini nyangkut di ruangan yang salah. Sesudah itu buka lagi link saya atau link dia, sesuai orangnya.</p>
@@ -1804,8 +1804,9 @@ function dokumenVideo(m) {
 }
 /* DOKUMEN-SELESAI */
 
-/* Antre unggah lampiran persisten (Odin/Saga 29 Des 02.01):
-   unggahan foto/dokumen yang gagal disimpan di perangkat ini
+/* Antre unggah lampiran persisten (Odin/Saga 29 Des 02.01,
+   pesan suara 29 Des 03.01): unggahan foto/dokumen/pesan
+   suara yang gagal disimpan di perangkat ini
    sebagai ciphertext saja (enkripsi sebelum antre; nama, jenis,
    ukuran, keterangan ada di dalam amplop terenkripsi), jadi
    tidak hilang saat halaman dimuat ulang. Coba lagi manual
@@ -1833,6 +1834,13 @@ function antreTanggal(ts) {
       { day: "numeric", month: "short", year: "numeric" });
   } catch { return ""; }
 }
+function antreTanggalJam(ts) {
+  try {
+    return new Date(Number(ts)).toLocaleString("id-ID",
+      { day: "numeric", month: "short", year: "numeric",
+        hour: "2-digit", minute: "2-digit" });
+  } catch { return ""; }
+}
 function antreMetaSah(meta) {
   if (!meta || typeof meta !== "object") return false;
   if (!Number.isFinite(meta.fileSize) || meta.fileSize < 0) return false;
@@ -1843,9 +1851,21 @@ function antreMetaSah(meta) {
   if (meta.jenis === "dokumen")
     return typeof meta.fileName === "string" && !!meta.fileName &&
       typeof meta.imgType === "string" && !!meta.imgType;
+  if (meta.jenis === "suara")
+    return Number.isFinite(meta.dur) && meta.dur > 0 && meta.dur <= 3600 &&
+      typeof meta.imgType === "string" && !!meta.imgType &&
+      (meta.sekaliDengar === undefined || typeof meta.sekaliDengar === "boolean");
   return false;
 }
 function antreLabel(meta, ts, now) {
+  if (meta && meta.jenis === "suara") {
+    const ukuranSuara = Number.isFinite(meta.fileSize)
+      ? " \u2022 " + formatUkuranDokumen(meta.fileSize) : "";
+    const lamaSuara = antreUmurLama(ts, now) ? " Sudah lebih dari 7 hari." : "";
+    return "Pesan suara belum terkirim \u2014 menunggu sejak " +
+      antreTanggalJam(ts) + ukuranSuara +
+      " \u00b7 tersimpan terenkripsi di perangkat ini." + lamaSuara;
+  }
   const nama = meta && meta.jenis === "foto"
     ? (meta.sekaliLihat ? "Foto sekali lihat" : "Foto")
     : potongTengahNama(sanitasiNamaBerkas((meta && meta.fileName) || "berkas"), 40);
@@ -1856,6 +1876,10 @@ function antreLabel(meta, ts, now) {
     " \u00b7 tertunda sejak " + antreTanggal(ts) + "." + lama;
 }
 function antreExtra(meta, imgId) {
+  if (meta.jenis === "suara")
+    return { imgId, imgType: String(meta.imgType).slice(0, 100),
+      voice: true, dur: meta.dur, fileSize: meta.fileSize,
+      sekaliDengar: meta.sekaliDengar || undefined };
   if (meta.jenis === "foto")
     return { imgId, w: meta.w, h: meta.h, text: meta.text || "",
       fileSize: meta.fileSize,
@@ -7564,13 +7588,15 @@ async function antreCobaLagi(item, meta) {
       !confirm(antreLabel(meta, item.ts, Date.now()) +
         " Masih mau dikirim sekarang?")) return;
   antreSedang.add(item.id);
-  toast("Mengunggah antre lampiran\u2026");
+  toast(meta.jenis === "suara" ? "Mengunggah pesan suara antre\u2026"
+    : "Mengunggah antre lampiran\u2026");
   try {
     await uploadBlob(item.id, item.sealed);
     const m = await sendMessage(antreExtra(meta, item.id));
     if (!m) { toast("Lampiran belum terkirim, antre tetap tersimpan."); return; }
     await antreHapus(item.id);
-    toast("Antre lampiran terkirim.");
+    toast(meta.jenis === "suara" ? "Pesan suara antre terkirim."
+      : "Antre lampiran terkirim.");
   } catch {
     toast("Masih gagal unggah, antre tetap tersimpan di perangkat ini.");
   } finally {
@@ -7586,16 +7612,20 @@ async function renderAntreUnggah() {
   antreTerlihat = items.length;
   bar.replaceChildren();
   bar.classList.toggle("show", items.length > 0);
+  let terkunciPin = false;
+  try { terkunciPin = !!pinTerkunci; } catch {}
   for (const item of items) {
     let meta = null;
-    try { meta = await openSealed(item.amplop); } catch {}
+    if (!terkunciPin) { try { meta = await openSealed(item.amplop); } catch {} }
     if (meta && !antreMetaSah(meta)) meta = null;
     const row = document.createElement("div");
     row.className = "antreitem";
     const teks = document.createElement("span");
     teks.className = "antretext";
     teks.setAttribute("role", "status");
-    teks.textContent = meta
+    teks.textContent = terkunciPin
+      ? "Antre unggah \u2014 menunggu kunci PIN dibuka."
+      : meta
       ? antreLabel(meta, item.ts, Date.now())
       : "Antre unggah \u2014 menunggu koneksi \u00b7 tertunda sejak " +
         antreTanggal(item.ts) + ". Labelnya tidak terbaca.";
@@ -7603,12 +7633,16 @@ async function renderAntreUnggah() {
     coba.type = "button"; coba.className = "bisuoff";
     coba.textContent = antreSedang.has(item.id) ? "Mengunggah\u2026" : "Coba lagi";
     coba.disabled = !meta || antreSedang.has(item.id);
-    coba.setAttribute("aria-label", "Coba lagi unggah lampiran antre");
+    coba.setAttribute("aria-label", meta && meta.jenis === "suara"
+      ? "Coba lagi unggah pesan suara antre"
+      : "Coba lagi unggah lampiran antre");
     coba.addEventListener("click", () => antreCobaLagi(item, meta));
     const batal = document.createElement("button");
     batal.type = "button"; batal.className = "bisuoff";
     batal.textContent = "Batal";
-    batal.setAttribute("aria-label", "Batalkan antre unggah lampiran");
+    batal.setAttribute("aria-label", meta && meta.jenis === "suara"
+      ? "Batalkan antre unggah pesan suara"
+      : "Batalkan antre unggah lampiran");
     batal.addEventListener("click", async () => {
       if (!confirm("Batalkan antre unggah ini? Lampirannya tidak terkirim dan salinan antre terenkripsi di perangkat ini dihapus.")) return;
       try { await antreHapus(item.id); toast("Antre unggah dibatalkan."); }
@@ -8543,7 +8577,7 @@ $("clearBtn").addEventListener("click", () => {
   const nJadwal = loadJadwal().length;
   if (!confirm("Hapus riwayat chat di perangkat ini? Di perangkat dia tetap ada." +
     (nJadwal ? " " + nJadwal + " pesan terjadwal ikut terhapus dan tidak terkirim." : "") +
-    (antreTerlihat ? " " + antreTerlihat + " lampiran antre unggah ikut terhapus dan tidak terkirim." : ""))) return;
+    (antreTerlihat ? " " + antreTerlihat + " antre unggah (foto, dokumen, dan pesan suara) ikut terhapus dan tidak terkirim." : ""))) return;
   antreBersihkanRuangan().catch(() => {});
   localStorage.setItem("duan:cleared:" + roomId, String(Date.now()));
   messages.clear(); localStorage.removeItem(storeKey());
@@ -9252,14 +9286,42 @@ $("micBtn").addEventListener("click", async () => {
     const sekaliDengarKirim = recSekaliDengar;
     if (recCancelled || !recChunks.length) return;
     const blob = new Blob(recChunks, { type: recorder.mimeType || "audio/webm" });
-    toast("mengirim voice note…");
-    try {
-      const imgId = crypto.randomUUID();
-      const sealed = await sealBytes(await blob.arrayBuffer());
-      await uploadBlob(imgId, sealed);
-      photoCache.set(imgId, URL.createObjectURL(blob));
-      await sendMessage({ imgId, imgType: blob.type, voice: true, dur, fileSize: blob.size, sekaliDengar: sekaliDengarKirim || undefined });
-    } catch { toast("voice note gagal terkirim, cek koneksi lalu coba lagi"); }
+    /* ID lampiran tetap selama coba lagi (409 = sudah ada, tidak
+       menggandakan); yang diantre cuma ciphertext final percobaan
+       pertama + amplop metadata terenkripsi, audio mentah tidak
+       pernah tersimpan. Muatan chat sama persis gelembung suara
+       biasa, pasangan versi lama tidak melihat beda. */
+    const imgId = crypto.randomUUID();
+    let sealed;
+    try { sealed = await sealBytes(await blob.arrayBuffer()); }
+    catch { toast("Pesan suara gagal disiapkan, belum terkirim."); return; }
+    for (;;) {
+      toast("mengirim voice note…");
+      try {
+        await uploadBlob(imgId, sealed);
+        photoCache.set(imgId, URL.createObjectURL(blob));
+        await sendMessage({ imgId, imgType: blob.type, voice: true, dur, fileSize: blob.size, sekaliDengar: sekaliDengarKirim || undefined });
+        return;
+      } catch {
+        let hasil = null;
+        try {
+          hasil = await antreSimpan(imgId, sealed, { jenis: "suara",
+            imgType: blob.type, dur, fileSize: blob.size,
+            sekaliDengar: !!sekaliDengarKirim });
+        } catch {}
+        if (hasil === "tersimpan") {
+          toast("Pesan suara belum terkirim — tersimpan terenkripsi di antre unggah perangkat ini. Ketuk Coba lagi di bar antre kalau koneksi membaik.");
+          return;
+        }
+        const sebab = hasil === "penuh"
+          ? "Antre unggah penuh (20 lampiran), yang lama tidak dibuang. "
+          : "Antre unggah tidak bisa disimpan di perangkat ini. ";
+        if (!confirm(sebab + "Pesan suara belum terkirim. Coba lagi sekarang dengan rekaman yang sama?")) {
+          toast("Pesan suara belum terkirim.");
+          return;
+        }
+      }
+    }
   });
   recorder.start();
   recStart = Date.now();
@@ -11238,6 +11300,9 @@ function pinKunci() {
   // Strip pengingat cadangan ikut disembunyikan dan teksnya
   // dikosongkan selama terkunci; tampil lagi sesudah dibuka.
   try { $("pengingatCadanganBar").classList.remove("show"); $("pengingatCadanganText").textContent = ""; } catch {}
+  // Label antre unggah ikut digenerikkan saat terkunci: tidak
+  // ada nama berkas/durasi tampil di bawah layar kunci.
+  try { if (typeof renderAntreUnggah === "function") renderAntreUnggah(); } catch {}
   document.body.classList.add("terkunci");
   pinTampil("terkunci", "Masukkan PIN buat membuka chat di perangkat ini.", "Buka", false);
   sidikJariCobaOtomatis();
