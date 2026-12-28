@@ -1120,6 +1120,11 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <p class="note">Arsip cuma penanda di perangkat ini: pasangan tidak melihatnya, pesan tetap masuk, panggilan tetap berdering, pengingatmu tetap tampil, dan ruangan tidak keluar arsip sendiri saat pesan baru masuk; mengirim pesan dari ruangan ini mengeluarkannya dari arsip. Arsip tidak membisukan notifikasi; itu pengaturan bisu di bawah. Arsip tidak ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <button class="btn ghost" id="bisuBtn">Bisukan notifikasi ruangan ini di perangkat ini saja</button>
     <p class="note">Pesan tetap masuk, tetapi ruangan ini tidak berbunyi atau bergetar selama dibisukan. Panggilan masuk tetap berdering, dan pengingat yang kamu buat sendiri tetap tampil. Pengaturan bisu cuma di perangkat ini, tidak terkirim ke pasangan atau server, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
+    <label id="nadaLabel">Nada notifikasi ruangan ini</label>
+    <div id="nadaList" role="radiogroup" aria-labelledby="nadaLabel" style="display:grid;gap:8px"></div>
+    <p class="note">Pilihan ini hanya berlaku untuk ruangan ini di perangkat ini. Pasanganmu tidak mendengar pilihanmu dan tidak diberi tahu. "Tanpa bunyi" berarti notifikasi tetap tampil tanpa suara.</p>
+    <p class="note">Kalau ruangan ini dibisukan, nada tidak akan bunyi, apa pun pilihan di sini. Mode jangan ganggu perangkat juga tetap menang.</p>
+    <p class="note">Nada ini dibuat langsung di perangkat ini tanpa berkas audio, dan hanya bunyi saat halaman atau PWA Duan sedang berjalan. Kalau aplikasi tertutup total, yang bunyi adalah bunyi notifikasi sistem dari notifikasi push, bukan nada pilihan ruangan ini. Dering panggilan masuk menang: nada pesan ditekan selama panggilan berdering atau berlangsung, tanpa nada susulan sesudahnya. Pengingat yang kamu buat sendiri tetap bunyi nada bawaan "Ketuk lembut" walau ruangan dibisukan atau dipilih "Tanpa bunyi". Selama layar terkunci PIN, nada pesan yang bunyi selalu nada generik "Ketuk lembut" apa pun pilihan ruangan ini (kecuali "Tanpa bunyi", yang tetap diam), jadi nada tidak membocorkan ruangan, isi, atau pengirim pesan. Pilihan ini tidak dikirim ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak berubah kalau riwayat di perangkat ini dihapus. Tanpa AI.</p>
     <p class="note">Sesudah diaktifkan, pesan baru dan panggilan masuk tetap berdering walau halaman tertutup. Aktifkan di hp kamu dan hp dia. Di iPhone, tambahkan dulu halaman ini ke layar utama, lalu buka dari ikonnya dan aktifkan di sana.</p>
     <button class="btn ghost" id="belumBtn" aria-label="Tandai ruangan ini belum dibaca">Tandai belum dibaca di perangkat ini saja</button>
     <p class="note">Tanda belum dibaca cuma pengingat di perangkat ini: pasangan tidak tahu, tanda dibaca yang terkirim tidak berubah, dan tetap jalan walau tanda dibaca disembunyikan. Garis "Belum dibaca" menempel di pesan terakhir saat ditandai dan tidak bergeser saat pesan baru masuk. Membuka ruangan tidak menghapus tanda; hapus lewat "Tandai sudah dibaca". Tanda ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
@@ -3292,6 +3297,115 @@ function loadPinned() {
     return p && p.id ? p : null;
   } catch { return null; }
 }
+/* ---------- nada notifikasi ruangan, lokal di perangkat ini saja ---------- */
+// Preset WebAudio tanpa berkas audio, per ruangan di perangkat ini
+// saja (Tyr+Fulla 28 Des 08.01): tidak ke server/pasangan, tidak
+// masuk ekspor/cadangan, hapus riwayat perangkat tidak mengubahnya.
+// Bisu menang atas nada pesan; dering/berlangsungnya panggilan
+// menekan nada pesan tanpa susulan; pengingat sendiri tetap nada
+// bawaan walau dibisukan; layar terkunci PIN hanya nada generik
+// bawaan (atau diam bila "Tanpa bunyi"), tidak membedakan isi.
+// Nada hanya bunyi saat halaman/PWA berjalan; aplikasi tertutup
+// total memakai bunyi notifikasi sistem, bukan preset ini.
+// AudioContext tertahan = nada terlewat hangus, tidak diantre.
+const NADA_PRESET = [
+  ["tanpa", "Tanpa bunyi", []],
+  ["ketuk", "Ketuk lembut", [[880, 0, 0.18, "sine", 0.12], [660, 0.07, 0.16, "sine", 0.08]]],
+  ["lonceng", "Lonceng kecil", [[1567.98, 0, 0.6, "sine", 0.09], [2093, 0, 0.35, "sine", 0.04]]],
+  ["dua-naik", "Dua nada naik", [[659.25, 0, 0.16, "sine", 0.11], [987.77, 0.13, 0.24, "sine", 0.11]]],
+  ["kayu", "Kayu pendek", [[740, 0, 0.07, "triangle", 0.16], [587.33, 0.09, 0.07, "triangle", 0.13]]],
+];
+const NADA_BAWAAN = "ketuk";
+const NADA_JEDA_MS = 1200; // pesan beruntun tidak menumpuk bunyi
+const nadaKey = () => "duan:nadaNotifikasi:" + roomId;
+function nadaSah(raw) {
+  return NADA_PRESET.some(([id]) => id === raw) ? raw : NADA_BAWAAN;
+}
+function loadNada() {
+  if (!roomId) return NADA_BAWAAN;
+  let raw = null;
+  try { raw = localStorage.getItem(nadaKey()); } catch {}
+  return nadaSah(raw); // rusak/tidak dikenal jatuh ke bawaan
+}
+// Keputusan murni: id preset yang boleh bunyi, atau null (diam).
+function keputusanNada(o) {
+  const preset = nadaSah(o.preset);
+  if (o.panggilan) return null; // dering/panggilan menang, tanpa susulan
+  if (o.now - (o.terakhir || 0) < NADA_JEDA_MS) return null;
+  if (o.jenis === "pengingat") return NADA_BAWAAN; // walau bisu/tanpa; PIN: generik yang sama
+  if (o.bisu) return null;
+  if (preset === "tanpa") return null;
+  if (o.pinTerkunci) return NADA_BAWAAN; // generik, tidak membocorkan ruangan/isi
+  return preset;
+}
+let nadaTerakhirBunyi = 0;
+function mainkanNada(id, pratinjau) {
+  const preset = NADA_PRESET.find(([k]) => k === id);
+  if (!preset || !preset[2].length) return false;
+  try {
+    if (pratinjau) unlockAudio(); // ketukan user melanjutkan konteks audio
+    if (typeof audioCtx === "undefined" || !audioCtx || audioCtx.state !== "running")
+      return false; // tertahan: hangus, jangan antre nada lama
+    for (const [freq, jeda, dur, type, vol] of preset[2]) {
+      const t = audioCtx.currentTime + jeda;
+      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+      osc.type = type; osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(vol, t + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(t); osc.stop(t + dur + 0.02);
+    }
+    return true;
+  } catch { return false; }
+}
+function bunyiNada(jenis) {
+  try {
+    let panggilan = false, terkunci = false;
+    try { panggilan = typeof callState !== "undefined" && callState !== "idle"; } catch {}
+    try { terkunci = typeof pinTerkunci !== "undefined" && pinTerkunci; } catch {}
+    const id = keputusanNada({ preset: loadNada(), jenis,
+      bisu: typeof bisuAktif === "function" ? bisuAktif() : false,
+      pinTerkunci: terkunci, panggilan,
+      terakhir: nadaTerakhirBunyi, now: Date.now() });
+    if (id && mainkanNada(id, false)) nadaTerakhirBunyi = Date.now();
+  } catch {}
+}
+function renderNadaList() {
+  const list = $("nadaList");
+  if (!list) return;
+  const kini = loadNada();
+  list.replaceChildren();
+  for (const [id, label] of NADA_PRESET) {
+    const baris = document.createElement("div");
+    baris.style.cssText = "display:flex;gap:8px";
+    const pilih = document.createElement("button");
+    pilih.type = "button";
+    pilih.className = "btn" + (kini === id ? "" : " ghost");
+    pilih.style.flex = "1";
+    pilih.setAttribute("role", "radio");
+    pilih.setAttribute("aria-checked", kini === id ? "true" : "false");
+    pilih.textContent = (kini === id ? "✓ " : "") + label +
+      (id === NADA_BAWAAN ? " (bawaan)" : "");
+    pilih.addEventListener("click", () => {
+      if (!roomId) return;
+      try { localStorage.setItem(nadaKey(), id); } catch {}
+      renderNadaList();
+      toast("nada notifikasi ruangan ini di perangkat ini: " + label);
+    });
+    const contoh = document.createElement("button");
+    contoh.type = "button";
+    contoh.className = "btn ghost";
+    contoh.textContent = "Dengarkan contoh";
+    contoh.setAttribute("aria-label", "Dengarkan contoh nada " + label);
+    contoh.disabled = id === "tanpa";
+    contoh.addEventListener("click", () => mainkanNada(id, true));
+    baris.append(pilih, contoh);
+    list.append(baris);
+  }
+}
+renderNadaList();
+
 /* ---------- pengingat pesan, lokal di perangkat ini saja ---------- */
 // Satu pengingat aktif per pesan, maks 50 per ruangan; tidak pernah
 // dikirim ke server atau pasangan, tanpa AI.
@@ -3328,6 +3442,7 @@ function checkReminders() {
       ? "Pesan asli sudah tidak ada di riwayat perangkat ini."
       : (r.text || "Ada pesan yang kamu tandai.");
     toast((terlambat ? "🔔 Pengingat terlambat: " : "🔔 Pengingat: ") + isi);
+    bunyiNada("pengingat"); // nada bawaan walau dibisukan, tunduk PIN/panggilan
     if ("Notification" in window && Notification.permission === "granted") {
       try {
         new Notification("Pengingat Duan", {
@@ -4770,6 +4885,7 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
       scrollBottom(true);
       const bisu = bisuAktif();
       if (!bisu) { try { navigator.vibrate && navigator.vibrate([180, 80, 180]); } catch {} }
+      bunyiNada("pesan"); // hanya pesan masuk pasangan; bisu/PIN/panggilan/jeda di keputusanNada
       if (document.hidden) {
         unread++; document.title = "(" + unread + ") Duan";
         if (!bisu && "Notification" in window && Notification.permission === "granted") {
@@ -5857,7 +5973,7 @@ $("menuInstall").addEventListener("click", async () => {
   }
 });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-$("menuSettings").addEventListener("click", () => { $("menuDlg").close(); renderJadwal(); segarkanNamaPanggilan(); renderPenyimpananLokal(); $("settings").showModal(); });
+$("menuSettings").addEventListener("click", () => { $("menuDlg").close(); renderJadwal(); segarkanNamaPanggilan(); renderPenyimpananLokal(); renderNadaList(); $("settings").showModal(); });
 async function enablePush() {
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
     toast("browser ini tidak mendukung notifikasi push"); return false;
@@ -6003,7 +6119,8 @@ $("clearBtn").addEventListener("click", () => {
   try { localStorage.removeItem(kunciNamaPanggilan(roomId)); } catch {}
   panggilanCache = ""; panggilanCacheRuangan = roomId;
   segarkanNamaPanggilan();
-  // pengaturan bisu (bisuKey) dan balasan cepat (duan:balasanCepat)
+  // pengaturan bisu (bisuKey), nada notifikasi ruangan (nadaKey),
+  // dan balasan cepat (duan:balasanCepat)
   // sengaja tidak dihapus: bukan isi chat, template perangkat ini
   input.value = ""; autogrow(); render(false);
   toast("riwayat di perangkat ini dihapus. di perangkat dia tetap ada");
