@@ -1292,6 +1292,18 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
   <img id="photoPreviewImg" alt="Pratinjau foto yang akan dikirim">
   <p class="note" id="photoBatchNote" hidden></p>
   <p class="note" id="photoSkippedNote" hidden></p>
+  <fieldset id="kualitasFotoWrap" style="border:0;padding:0;margin:12px 0 0;text-align:left">
+    <legend style="font-weight:700;padding:0">Kualitas foto</legend>
+    <label style="display:flex;gap:10px;align-items:flex-start;margin-top:8px">
+      <input type="radio" name="kualitasFoto" value="standar" checked style="width:22px;height:22px;flex:none" aria-label="Standar, sisi terpanjang 1280 piksel">
+      <span><b>Standar</b> <span class="note">sisi terpanjang maks 1280px</span></span>
+    </label>
+    <label style="display:flex;gap:10px;align-items:flex-start;margin-top:8px">
+      <input type="radio" name="kualitasFoto" value="hd" style="width:22px;height:22px;flex:none" aria-label="HD, sisi terpanjang 2048 piksel">
+      <span><b>HD</b> <span class="note">sisi terpanjang maks 2048px, berkas lebih besar, maks 2,5 MB per foto</span></span>
+    </label>
+    <p class="note" id="kualitasFotoNote" role="status" aria-live="polite"></p>
+  </fieldset>
   <label class="sr" for="captionInput">Keterangan foto, boleh kosong</label>
   <input type="text" id="captionInput" maxlength="300" placeholder="tambah keterangan…">
   <label style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;text-align:left">
@@ -7343,6 +7355,64 @@ let pendingPhotos = [];
 let pendingFotoDilewati = { kegedean: 0, rusak: 0 };
 let pendingKeteranganTerkirim = false;
 let fotoSedangDikirim = false;
+/* pilihan kualitas foto sekali kirim (Odin/Saga 29 Des 00.01):
+   Standar = perilaku lama persis (1280px q0,82), HD = maks 2048px
+   q0,90 dengan batas hasil 2,5 MB per foto (turun bertahap sampai
+   muat), hemat data menang mutlak (800px q0,6 apa pun pilihan).
+   Foto kecil tidak pernah diperbesar. Pilihan hanya hidup di
+   pratinjau ini: kembali Standar sesudah terkirim/dibatalkan,
+   tidak disimpan, tidak ke server/pasangan/ekspor/cadangan, dan
+   tidak ada payload baru, jadi pasangan versi lama menerima foto
+   biasa. Sekali-lihat + HD boleh: yang diunggah hanya blob hasil
+   kompres terpilih. Retry memakai blob hasil proses yang sama,
+   tidak encode ulang dan tidak turun kualitas diam-diam. Tanpa AI. */
+const BATAS_BYTE_HD = Math.round(2.5 * 1024 * 1024);
+const LANGKAH_HD = [[2048, 0.9], [2048, 0.85], [2048, 0.8], [1792, 0.8],
+  [1792, 0.75], [1536, 0.75], [1536, 0.7], [1280, 0.7], [1024, 0.65], [800, 0.6]];
+let pilihanKualitasFoto = "standar";
+let kualitasSedangDisiapkan = false;
+function rencanaKualitasFoto(pilihan, hemat) {
+  if (hemat) return { nama: "hemat", batas: 800, kualitas: 0.6, batasByte: null, dipaksaHemat: true };
+  if (pilihan === "hd") return { nama: "hd", batas: 2048, kualitas: 0.9, batasByte: BATAS_BYTE_HD, dipaksaHemat: false };
+  return { nama: "standar", batas: 1280, kualitas: 0.82, batasByte: null, dipaksaHemat: false };
+}
+function ukuranFotoTujuan(w, h, batas) {
+  const scale = Math.min(1, batas / Math.max(w, h));
+  return { w: Math.max(1, Math.round(w * scale)), h: Math.max(1, Math.round(h * scale)) };
+}
+function langkahEncodeFoto(rencana) {
+  return rencana.nama === "hd" ? LANGKAH_HD : [[rencana.batas, rencana.kualitas]];
+}
+/* pilih hasil encode pertama yang muat batas byte; kalau semua
+   lewat, hasil terakhir (paling kecil) yang dipakai dan ukurannya
+   ditampilkan apa adanya di pratinjau. */
+function pilihHasilEncode(hasil, batasByte) {
+  if (!batasByte) return hasil[0];
+  for (const h of hasil) if (h.blob.size <= batasByte) return h;
+  return hasil[hasil.length - 1];
+}
+function formatUkuranFoto(byte) {
+  if (byte < 1024) return byte + " B";
+  if (byte < 1024 * 1024) return Math.round(byte / 1024) + " KB";
+  return (byte / (1024 * 1024)).toFixed(1).replace(".", ",") + " MB";
+}
+function teksKualitasFoto(rencana, fotos) {
+  const total = fotos.reduce((a, f) => a + f.blob.size, 0);
+  const ukuran = (fotos.length > 1 ? "Total ukuran kirim: " : "Ukuran kirim: ") +
+    formatUkuranFoto(total) + ".";
+  if (rencana.dipaksaHemat)
+    return "Hemat data aktif — dikirim 800px · q0,6. HD tidak dipakai. " + ukuran +
+      " Matikan Hemat data di Pengaturan untuk memilih HD.";
+  const bagian = [rencana.nama === "hd"
+    ? "HD: sisi terpanjang maks 2048px, maks 2,5 MB per foto."
+    : "Standar: sisi terpanjang maks 1280px.", ukuran];
+  if (fotos.some((f) => Math.max(f.asliW || 0, f.asliH || 0) > 0 &&
+      Math.max(f.asliW, f.asliH) < rencana.batas))
+    bagian.push("Foto asli yang lebih kecil tidak diperbesar.");
+  if (rencana.nama === "hd" && fotos.some((f) => f.diturunkanHD))
+    bagian.push("Ada foto yang diperkecil lagi supaya tidak lewat 2,5 MB.");
+  return bagian.join(" ");
+}
 async function siapkanFotoBatch(files, siapkanSatu) {
   if (files.length > MAKS_FOTO_SEKALI_PILIH)
     return { ditolak: true, fotos: [], dilewati: { kegedean: 0, rusak: 0 } };
@@ -7394,6 +7464,7 @@ function tampilkanPratinjauFoto() {
   $("sekaliLihatNote").textContent = jumlah > 1
     ? "Berlaku ke semua foto yang dipilih. Penerima membuka tiap foto satu kali di Duan, sesudah ditutup foto hilang dari chat perangkat penerima. Tangkapan layar dan foto dari layar lain tidak bisa dicegah. Pasangan yang memakai versi lama akan melihatnya sebagai foto biasa dan tidak hilang. Blob terenkripsi di server tidak bisa ditarik sepihak."
     : "Penerima membuka foto ini satu kali di Duan, sesudah ditutup foto hilang dari chat perangkat penerima. Tangkapan layar dan foto dari layar lain tidak bisa dicegah. Pasangan yang memakai versi lama akan melihatnya sebagai foto biasa dan tidak hilang. Blob terenkripsi di server tidak bisa ditarik sepihak.";
+  segarkanKualitasFoto();
   const captionInput = $("captionInput");
   captionInput.disabled = pendingKeteranganTerkirim;
   captionInput.placeholder = pendingKeteranganTerkirim
@@ -7401,6 +7472,7 @@ function tampilkanPratinjauFoto() {
   if (!$("photoPreview").open) $("photoPreview").showModal();
 }
 function bukaPratinjauFoto(fotos, dilewati) {
+  pilihanKualitasFoto = "standar";
   pendingPhotos = fotos;
   pendingFotoDilewati = dilewati || { kegedean: 0, rusak: 0 };
   pendingKeteranganTerkirim = false;
@@ -7409,6 +7481,7 @@ function bukaPratinjauFoto(fotos, dilewati) {
   tampilkanPratinjauFoto();
 }
 function bersihkanPratinjauFoto() {
+  pilihanKualitasFoto = "standar";
   pendingPhotos = [];
   pendingFotoDilewati = { kegedean: 0, rusak: 0 };
   pendingKeteranganTerkirim = false;
@@ -7542,15 +7615,16 @@ $("cameraShot").addEventListener("click", async () => {
   }
   const v = $("cameraVideo");
   if (!v.videoWidth) return;
-  const scale = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight));
+  const batasJepret = hematData ? 800 : 1280;
+  const scale = Math.min(1, batasJepret / Math.max(v.videoWidth, v.videoHeight));
   const w = Math.round(v.videoWidth * scale), h = Math.round(v.videoHeight * scale);
   const canvas = document.createElement("canvas");
   canvas.width = w; canvas.height = h;
   canvas.getContext("2d").drawImage(v, 0, 0, w, h);
-  const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.85));
+  const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", hematData ? 0.6 : 0.85));
   closeCamera();
   if (!blob) { toast("fotonya gagal diambil, coba lagi"); return; }
-  bukaPratinjauFoto([{ blob, w, h }]);
+  bukaPratinjauFoto([{ blob, w, h, sumber: blob, asliW: w, asliH: h }]);
 });
 $("cameraInput").addEventListener("change", (e) => {
   const file = e.target.files[0]; e.target.value = "";
@@ -7621,22 +7695,74 @@ $("videoInput").addEventListener("change", (e) => {
   const file = e.target.files[0]; e.target.value = "";
   if (file) kirimFile(file);
 });
-async function siapkanSatuFoto(file) {
+/* encode satu foto dari berkas sumbernya sesuai rencana. Canvas
+   membuang EXIF/lokasi seperti jalur lama dan orientasi mengikuti
+   bitmap sumber. HD mencoba langkah turun satu-satu sampai hasil
+   muat 2,5 MB; berhenti di langkah pertama yang muat. */
+async function siapkanSatuFoto(file, rencana) {
+  rencana = rencana || rencanaKualitasFoto(pilihanKualitasFoto, hematData);
   const bmp = await createImageBitmap(file);
   try {
-    const batasFoto = hematData ? 800 : 1280;
-    const scale = Math.min(1, batasFoto / Math.max(bmp.width, bmp.height));
-    const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
-    const canvas = document.createElement("canvas");
-    canvas.width = w; canvas.height = h;
-    const ctx2d = canvas.getContext("2d");
-    ctx2d.fillStyle = "#fff7fb"; ctx2d.fillRect(0, 0, w, h);
-    ctx2d.drawImage(bmp, 0, 0, w, h);
-    const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", hematData ? 0.6 : 0.82));
-    if (!blob) throw new Error("foto gagal dibuat");
-    return { blob, w, h };
+    const hasil = [];
+    for (const [batas, kualitas] of langkahEncodeFoto(rencana)) {
+      const { w, h } = ukuranFotoTujuan(bmp.width, bmp.height, batas);
+      const canvas = document.createElement("canvas");
+      canvas.width = w; canvas.height = h;
+      const ctx2d = canvas.getContext("2d");
+      ctx2d.fillStyle = "#fff7fb"; ctx2d.fillRect(0, 0, w, h);
+      ctx2d.drawImage(bmp, 0, 0, w, h);
+      const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", kualitas));
+      if (!blob) throw new Error("foto gagal dibuat");
+      hasil.push({ blob, w, h, sumber: file, asliW: bmp.width, asliH: bmp.height,
+        diturunkanHD: rencana.nama === "hd" && hasil.length > 0 });
+      if (!rencana.batasByte || blob.size <= rencana.batasByte) break;
+    }
+    return pilihHasilEncode(hasil, rencana.batasByte);
   } finally { if (bmp.close) bmp.close(); }
 }
+function segarkanKualitasFoto() {
+  const rencana = rencanaKualitasFoto(pilihanKualitasFoto, hematData);
+  document.querySelectorAll('input[name="kualitasFoto"]').forEach((r) => {
+    r.checked = r.value === pilihanKualitasFoto;
+    r.disabled = hematData || fotoSedangDikirim || kualitasSedangDisiapkan;
+  });
+  const note = $("kualitasFotoNote");
+  if (note) note.textContent = pendingPhotos.length
+    ? teksKualitasFoto(rencana, pendingPhotos) : "";
+}
+/* ganti kualitas = encode ulang semua foto pratinjau dari sumbernya,
+   satu-satu berurutan. Semua-atau-tidak: kalau satu gagal, blob dan
+   pilihan lama tetap utuh, tidak ada yang terkirim setengah. */
+async function gantiKualitasFoto(pilihan) {
+  if (fotoSedangDikirim || kualitasSedangDisiapkan || !pendingPhotos.length) return;
+  const rencana = rencanaKualitasFoto(pilihan, hematData);
+  if (rencana.dipaksaHemat) { segarkanKualitasFoto(); return; }
+  kualitasSedangDisiapkan = true;
+  $("sendPhotoBtn").disabled = true;
+  $("cancelPhotoBtn").disabled = true;
+  segarkanKualitasFoto();
+  try {
+    const baru = [];
+    for (let i = 0; i < pendingPhotos.length; i++) {
+      if (pendingPhotos.length > 1)
+        $("kualitasFotoNote").textContent =
+          "Menyiapkan foto " + (i + 1) + " dari " + pendingPhotos.length + "…";
+      baru.push(await siapkanSatuFoto(pendingPhotos[i].sumber || pendingPhotos[i].blob, rencana));
+    }
+    pendingPhotos = baru;
+    pilihanKualitasFoto = rencana.nama;
+    $("photoPreviewImg").src = URL.createObjectURL(pendingPhotos[0].blob);
+  } catch {
+    toast("kualitas foto gagal disiapkan, pilihan sebelumnya tetap dipakai");
+  } finally {
+    kualitasSedangDisiapkan = false;
+    $("sendPhotoBtn").disabled = false;
+    $("cancelPhotoBtn").disabled = false;
+    segarkanKualitasFoto();
+  }
+}
+document.querySelectorAll('input[name="kualitasFoto"]').forEach((r) =>
+  r.addEventListener("change", () => { if (r.checked) gantiKualitasFoto(r.value); }));
 $("photoInput").addEventListener("change", async (e) => {
   const files = [...e.target.files];
   e.target.value = "";
@@ -7665,7 +7791,7 @@ $("cancelPhotoBtn").addEventListener("click", () => {
   $("photoPreview").close();
 });
 $("photoPreview").addEventListener("cancel", (e) => {
-  if (fotoSedangDikirim) e.preventDefault();
+  if (fotoSedangDikirim || kualitasSedangDisiapkan) e.preventDefault();
 });
 $("sendPhotoBtn").addEventListener("click", async () => {
   if (!pendingPhotos.length || fotoSedangDikirim) return;
@@ -7678,6 +7804,7 @@ $("sendPhotoBtn").addEventListener("click", async () => {
   $("cancelPhotoBtn").disabled = true;
   $("captionInput").disabled = true;
   $("sekaliLihatInput").disabled = true;
+  segarkanKualitasFoto();
   if (jumlah === 1) toast("mengirim foto…");
   const hasil = await kirimFotoBerurutan(fotos, async (foto, i) => {
     const imgId = crypto.randomUUID();
@@ -7694,6 +7821,7 @@ $("sendPhotoBtn").addEventListener("click", async () => {
   $("sendPhotoBtn").disabled = false;
   $("cancelPhotoBtn").disabled = false;
   $("sekaliLihatInput").disabled = false;
+  segarkanKualitasFoto();
   if (!hasil.sisa.length) {
     bersihkanPratinjauFoto();
     $("photoPreview").close();
