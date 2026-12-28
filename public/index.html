@@ -304,9 +304,9 @@ main.thread[data-wall="sendiri"]{background-size:cover;background-position:cente
 }
 .btn:active{transform:scale(.98)}
 .btn.ghost{background:transparent;color:var(--accent)}
-#temaList .btn{text-align:left}
-#temaList small{display:block;font-weight:500;opacity:.85;margin-top:2px}
-#temaList .tema-status{font-weight:800}
+#temaList .btn,#polaGetarList .btn{text-align:left}
+#temaList small,#polaGetarList small{display:block;font-weight:500;opacity:.85;margin-top:2px}
+#temaList .tema-status,#polaGetarList .pola-getar-status{font-weight:800}
 .carichips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
 .carichips .btn{min-height:40px;padding:8px 14px;border-radius:999px}
 .carichips .btn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
@@ -1197,6 +1197,15 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <p class="note">Pengaturan ini hanya berlaku di perangkat ini. Selama jam tenang, notifikasi Duan dibisukan. Pesan tetap masuk dan tersimpan; pasanganmu tidak diberi tahu dan tanda dibaca tidak berubah. Panggilan tetap berdering, dan pengingat yang kamu buat sendiri tetap tampil. Jam mengikuti jam lokal perangkat ini dan rentangnya boleh melewati tengah malam. Kalau ruangan ini juga dibisukan sekali, keduanya berjalan sendiri-sendiri dan yang paling diam yang menang: mematikan satu tidak menyalakan yang lain. Nada yang ditekan tidak bunyi susulan sesudah jam tenang selesai. Pengaturan ini tidak dikirim ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus. Kalau aplikasi tertutup total, notifikasi push pesan tetap tampil diam tanpa getar sebisa browser selama jam tenang, sedangkan panggilan tetap berdering. Mode jangan ganggu perangkat juga tetap menang. Tanpa AI.</p>
     <button class="btn ghost" id="sembunyiNotifBtn" aria-pressed="false">Sembunyikan isi notifikasi: mati</button>
     <p class="note">Kalau nyala, notifikasi pesan di perangkat ini cuma menampilkan judul "Duan" dan isi "Ada pesan baru buatmu": tanpa nama pengirim, tanpa jenis pesan, dan tanpa isinya, buat semua pesan (teks, foto, kontak, lokasi, jajak pendapat, sekali lihat/dengar, dan diteruskan), termasuk notifikasi push saat halaman tertutup. Yang disembunyikan tampilan notifikasinya di perangkat ini; bunyi, getar, bisu ruangan, dan jam tenang tidak berubah. Panggilan masuk tetap jelas siapa yang menelepon, dan pengingat yang kamu buat sendiri tetap menampilkan isinya. Pilihan ini cuma di perangkat ini, tanpa AI, tidak dikirim ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus. Tab lain di perangkat ini menyusul sendiri. Bawaannya mati, dan nilai tersimpan yang rusak dianggap mati.</p>
+    <label id="polaGetarLabel">Pola getar notifikasi pesan</label>
+    <div id="polaGetarList" role="radiogroup" aria-labelledby="polaGetarLabel" style="display:grid;gap:8px">
+      <button type="button" class="btn ghost" role="radio" aria-checked="false" data-pola-getar="mati"><span>Mati</span> <span class="pola-getar-status"></span><small>Duan tidak meminta getar untuk notifikasi pesan.</small></button>
+      <button type="button" class="btn ghost" role="radio" aria-checked="false" data-pola-getar="pendek"><span>Pendek</span> <span class="pola-getar-status"></span><small>Getar singkat sekali.</small></button>
+      <button type="button" class="btn ghost" role="radio" aria-checked="false" data-pola-getar="bawaan"><span>Bawaan</span> <span class="pola-getar-status"></span><small>Pola getar bawaan Duan, seperti sebelumnya.</small></button>
+      <button type="button" class="btn ghost" role="radio" aria-checked="false" data-pola-getar="panjang"><span>Panjang</span> <span class="pola-getar-status"></span><small>Getar lebih lama supaya lebih terasa.</small></button>
+    </div>
+    <p class="note" id="polaGetarStatus" aria-live="polite"></p>
+    <p class="note">Pilihan ini cuma berlaku di perangkat ini. Tidak dikirim ke server atau pasanganmu, tidak masuk ekspor dan cadangan, dan tidak berubah kalau riwayat di perangkat ini dihapus. Ketuk pilihan selain Mati buat merasakan contoh getarnya sekali. Bisu ruangan, jam tenang, dan blokir tetap menang: selama salah satunya aktif, pesan tidak bergetar apa pun pilihan di sini. Panggilan masuk, pengingat yang kamu buat sendiri, dan getar sentuhan lain di aplikasi tidak berubah. Pola ini hanya berlaku saat halaman atau PWA Duan sedang berjalan; kalau aplikasi tertutup total, bunyi dan getar notifikasi push sistem yang berlaku, bukan pola ini. Perangkat atau browser tanpa dukungan getar tidak akan terasa getarnya walau pilihan tetap tersimpan, dan mode senyap atau jangan ganggu perangkat juga bisa mengabaikannya. Tab lain di perangkat ini menyusul sendiri. Tanpa AI.</p>
     <p class="note">Sesudah diaktifkan, pesan baru dan panggilan masuk tetap berdering walau halaman tertutup. Aktifkan di hp kamu dan hp dia. Di iPhone, tambahkan dulu halaman ini ke layar utama, lalu buka dari ikonnya dan aktifkan di sana.</p>
     <button class="btn ghost" id="belumBtn" aria-label="Tandai ruangan ini belum dibaca">Tandai belum dibaca di perangkat ini saja</button>
     <p class="note">Tanda belum dibaca cuma pengingat di perangkat ini: pasangan tidak tahu, tanda dibaca yang terkirim tidak berubah, dan tetap jalan walau tanda dibaca disembunyikan. Garis "Belum dibaca" menempel di pesan terakhir saat ditandai dan tidak bergeser saat pesan baru masuk. Membuka ruangan tidak menghapus tanda; hapus lewat "Tandai sudah dibaca". Tanda ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
@@ -1817,6 +1826,78 @@ window.addEventListener("storage", (e) => {
   sembunyiIsiNotifikasi = sembunyiNotifNilai(e.newValue);
   segarkanSembunyiNotif();
   sinkronSembunyiNotifSw();
+});
+/* pola getar notifikasi pesan per perangkat (Odin+Saga
+   28 Des 20.01): daftar radio Mati/Pendek/Bawaan/Panjang
+   (Modi), tersimpan lokal saja di localStorage
+   "duan:polaGetar", tanpa AI, tidak ke server/pasangan/
+   ekspor/cadangan, tidak ikut terhapus bareng riwayat.
+   Bawaan = pola lama persis [180, 80, 180] supaya perilaku
+   yang belum memilih tidak berubah; nilai rusak/tidak
+   dikenal jatuh ke Bawaan dan ditulis ulang (Thor).
+   Berlaku hanya di jalur getar pesan masuk yang sudah ada
+   dan hanya bila tidak diam: bisu ruangan/jam tenang/
+   blokir tetap menang seperti sebelumnya, panggilan
+   masuk, pengingat sendiri, dan getar UI lain tidak
+   disentuh. Hanya saat halaman/PWA berjalan; aplikasi
+   tertutup total mengikuti bunyi/getar push sistem, dan
+   perangkat tanpa vibrate tidak terasa apa-apa. */
+/* pola-getar-mulai */
+const POLA_GETAR_KEY = "duan:polaGetar";
+const POLA_GETAR = [["mati", "Mati", null], ["pendek", "Pendek", [80]],
+  ["bawaan", "Bawaan", [180, 80, 180]], ["panjang", "Panjang", [400, 150, 400]]];
+function polaGetarNilai(raw) {
+  return POLA_GETAR.some(([k]) => k === raw) ? raw : "bawaan";
+}
+function polaGetarPola(pilihan) {
+  const entri = POLA_GETAR.find(([k]) => k === polaGetarNilai(pilihan));
+  return entri[2] ? [...entri[2]] : null;
+}
+/* pola-getar-selesai */
+let polaGetar = (() => {
+  try {
+    const mentah = localStorage.getItem(POLA_GETAR_KEY);
+    const nilai = polaGetarNilai(mentah);
+    if (mentah !== null && mentah !== nilai)
+      try { localStorage.setItem(POLA_GETAR_KEY, nilai); } catch {}
+    return nilai;
+  } catch { return "bawaan"; }
+})();
+function segarkanPolaGetar() {
+  for (const b of document.querySelectorAll("#polaGetarList [data-pola-getar]")) {
+    const aktif = b.dataset.polaGetar === polaGetar;
+    b.className = "btn" + (aktif ? "" : " ghost");
+    b.setAttribute("aria-checked", aktif ? "true" : "false");
+    const status = b.querySelector(".pola-getar-status");
+    if (status) status.textContent = aktif ? "✓ Aktif" : "";
+  }
+  const el = document.getElementById("polaGetarStatus");
+  if (el) {
+    const label = POLA_GETAR.find(([k]) => k === polaGetar)[1];
+    el.textContent = "Pola getar: " + label + "." +
+      (typeof navigator.vibrate === "function"
+        ? "" : " Getar tidak didukung perangkat/browser ini.");
+  }
+}
+function pilihPolaGetar(pilihan) {
+  polaGetar = polaGetarNilai(pilihan);
+  try { localStorage.setItem(POLA_GETAR_KEY, polaGetar); } catch {}
+  segarkanPolaGetar();
+  const pola = polaGetarPola(polaGetar);
+  if (!pola) { toast("Getar dimatikan di perangkat ini."); return; }
+  try { if (navigator.vibrate) navigator.vibrate(pola); } catch {}
+  toast("Pola getar: " + POLA_GETAR.find(([k]) => k === polaGetar)[1] +
+    " (di perangkat ini saja)");
+}
+segarkanPolaGetar();
+for (const b of document.querySelectorAll("#polaGetarList [data-pola-getar]"))
+  b.addEventListener("click", () => pilihPolaGetar(b.dataset.polaGetar));
+window.addEventListener("storage", (e) => {
+  if (e.key !== POLA_GETAR_KEY) return;
+  polaGetar = polaGetarNilai(e.newValue);
+  if (e.newValue !== null && e.newValue !== polaGetar)
+    try { localStorage.setItem(POLA_GETAR_KEY, polaGetar); } catch {}
+  segarkanPolaGetar();
 });
 /* blokir pasangan lokal (Odin+Saga 28 Des 19.01): per ruangan
    di perangkat ini saja, tanpa AI. Nilai tersimpan "1:<ts
@@ -6082,7 +6163,10 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
       // independen; yang paling diam menang. Pesan tetap masuk,
       // tersimpan, dan penanda belum dibaca tetap jalan.
       const diam = bisuAktif() || jamTenangAktif();
-      if (!diam) { try { navigator.vibrate && navigator.vibrate([180, 80, 180]); } catch {} }
+      if (!diam) {
+        const pola = polaGetarPola(polaGetar);
+        if (pola) { try { navigator.vibrate && navigator.vibrate(pola); } catch {} }
+      }
       bunyiNada("pesan"); // hanya pesan masuk pasangan; bisu/jam tenang/PIN/panggilan/jeda di keputusanNada
       if (document.hidden) {
         unread++; document.title = "(" + unread + ") Duan";
