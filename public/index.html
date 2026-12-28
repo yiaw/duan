@@ -752,7 +752,7 @@ label{font-size:.82rem}
 #menuDlg,#mediaDlg{width:min(232px,80vw);border-radius:16px;padding:4px}
 .menuitem{font-size:.88rem;min-height:38px;padding:5px 8px;gap:9px;border-radius:11px}
 .mi svg{width:18px;height:18px}
-/* ukuran kayak whatsapp, tema tetap */
+/* ukuran gelembung ringkas, tema tetap */
 header.bar{padding:8px 14px;gap:12px}
 header.bar .avatar{width:40px;height:40px}
 .iconbtn{width:42px;height:42px}
@@ -3039,7 +3039,7 @@ function barisEkspor(m) {
     baris += "  (jajak: " + pollSah(m.poll).options.map((o, i) =>
       o + " " + h.persen[i] + "% " + h.counts[i] + " suara").join("; ") + ")";
   }
-  if (m.editedAt) baris += "  (diedit)";
+  if (m.editedAt && !m.editPending) baris += "  (diedit)";
     if (reaksiTampil(m).length) baris += "  (reaksi: " + reaksiTampil(m).map((r) => r.emoji + (r.from ? (r.from === clientId ? " (kamu)" : " (pasangan)") : "")).join(" ") + ")";
   if (m.status === "antre" || m.status === "mengirim") baris += "  (belum terkirim)";
   return baris;
@@ -3204,7 +3204,8 @@ function pesanUntukCadangan(m) {
     teks = teks ? teks + "\n" + penanda : penanda;
   hasil.text = teks;
   if (m.mediaDibersihkan) hasil.mediaDibersihkan = true;
-  if (typeof m.editedAt === "number" && Number.isFinite(m.editedAt) && m.editedAt > 0) hasil.editedAt = m.editedAt;
+  if (typeof m.editedAt === "number" && Number.isFinite(m.editedAt) && m.editedAt > 0 && !m.editPending) hasil.editedAt = m.editedAt;
+  if (Number.isInteger(m.editSeq) && m.editSeq > 0) hasil.editSeq = m.editSeq;
   if (Number(m.forwarded) === 1 || Number(m.forwarded) === 2) hasil.forwarded = Number(m.forwarded);
   if (m.quote && typeof m.quote === "object" && typeof m.quote.text === "string" && m.quote.text) {
     hasil.quote = { text: m.quote.text.slice(0, 160) };
@@ -4240,7 +4241,7 @@ function restore() {
       // hapus untuk semua: penanda tetap tampil tanpa isi
       if (tombLokal.has(m.id)) continue;
       if (tombHapus.has(m.id) && !m.deleted) continue;
-      if (m.deleted) { m.text = ""; m.imgId = undefined; m.quote = undefined; m.forwarded = undefined; m.poll = undefined; m.pollVotes = undefined; m.lokasi = undefined; m.kontak = undefined; }
+      if (m.deleted) { m.text = ""; m.imgId = undefined; m.quote = undefined; m.editPending = undefined; m.forwarded = undefined; m.poll = undefined; m.pollVotes = undefined; m.lokasi = undefined; m.kontak = undefined; }
       else if (m.poll) { m.poll = pollSah(m.poll) || undefined; m.pollVotes = m.poll ? suaraNorm(m) : undefined; }
       if (!m.deleted && m.lokasi) m.lokasi = lokasiSah(m.lokasi) || undefined;
       if (!m.deleted && m.kontak) m.kontak = kontakSah(m.kontak) || undefined;
@@ -6003,7 +6004,7 @@ function render(keepScroll = true) {
     }
     const meta = document.createElement("div"); meta.className = "meta";
     let label = (bintang.has(m.id) ? "★ " : "") + fmtTime(m.ts) +
-      (m.editedAt ? " · diedit" : "") +
+      (m.editPending ? " · mengirim edit" : (m.editedAt ? " · diedit" : "")) +
       (m.sementara ? " · sementara " + labelSementara(m.sementara) : "") +
       (m.sekaliLihat ? " · sekali lihat" : "") + (m.sekaliDengar ? " · sekali dengar" : "") + (m.sekaliBaca ? " · sekali lihat" : "") +
       (pengingat.has(m.id) ? " · 🔔 " + fmtReminder(pengingat.get(m.id)) : "");
@@ -6102,18 +6103,28 @@ async function sendSignal(obj) {
     if (wsOpen) ws.send(JSON.stringify({ type:"signal", from: clientId, role: myRole, fromName: myName, hint, data }));
     if (obj.kind && (obj.kind.startsWith("call-") || obj.kind === "presence" || obj.kind === "ringtone" || obj.kind === "read" || obj.kind === "edit" || obj.kind === "delete" || obj.kind === "react" || obj.kind === "poll-vote")) {
       const paket = JSON.stringify({ id: Math.random().toString(36).slice(2), ts: Date.now(), data });
-      fetch("/api/room/" + roomId + "/sinyal", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: paket,
-      }).then((r) => {
-        if (!r.ok) return fetchAsli("/api/room/" + roomId + "/sig2", {
+      // Nilai balik: true hanya kalau blob terenkripsi terkonfirmasi
+      // tersimpan di server (jalur yang diambil pasangan offline).
+      try {
+        let r = await fetch("/api/room/" + roomId + "/sinyal", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: paket,
+        });
+        if (!r.ok) r = await fetchAsli("/api/room/" + roomId + "/sig2", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: paket });
-      }).catch(() => fetchAsli("/api/room/" + roomId + "/sig2", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: paket }).catch(() => {}));
+        return !!r.ok;
+      } catch {
+        try {
+          const r = await fetchAsli("/api/room/" + roomId + "/sig2", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: paket });
+          return !!r.ok;
+        } catch { return false; }
+      }
     }
-  } catch {}
+    return wsOpen;
+  } catch { return false; }
 }
 function sendPresence(force = false) {
   if (sembunyiOnline || blokirAktif()) return;
@@ -6202,6 +6213,7 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
       text: (sudahDihapus || sbDibuka) ? "" : (lama && lama.editedAt ? lama.text : (obj.text || "")),
       editedAt: lama ? lama.editedAt : undefined,
       editSeq: lama ? lama.editSeq : undefined,
+      editPending: lama ? lama.editPending : undefined,
       mediaDibersihkan: mediaBersih || undefined,
       ts:obj.ts, status:"terkirim", imgId:(sudahDihapus || slDibuka || sdDidengar || mediaBersih) ? undefined : obj.imgId, sekaliLihat: (obj.sekaliLihat === true && !lokasiSah(obj.lokasi) && !kontakSah(obj.kontak)) || undefined, sekaliLihatDibuka: slDibuka || undefined, sekaliDengar: (obj.sekaliDengar === true && obj.voice === true) || undefined, sekaliDengarDidengar: sdDidengar || undefined, sekaliBaca: sbSah || undefined, sekaliBacaDibuka: sbDibuka || undefined, w:mediaBersih ? undefined : obj.w, h:mediaBersih ? undefined : obj.h, sticker:(sudahDihapus || mediaBersih) ? undefined : obj.sticker, imgType:mediaBersih ? undefined : obj.imgType, stickerPhoto:(sudahDihapus || mediaBersih) ? undefined : obj.stickerPhoto, voice:(sudahDihapus || mediaBersih) ? undefined : obj.voice, dur:mediaBersih ? undefined : obj.dur, quote:sudahDihapus ? undefined : obj.quote, fileName:(sudahDihapus || mediaBersih) ? undefined : obj.fileName, fileSize:mediaBersih ? undefined : obj.fileSize, sementara:jangkaSah(obj.sementara) || undefined, forwarded:sudahDihapus ? undefined : (Number(obj.forwarded) >= 2 ? 2 : Number(obj.forwarded) === 1 ? 1 : undefined), poll:sudahDihapus ? undefined : (pollSah(obj.poll) || undefined), lokasi:sudahDihapus ? undefined : (lokasiSah(obj.lokasi) || undefined), kontak:sudahDihapus ? undefined : (kontakSah(obj.kontak) || undefined), pollVotes:sudahDihapus ? undefined : (lama ? lama.pollVotes : undefined), hilangPada:lama ? lama.hilangPada : undefined });
     const tersimpanJajak = messages.get(obj.id);
@@ -6284,18 +6296,16 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
     // pesan asli (toleransi selisih jam 60 detik, Thor).
     const target = messages.get(obj.msgId);
     const teksBaru = typeof obj.text === "string" ? obj.text.trim() : "";
-    if (target && !target.deleted && obj.from === target.from && teksBaru && teksBaru.length <= 4000 &&
-        !target.imgId && !target.sticker && !target.voice && !target.poll && !lokasiSah(target.lokasi) && !kontakSah(target.kontak) &&
-        Number(obj.editSeq) > (target.editSeq || 0) &&
-        Number(obj.editedAt) > 0 &&
-        Number(obj.editedAt) - target.ts <= 15 * 60 * 1000 + 60000) {
+    if (editTerimaBoleh(target, obj)) {
       target.text = teksBaru;
       target.editedAt = Number(obj.editedAt);
       target.editSeq = Number(obj.editSeq);
+      target.editPending = undefined;
       for (const m of messages.values()) {
         if (m.quote && m.quote.id === target.id) m.quote.text = teksBaru.slice(0, 120);
       }
-      persist(); render();
+      segarkanCuplikanEdit(target);
+      persist(); render(); renderPinned();
     }
   } else if (obj.kind === "delete") {
     // Hapus untuk semua hanya diterima dari pengirim asli,
@@ -6376,7 +6386,7 @@ function connect() {
       simpanTokenSesi();
       if (window.__simpanSesiSw) window.__simpanSesiSw();
       wsOpen = true; reconnectMs = 1000; setStatus();
-      sendPresence(true); await flushQueue();
+      sendPresence(true); await flushQueue(); flushEditPending();
     } else if (msg.type === "auth-error") {
       if (msg.code === "terlalu-sering" || msg.code === "nonce")
         reconnectMs = Math.max(reconnectMs, Math.min(msg.retryAfterMs || 20000, 20000));
@@ -6613,7 +6623,10 @@ $("jadwalFotoTeksBtn").addEventListener("click", () => bukaDialogJadwal("keteran
 $("composer").addEventListener("submit", async (e) => {
   e.preventDefault();
   const text = input.value.trim();
-  if (!text) return;
+  if (!text) {
+    if (editingMsg) toast("edit tidak boleh kosong, tulis teks barunya atau batalkan");
+    return;
+  }
   if (editingMsg) { saveEdit(text); return; }
   input.value = ""; clearDraft(); autogrow(); input.focus();
   const quote = replyingTo;
@@ -7563,11 +7576,50 @@ $("replyCancel").addEventListener("click", clearReply);
 // Pasangan versi lama mengabaikan sinyal ini dan tetap melihat
 // teks lama; tidak ada pesan pengganti yang dikirim diam-diam.
 const EDIT_BATAS_MS = 15 * 60 * 1000;
-function canEditMsg(m) {
-  if (!m || m.deleted || m.from !== clientId || !m.text) return false;
-  if (m.imgId || m.sticker || m.voice || m.fileName || m.poll || lokasiSah(m.lokasi) || kontakSah(m.kontak)) return false;
+const EDIT_TEKS_MAKS = 4000; // sama dengan maxlength kolom ketik
+/* edit-mulai */
+// Keputusan murni edit pesan (Odin+Saga 28 Des 22.01): jendela
+// 15 menit, hanya teks sendiri, foto/stiker/suara/file/jajak/
+// lokasi/kontak/sekali-lihat tidak bisa diedit, teks penuh hasil
+// edit (bukan diff) dengan editSeq naik, id tidak dikenal dan
+// edit sesudah hapus-untuk-semua diabaikan, teks kosong/hanya
+// spasi ditolak, batas panjang sama seperti kirim normal.
+function editMedia(m) {
+  return !!(m.imgId || m.sticker || m.voice || m.fileName || m.poll ||
+    m.sekaliLihat || m.sekaliDengar || m.sekaliBaca || m.lokasi || m.kontak);
+}
+function editBoleh(m, saya, sekarang) {
+  if (!m || m.deleted || m.from !== saya || !m.text || editMedia(m)) return false;
   if (m.status === "antre" || m.status === "mengirim") return true;
-  return Date.now() - m.ts <= EDIT_BATAS_MS;
+  return sekarang - m.ts <= EDIT_BATAS_MS;
+}
+function editTerimaBoleh(target, obj) {
+  if (!target || target.deleted || !obj || obj.from !== target.from) return false;
+  if (!target.text || editMedia(target)) return false;
+  const teks = typeof obj.text === "string" ? obj.text.trim() : "";
+  if (!teks || teks.length > EDIT_TEKS_MAKS) return false;
+  if (!(Number(obj.editSeq) > (target.editSeq || 0))) return false;
+  const editedAt = Number(obj.editedAt);
+  // toleransi selisih jam 60 detik dua arah (Thor)
+  return editedAt > 0 && editedAt - target.ts >= -60000 &&
+    editedAt - target.ts <= EDIT_BATAS_MS + 60000;
+}
+/* edit-selesai */
+function canEditMsg(m) {
+  if (m && (lokasiSah(m.lokasi) || kontakSah(m.kontak))) return false;
+  return editBoleh(m, clientId, Date.now());
+}
+// Cuplikan bintang/semat mengikuti teks baru; reaksi, bintang,
+// semat, dan pengingat tetap menempel pada id pesan yang sama.
+function segarkanCuplikanEdit(m) {
+  const bintang = loadStarred();
+  const b = bintang.find((x) => x.id === m.id);
+  if (b) { b.text = starLabel(m); saveStarred(bintang); }
+  const pin = loadPinned();
+  if (pin && pin.id === m.id) {
+    pin.text = starLabel(m);
+    try { localStorage.setItem(pinnedKey(), JSON.stringify(pin)); } catch {}
+  }
 }
 function startEdit(m) {
   draftSebelumEdit = input.value;
@@ -7597,7 +7649,8 @@ function saveEdit(text) {
   if (text === m.text.trim()) { endEdit(); return; }
   if (m.status === "antre" || m.status === "mengirim") {
     m.text = text;
-    persist(); render();
+    segarkanCuplikanEdit(m);
+    persist(); render(); renderPinned();
     endEdit();
     flushQueue();
     toast("pesan antre diubah, pasangan belum melihat versi lamanya");
@@ -7611,14 +7664,47 @@ function saveEdit(text) {
   m.text = text;
   m.editedAt = Date.now();
   m.editSeq = (m.editSeq || 0) + 1;
+  // Penanda "diedit" hanya sesudah sinyal terkonfirmasi tersimpan
+  // di server (Benzaiten); sebelum itu statusnya mengirim edit
+  // dan dicoba lagi saat tersambung, tidak hilang diam-diam.
+  m.editPending = true;
   for (const x of messages.values()) {
     if (x.quote && x.quote.id === m.id) x.quote.text = text.slice(0, 120);
   }
-  persist(); render();
-  sendSignal({ kind: "edit", msgId: m.id, text, editSeq: m.editSeq, editedAt: m.editedAt });
+  segarkanCuplikanEdit(m);
+  persist(); render(); renderPinned();
   endEdit();
-  toast("pesan diedit");
+  toast("mengirim edit…");
+  kirimEdit(m).then((ok) => {
+    if (ok) toast("pesan diedit");
+    else toast("edit belum terkonfirmasi, dicoba lagi saat tersambung");
+  });
 }
+const editSedangKirim = new Set();
+async function kirimEdit(m) {
+  if (!m || !m.editPending || editSedangKirim.has(m.id)) return false;
+  editSedangKirim.add(m.id);
+  const seq = m.editSeq;
+  try {
+    const ok = await sendSignal({ kind: "edit", msgId: m.id, text: m.text,
+      editSeq: seq, editedAt: m.editedAt });
+    if (ok && m.editSeq === seq && m.editPending) {
+      m.editPending = undefined;
+      persist(); render();
+      return true;
+    }
+    return !!ok;
+  } finally {
+    editSedangKirim.delete(m.id);
+    // edit lagi selagi kirim sebelumnya jalan: kirim versi terbaru
+    if (m.editPending && m.editSeq !== seq && !m.deleted) kirimEdit(m);
+  }
+}
+function flushEditPending() {
+  for (const m of messages.values())
+    if (m.from === clientId && m.editPending && !m.deleted) kirimEdit(m);
+}
+window.addEventListener("online", flushEditPending);
 $("actEdit").addEventListener("click", () => {
   if (!actionMsg || !canEditMsg(actionMsg)) return;
   $("msgActions").close();
