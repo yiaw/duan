@@ -6,6 +6,7 @@
 <title>Duan — chat ringan tanpa akun</title>
 <meta name="description" content="Duan: chat ringan buat dua orang. Tanpa akun, tanpa nomor HP, terenkripsi ujung ke ujung.">
 <meta name="theme-color" content="#be185d">
+<script>try{var tTema=null;try{tTema=localStorage.getItem("duan:theme")}catch(e){}if(tTema!==null&&tTema!=="system"&&tTema!=="light"&&tTema!=="dark"){tTema="system";try{localStorage.setItem("duan:theme",tTema)}catch(e){}}var eTema=(tTema==="dark"||((tTema===null||tTema==="system")&&matchMedia("(prefers-color-scheme: dark)").matches))?"dark":"light";document.documentElement.dataset.theme=eTema;document.documentElement.dataset.themeChoice=tTema||"system";document.querySelector('meta[name="theme-color"]').content=eTema==="dark"?"#1d1016":"#be185d"}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27190%27%20height%3D%27190%27%20viewBox%3D%270%200%20190%20190%27%3E%0A%3Cg%20stroke%3D%27%2523be185d%27%20stroke-opacity%3D%270.42%27%20stroke-width%3D%273%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%0A%3Cpath%20fill%3D%27%2523f9a8c9%27%20fill-opacity%3D%270.35%27%20d%3D%27M38%2052s-17-10-17-22a9.5%209.5%200%200%201%2017-6%209.5%209.5%200%200%201%2017%206c0%2012-17%2022-17%2022z%27%2F%3E%0A%3Cpath%20fill%3D%27%2523fbcfe8%27%20fill-opacity%3D%270.5%27%20d%3D%27M138%2026a17%2017%200%201%200%2012%2029%2013.5%2013.5%200%200%201-12-29z%27%2F%3E%0A%3Cpath%20fill%3D%27%2523f9a8c9%27%20fill-opacity%3D%270.4%27%20d%3D%27M158%2092l3.2%208.2%208.2%203.2-8.2%203.2L158%20115l-3.2-8.4-8.2-3.2%208.2-3.2z%27%2F%3E%0A%3Cpath%20fill%3D%27none%27%20d%3D%27M18%20150V118a24%2024%200%200%201%2048%200v32z%27%2F%3E%0A%3Cpath%20fill%3D%27%2523f9a8c9%27%20fill-opacity%3D%270.35%27%20d%3D%27M112%20142s-13-8-13-17a7.5%207.5%200%200%201%2013-4.5A7.5%207.5%200%200%201%20125%20125c0%209-13%2017-13%2017z%27%2F%3E%0A%3Cpath%20fill%3D%27%2523fbcfe8%27%20fill-opacity%3D%270.55%27%20d%3D%27M84%2078l2.4%206%206%202.4-6%202.4L84%2095l-2.4-6.2-6-2.4%206-2.4z%27%2F%3E%0A%3Ccircle%20cx%3D%27170%27%20cy%3D%27162%27%20r%3D%277%27%20fill%3D%27none%27%2F%3E%3Ccircle%20cx%3D%2788%27%20cy%3D%2730%27%20r%3D%274.5%27%20fill%3D%27%2523f9a8c9%27%20fill-opacity%3D%270.4%27%2F%3E%0A%3Cpath%20fill%3D%27none%27%20d%3D%27M140%20168c8-8%2020-8%2028%200%27%2F%3E%0A%3C%2Fg%3E%3C%2Fsvg%3E">
 <style>
@@ -296,6 +297,9 @@ main.thread[data-wall="sendiri"]{background-size:cover;background-position:cente
 }
 .btn:active{transform:scale(.98)}
 .btn.ghost{background:transparent;color:var(--accent)}
+#temaList .btn{text-align:left}
+#temaList small{display:block;font-weight:500;opacity:.85;margin-top:2px}
+#temaList .tema-status{font-weight:800}
 .carichips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
 .carichips .btn{min-height:40px;padding:8px 14px;border-radius:999px}
 .carichips .btn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
@@ -902,7 +906,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
       <button class="iconbtn" id="videoBtn" aria-label="Video call" title="Video call">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-video"/></svg>
       </button>
-      <button class="iconbtn" id="themeBtn" hidden aria-label="Ganti tema terang gelap" title="Tema">
+      <button class="iconbtn" id="themeBtn" hidden aria-label="Tema: Ikut sistem" title="Tema: Ikut sistem">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13.5A8.5 8.5 0 1 1 10.5 4a7 7 0 0 0 9.5 9.5z"/></svg>
       </button>
       <button class="iconbtn" id="searchBtn" aria-label="Cari chat" title="Cari chat">
@@ -1094,6 +1098,13 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn ghost" id="copyMineBtn">Salin link saya</button>
     <button class="btn ghost" id="ukuranTeksBtn">Ukuran teks chat: Normal</button>
     <p class="note">Ukuran teks cuma mengubah tampilan di perangkat ini, tidak terkirim ke dia dan tidak ke server. Foto, stiker, dan tombol tidak ikut membesar.</p>
+    <label id="temaLabel">Tema</label>
+    <div id="temaList" role="radiogroup" aria-labelledby="temaLabel" style="display:grid;gap:8px">
+      <button type="button" class="btn ghost" role="radio" aria-checked="false" data-tema="system"><span class="tema-nama">Ikut sistem</span> <span class="tema-status"></span><small>Mengikuti tema perangkat ini.</small></button>
+      <button type="button" class="btn ghost" role="radio" aria-checked="false" data-tema="light"><span class="tema-nama">Terang</span> <span class="tema-status"></span><small>Selalu memakai tema terang di perangkat ini.</small></button>
+      <button type="button" class="btn ghost" role="radio" aria-checked="false" data-tema="dark"><span class="tema-nama">Gelap</span> <span class="tema-status"></span><small>Selalu memakai tema gelap di perangkat ini.</small></button>
+    </div>
+    <p class="note">Tema hanya berlaku di perangkat ini. Pasanganmu tidak ikut berubah, dan wallpaper bersama tetap sama.</p>
     <button class="btn ghost" id="hematDataBtn" aria-pressed="false">Hemat data: mati</button>
     <p class="note">Hemat data bikin foto yang kamu kirim lebih kecil, dan media yang masuk tidak diunduh otomatis sampai kamu ketuk. Ukurannya ditampilkan dulu sebelum unduh bila diketahui, jadi kuota yang keluar ketahuan.</p>
     <button class="btn ghost" id="unduhOtomatisBtn">Unduh media otomatis: Selalu</button>
@@ -1519,7 +1530,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
   <button type="button" class="menuitem" id="menuNotifTest"><span class="mi"><svg><use href="#i-bell"/></svg></span><span>Tes notifikasi</span></button>
   <button type="button" class="menuitem" id="menuNotif"><span class="mi"><svg><use href="#i-bell"/></svg></span><span>Notifikasi dan nada dering</span></button>
   <button type="button" class="menuitem" id="menuBisu"><span class="mi"><svg><use href="#i-bell"/></svg></span><span id="menuBisuLabel">Bisukan notifikasi</span></button>
-  <button type="button" class="menuitem" id="menuTheme"><span class="mi"><svg><use href="#i-moon"/></svg></span><span>Tema terang / gelap</span></button>
+  <button type="button" class="menuitem" id="menuTheme" aria-label="Tema: Ikut sistem"><span class="mi"><svg><use href="#i-moon"/></svg></span><span><span id="menuThemeLabel">Tema: Ikut sistem</span><small id="menuThemeDesc">Mengikuti tema perangkat ini.</small></span></button>
   <button type="button" class="menuitem" id="menuCopyInvite"><span class="mi"><svg><use href="#i-mail"/></svg></span><span>Salin link buat dia</span></button>
   <button type="button" class="menuitem" id="menuInstall"><span class="mi"><svg><use href="#i-install"/></svg></span><span>Pasang jadi aplikasi</span></button>
   <button type="button" class="menuitem" id="menuCopyMine"><span class="mi"><svg><use href="#i-key"/></svg></span><span>Salin link saya</span></button>
@@ -2050,13 +2061,116 @@ $("ukuranTeksBtn").addEventListener("click", () => {
   localStorage.setItem("duan:ukuranTeks", ukuranTeks);
   segarkanUkuranTeks();
 });
-const savedTheme = localStorage.getItem("duan:theme");
-if (savedTheme) document.documentElement.dataset.theme = savedTheme;
-else if (matchMedia("(prefers-color-scheme: dark)").matches) document.documentElement.dataset.theme = "dark";
-$("themeBtn").addEventListener("click", () => {
-  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  document.documentElement.dataset.theme = next;
-  localStorage.setItem("duan:theme", next);
+/* tema ikut sistem (Saga/Thor/Ve 28 Des 11.01): tiga pilihan
+   Ikut sistem / Terang / Gelap, cuma di perangkat ini, tanpa AI.
+   Tidak dikirim ke server atau pasangan, tidak masuk ekspor dan
+   cadangan, wallpaper bersama tidak diganti, dan hapus riwayat
+   perangkat tidak mengubahnya. Pilihan lama light/dark tetap
+   manual apa adanya; belum pernah memilih = Ikut sistem; nilai
+   rusak jatuh ke Ikut sistem dan ditulis ulang sah. Mode sistem
+   mengikuti perubahan prefers-color-scheme langsung tanpa muat
+   ulang, jadi draf, posisi scroll, chat, dan kunci PIN tidak
+   hilang atau terbuka; mode manual tidak berubah saat sistem
+   berubah. Tab lain menyusul lewat storage event tanpa loop. */
+/* TEMA-MULAI */
+const TEMA_PILIHAN = [["system", "Ikut sistem", "Mengikuti tema perangkat ini."],
+  ["light", "Terang", "Selalu memakai tema terang di perangkat ini."],
+  ["dark", "Gelap", "Selalu memakai tema gelap di perangkat ini."]];
+function normalisasiTema(mentah) {
+  return TEMA_PILIHAN.some(([k]) => k === mentah) ? mentah : "system";
+}
+/* null/undefined = belum pernah memilih (atau dihapus tab lain):
+   Ikut sistem tanpa menulis. Nilai lain yang tidak dikenal =
+   rusak: Ikut sistem dan wajib ditulis ulang sah. */
+function temaDariSimpanan(mentah) {
+  if (mentah === null || mentah === undefined)
+    return { pilihan: "system", tulisUlang: false };
+  if (TEMA_PILIHAN.some(([k]) => k === mentah))
+    return { pilihan: mentah, tulisUlang: false };
+  return { pilihan: "system", tulisUlang: true };
+}
+function temaEfektif(pilihan, sistemGelap) {
+  const p = normalisasiTema(pilihan);
+  return p === "system" ? (sistemGelap ? "dark" : "light") : p;
+}
+function temaBerikutnya(pilihan) {
+  const i = TEMA_PILIHAN.findIndex(([k]) => k === normalisasiTema(pilihan));
+  return TEMA_PILIHAN[(i + 1) % TEMA_PILIHAN.length][0];
+}
+function warnaTemaMeta(efektif) {
+  return efektif === "dark" ? "#1d1016" : "#be185d";
+}
+/* TEMA-SELESAI */
+const mqTema = matchMedia("(prefers-color-scheme: dark)");
+let pilihanTema = (() => {
+  try {
+    const r = temaDariSimpanan(localStorage.getItem("duan:theme"));
+    if (r.tulisUlang) { try { localStorage.setItem("duan:theme", r.pilihan); } catch {} }
+    return r.pilihan;
+  } catch { return "system"; }
+})();
+function segarkanTemaUi(efektif) {
+  const [, label, desc] = TEMA_PILIHAN.find(([k]) => k === pilihanTema);
+  const berikutnya = TEMA_PILIHAN.find(([k]) => k === temaBerikutnya(pilihanTema))[1];
+  for (const b of document.querySelectorAll("#temaList [data-tema]")) {
+    const aktif = b.dataset.tema === pilihanTema;
+    b.className = "btn" + (aktif ? "" : " ghost");
+    b.setAttribute("aria-checked", aktif ? "true" : "false");
+    const status = b.querySelector(".tema-status");
+    if (status) status.textContent = aktif ? "✓ Aktif" : "";
+  }
+  const menuLabel = $("menuThemeLabel"), menuDesc = $("menuThemeDesc");
+  if (menuLabel) menuLabel.textContent = "Tema: " + label;
+  if (menuDesc) menuDesc.textContent = desc +
+    (pilihanTema === "system" ? " Sekarang " + (efektif === "dark" ? "gelap" : "terang") + "." : "");
+  const aria = "Tema: " + label + ". " + desc +
+    " Ketuk untuk ganti ke " + berikutnya + ".";
+  const menu = $("menuTheme");
+  if (menu) menu.setAttribute("aria-label", aria);
+  const tombol = $("themeBtn");
+  if (tombol) { tombol.setAttribute("aria-label", aria); tombol.title = "Tema: " + label; }
+}
+/* Hanya dataset tema, meta theme-color, dan label pilihan yang
+   berubah di sini: tidak render ulang, tidak muat ulang, tidak
+   menyentuh draf/scroll/chat/PIN/wallpaper bersama. */
+function terapkanTema() {
+  const efektif = temaEfektif(pilihanTema, mqTema.matches);
+  document.documentElement.dataset.theme = efektif;
+  document.documentElement.dataset.themeChoice = pilihanTema;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = warnaTemaMeta(efektif);
+  segarkanTemaUi(efektif);
+  return efektif;
+}
+function pilihTema(pilihan) {
+  pilihanTema = normalisasiTema(pilihan);
+  try { localStorage.setItem("duan:theme", pilihanTema); } catch {}
+  terapkanTema();
+  toast("tema: " + TEMA_PILIHAN.find(([k]) => k === pilihanTema)[1] +
+    " (di perangkat ini saja)");
+}
+terapkanTema();
+for (const b of document.querySelectorAll("#temaList [data-tema]"))
+  b.addEventListener("click", () => pilihTema(b.dataset.tema));
+/* Menu dan tombol tema berputar Sistem -> Terang -> Gelap ->
+   Sistem; menu tetap terbuka supaya label aktifnya kelihatan
+   berubah dan bisa diketuk lagi. */
+$("menuTheme").addEventListener("click", () => pilihTema(temaBerikutnya(pilihanTema)));
+$("themeBtn").addEventListener("click", () => pilihTema(temaBerikutnya(pilihanTema)));
+function saatTemaSistemBerubah() {
+  if (pilihanTema === "system") terapkanTema();
+}
+if (mqTema.addEventListener) mqTema.addEventListener("change", saatTemaSistemBerubah);
+else if (mqTema.addListener) mqTema.addListener(saatTemaSistemBerubah);
+/* Tab lain: terapkan tanpa menulis balik (kecuali nilai rusak
+   yang memang harus ditulis ulang sah, sesudah itu tab lain
+   menerima nilai sah dan berhenti, tidak loop). */
+window.addEventListener("storage", (e) => {
+  if (e.key !== "duan:theme") return;
+  const r = temaDariSimpanan(e.newValue);
+  pilihanTema = r.pilihan;
+  if (r.tulisUlang) { try { localStorage.setItem("duan:theme", r.pilihan); } catch {} }
+  terapkanTema();
 });
 
 /* ---------- util ---------- */
@@ -6698,7 +6812,7 @@ $("clearBtn").addEventListener("click", () => {
   try { localStorage.removeItem(kunciNamaPanggilan(roomId)); } catch {}
   panggilanCache = ""; panggilanCacheRuangan = roomId;
   segarkanNamaPanggilan();
-  // pengaturan putar suara berurutan (duan:vnBerurutan),
+  // tema (duan:theme), pengaturan putar suara berurutan (duan:vnBerurutan),
   // pengaturan bisu (bisuKey), nada notifikasi ruangan (nadaKey),
   // jam tenang berulang (duan:jamTenang), dan balasan cepat (duan:balasanCepat)
   // sengaja tidak dihapus: bukan isi chat, template perangkat ini
