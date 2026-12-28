@@ -296,6 +296,10 @@ main.thread[data-wall="sendiri"]{background-size:cover;background-position:cente
 }
 .btn:active{transform:scale(.98)}
 .btn.ghost{background:transparent;color:var(--accent)}
+.carichips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.carichips .btn{min-height:40px;padding:8px 14px;border-radius:999px}
+.carichips .btn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.carichips .btn[aria-pressed="true"]::before{content:"✓ "}
 dialog{border:1px solid var(--line);border-radius:26px;background:var(--surface);color:var(--ink);
   padding:26px;width:min(430px,calc(100vw - 36px));box-shadow:var(--shadow)}
 dialog::backdrop{background:rgba(30,18,14,.5)}
@@ -1406,7 +1410,24 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
   <div class="pagebody">
     <input id="searchInput" type="search" placeholder="ketik kata yang dicari…" autocomplete="off"
       style="width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:14px;background:var(--surface2);padding:10px 14px;color:var(--ink)">
-    <div id="searchResults" style="display:grid;gap:6px;margin-top:10px"></div>
+    <p class="note">Pencarian cuma di perangkat ini, dari 500 pesan terakhir. Foto sekali lihat dan pesan terhapus tidak ikut dicari.</p>
+    <div class="carichips" role="group" aria-label="Filter jenis pesan">
+      <button type="button" class="btn ghost" data-cari-jenis="semua" aria-pressed="true">Semua</button>
+      <button type="button" class="btn ghost" data-cari-jenis="teks" aria-pressed="false">Teks</button>
+      <button type="button" class="btn ghost" data-cari-jenis="foto" aria-pressed="false">Foto</button>
+      <button type="button" class="btn ghost" data-cari-jenis="suara" aria-pressed="false">Suara</button>
+      <button type="button" class="btn ghost" data-cari-jenis="stiker" aria-pressed="false">Stiker</button>
+      <button type="button" class="btn ghost" data-cari-jenis="berkas" aria-pressed="false">Berkas</button>
+      <button type="button" class="btn ghost" data-cari-jenis="tautan" aria-pressed="false">Tautan</button>
+      <button type="button" class="btn ghost" data-cari-jenis="lokasi" aria-pressed="false">Lokasi</button>
+      <button type="button" class="btn ghost" data-cari-jenis="kontak" aria-pressed="false">Kontak</button>
+    </div>
+    <div class="carichips" role="group" aria-label="Filter pengirim">
+      <button type="button" class="btn ghost" data-cari-pengirim="semua" aria-pressed="true">Semua pengirim</button>
+      <button type="button" class="btn ghost" data-cari-pengirim="saya" aria-pressed="false">Dari saya</button>
+      <button type="button" class="btn ghost" data-cari-pengirim="dia" aria-pressed="false">Dari dia</button>
+    </div>
+    <div id="searchResults" style="display:grid;gap:6px;margin-top:10px" aria-live="polite"></div>
   </div>
 </dialog>
 <dialog id="mediaDlg" class="attachsheet" aria-label="Lampirkan">
@@ -7449,14 +7470,30 @@ $("balasanCepatClearAll").addEventListener("click", () => {
   renderBalasanCepat();
   toast("semua balasan cepat dihapus dari perangkat ini");
 });
-$("searchBtn").addEventListener("click", () => {
-  $("searchDlg").showModal();
-  $("searchInput").value = ""; $("searchResults").replaceChildren();
-  setTimeout(() => $("searchInput").focus(), 60);
-});
-// Pencarian lokal: huruf besar/kecil dan diakritik diabaikan
-// (cafe ketemu café), cuplikan di sekitar kata yang cocok,
-// hasil dihitung dan dibatasi 50 terbaru. Tidak ke server.
+/* ---------- filter pencarian chat, lokal saja ----------
+   Kontrak Saga + Thor/Lodurr 28 Des 07.01: chip jenis
+   (Semua/Teks/Foto/Suara/Stiker/Berkas/Tautan/Lokasi/
+   Kontak) dan chip pengirim (Semua pengirim/Dari saya/
+   Dari dia), aktif ditandai aria-pressed dan tanda centang,
+   bukan warna saja. Filter tanpa kata kunci sah; kata
+   kunci + filter logika DAN. Cuma 500 pesan terakhir di
+   perangkat ini, maks 50 hasil terbaru ditampilkan dan
+   hitungannya jujur. Huruf besar/kecil dan diakritik
+   diabaikan (cafe ketemu café), cuplikan di sekitar kata
+   yang cocok, ketuk hasil lompat ke pesan asli.
+   Privasi: pesan sekali lihat dan pesan terhapus tidak
+   ikut dicari/filter sama sekali. Lokasi cuma dikenal
+   label "lokasi" tanpa koordinat, kontak cuma kata
+   "kontak" dan namanya tanpa nomor/email, di hasil
+   maupun filter. Pesan diedit cuma teks barunya yang
+   dicari, reaksi bukan hasil, pesan terjadwal yang belum
+   terkirim tidak ikut (antre jadwal terpisah dari
+   riwayat), pesan antre yang belum terkirim ikut sebagai
+   pesan sendiri berlabel belum terkirim. Dialog ditutup
+   atau PIN mengunci: kata, hasil, dan filter dibersihkan,
+   buka lagi mulai dari Semua. Lokal saja, tanpa AI,
+   tidak ke server/pasangan, tidak masuk ekspor/cadangan. */
+/* FILTER-PENCARIAN-MULAI */
 function foldText(s) {
   let t = ""; const map = [];
   for (let i = 0; i < s.length; i++) {
@@ -7465,45 +7502,179 @@ function foldText(s) {
   }
   return { t, map };
 }
+const CARI_LABEL_JENIS = { teks: "Teks", foto: "Foto", suara: "Pesan suara",
+  stiker: "Stiker", berkas: "Berkas", tautan: "Tautan",
+  lokasi: "Lokasi", kontak: "Kontak" };
+// null = tidak ikut pencarian sama sekali; [] = ikut di
+// Semua saja (mis. jajak pendapat, media dibersihkan
+// tanpa keterangan). Satu pesan bisa dua jenis: teks
+// berisi tautan masuk Teks dan Tautan, keterangan foto
+// berisi tautan masuk Foto dan Tautan.
+function jenisCariPesan(m) {
+  if (!m || typeof m !== "object" || m.deleted || m.sekaliLihat ||
+      m.system || m.status === "terjadwal") return null;
+  if (kontakSah(m.kontak)) return ["kontak"];
+  if (lokasiSah(m.lokasi)) return ["lokasi"];
+  const out = [];
+  if (!m.mediaDibersihkan) {
+    if (m.sticker || m.stickerPhoto) out.push("stiker");
+    else if (m.voice) out.push("suara");
+    else if (m.fileName || String(m.imgType || "").startsWith("video/")) out.push("berkas");
+    else if (m.imgId) out.push("foto");
+  }
+  if (m.text && !m.poll && !out.length) out.push("teks");
+  if (m.text && !m.poll) {
+    const urls = String(m.text).match(/https?:\/\/[^\s<>"']+/gi) || [];
+    for (const mentah of urls) {
+      try {
+        if (new URL(mentah.replace(/[.,;:!?)]+$/, "")).hostname) {
+          out.push("tautan"); break;
+        }
+      } catch {}
+    }
+  }
+  return out;
+}
+// Teks yang boleh dicari dan tampil sebagai cuplikan.
+// Lokasi/kontak dicek paling dulu supaya teks cadangan
+// pasangan versi lama (yang memuat koordinat/nomor/email)
+// tidak pernah bocor lewat pencarian.
+function teksCariPesan(m) {
+  if (jenisCariPesan(m) === null) return "";
+  const kontak = kontakSah(m.kontak);
+  if (kontak) return "kontak " + kontak.nama;
+  if (lokasiSah(m.lokasi)) return "lokasi";
+  if (m.mediaDibersihkan)
+    return (m.text ? m.text + " " : "") + "media dibersihkan";
+  if (m.sticker || m.stickerPhoto) return "stiker";
+  if (m.voice) return m.text || "pesan suara";
+  if (m.fileName)
+    return (String(m.imgType || "").startsWith("video/")
+      ? "video berkas " : "berkas ") + m.fileName +
+      (m.text ? " " + m.text : "");
+  if (String(m.imgType || "").startsWith("video/"))
+    return "video berkas" + (m.text ? " " + m.text : "");
+  if (m.imgId) return m.text || "foto";
+  if (m.text && labelTeruskan(m) && !m.poll)
+    return labelTeruskan(m) + ": " + m.text;
+  return m.text || "";
+}
+function saringPencarianChat(daftar, kata, jenis, pengirim, idSaya) {
+  const q = foldText(String(kata || "").trim()).t;
+  const lokal = (Array.isArray(daftar) ? daftar : [])
+    .filter((m) => m && typeof m === "object")
+    .sort((a, b) => (a.ts - b.ts) ||
+      String(a.id).localeCompare(String(b.id)))
+    .slice(-500);
+  const hits = [];
+  for (const m of lokal) {
+    const jenisPesan = jenisCariPesan(m);
+    if (jenisPesan === null) continue;
+    if (jenis && jenis !== "semua" && !jenisPesan.includes(jenis)) continue;
+    if (pengirim === "saya" && m.from !== idSaya) continue;
+    if (pengirim === "dia" && m.from === idSaya) continue;
+    const hay = teksCariPesan(m);
+    if (!hay) continue;
+    let at = 0;
+    if (q) {
+      const f = foldText(hay);
+      const pos = f.t.indexOf(q);
+      if (pos < 0) continue;
+      at = f.map[pos];
+    }
+    hits.push({ m, hay, at, jenis: jenisPesan });
+  }
+  hits.sort((a, b) => (b.m.ts - a.m.ts) ||
+    String(b.m.id).localeCompare(String(a.m.id)));
+  return hits;
+}
+/* FILTER-PENCARIAN-SELESAI */
+let cariJenis = "semua", cariPengirim = "semua";
 let searchTimer = null;
+function segarkanChipCari() {
+  document.querySelectorAll("[data-cari-jenis]").forEach((b) =>
+    b.setAttribute("aria-pressed",
+      b.dataset.cariJenis === cariJenis ? "true" : "false"));
+  document.querySelectorAll("[data-cari-pengirim]").forEach((b) =>
+    b.setAttribute("aria-pressed",
+      b.dataset.cariPengirim === cariPengirim ? "true" : "false"));
+}
+function bersihkanPencarian() {
+  clearTimeout(searchTimer); searchTimer = null;
+  cariJenis = "semua"; cariPengirim = "semua";
+  $("searchInput").value = "";
+  $("searchResults").replaceChildren();
+  segarkanChipCari();
+}
+$("searchBtn").addEventListener("click", () => {
+  bersihkanPencarian();
+  $("searchDlg").showModal();
+  runSearch();
+  setTimeout(() => $("searchInput").focus(), 60);
+});
+$("searchDlg").addEventListener("close", bersihkanPencarian);
+document.querySelectorAll("[data-cari-jenis]").forEach((b) =>
+  b.addEventListener("click", () => {
+    cariJenis = b.dataset.cariJenis;
+    clearTimeout(searchTimer); searchTimer = null;
+    segarkanChipCari(); runSearch();
+  }));
+document.querySelectorAll("[data-cari-pengirim]").forEach((b) =>
+  b.addEventListener("click", () => {
+    cariPengirim = b.dataset.cariPengirim;
+    clearTimeout(searchTimer); searchTimer = null;
+    segarkanChipCari(); runSearch();
+  }));
 $("searchInput").addEventListener("input", () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(runSearch, 150);
 });
 function runSearch() {
-  const q = foldText($("searchInput").value.trim()).t;
+  const kata = $("searchInput").value.trim();
+  const q = foldText(kata).t;
   const box = $("searchResults"); box.replaceChildren();
   const note = (txt) => {
     const d = document.createElement("p"); d.className = "note";
     d.textContent = txt; box.append(d);
   };
-  if (q.length < 2) {
-    note("ketik minimal 2 huruf. yang dicari pesan yang tersimpan di perangkat ini saja, maksimal 500 terakhir.");
+  const adaFilter = cariJenis !== "semua" || cariPengirim !== "semua";
+  if (q.length === 1 || (!q && !adaFilter)) {
+    note(q.length === 1
+      ? "Ketik minimal 2 huruf ya, atau kosongkan kata kuncinya dan pakai filter saja. Yang dicari cuma 500 pesan terakhir di perangkat ini."
+      : "Ketik minimal 2 huruf, atau pilih filter jenis/pengirim. Yang dicari cuma 500 pesan terakhir yang tersimpan di perangkat ini.");
     return;
   }
-  const hits = [];
-  for (const m of messages.values()) {
-    const hay0 = m.mediaDibersihkan ? ((m.text ? m.text + " " : "") + "media dibersihkan") : (m.sekaliLihat ? "foto sekali lihat" : (!m.deleted && kontakSah(m.kontak) ? "kontak " + kontakSah(m.kontak).nama : (!m.deleted && lokasiSah(m.lokasi) ? "lokasi" : (m.text || (m.voice ? "voice note" : m.imgId ? "foto" : m.sticker ? "stiker" : "")))));
-    const hay = labelTeruskan(m) && m.text && !m.deleted && !lokasiSah(m.lokasi) && !kontakSah(m.kontak) ? labelTeruskan(m) + ": " + hay0 : hay0;
-    if (!hay) continue;
-    const f = foldText(hay);
-    const at = f.t.indexOf(q);
-    if (at >= 0) hits.push({ m, hay, at: f.map[at] });
+  const hits = saringPencarianChat(
+    [...messages.values()], kata, cariJenis, cariPengirim, clientId);
+  if (!hits.length) {
+    const benda = cariJenis !== "semua"
+      ? CARI_LABEL_JENIS[cariJenis].toLowerCase()
+      : cariPengirim === "saya" ? "pesan dari saya"
+      : cariPengirim === "dia" ? "pesan dari dia" : "hasil";
+    note("Tidak ada " + benda + " yang cocok di 500 pesan terakhir " +
+      "di perangkat ini." + (q ? " Coba kata lain ya." : ""));
+    return;
   }
-  hits.sort((a, b) => b.m.ts - a.m.ts);
-  if (!hits.length) { note("ga ketemu, coba kata lain"); return; }
-  note(hits.length + " hasil" + (hits.length > 50 ? ", menampilkan 50 terbaru" : ""));
-  for (const { m, hay, at } of hits.slice(0, 50)) {
+  note(hits.length > 50
+    ? "Menampilkan 50 hasil terbaru dari " + hits.length + " hasil."
+    : hits.length + " hasil");
+  for (const { m, hay, at, jenis } of hits.slice(0, 50)) {
     const b = document.createElement("button");
     b.type = "button"; b.className = "menuitem";
     b.style.cssText = "width:100%;text-align:left;min-height:44px";
     const tx = document.createElement("span");
-    const start = Math.max(0, at - 40);
+    const start = q ? Math.max(0, at - 40) : 0;
     tx.textContent = (start > 0 ? "…" : "") + hay.slice(start, start + 120) +
       (start + 120 < hay.length ? "…" : "");
     const sm = document.createElement("small");
-    sm.textContent = (m.from === clientId ? myName : partnerLabel()) + " · " +
-      fmtDay(m.ts) + " " + fmtTime(m.ts);
+    const labelJenis = cariJenis !== "semua"
+      ? CARI_LABEL_JENIS[cariJenis]
+      : CARI_LABEL_JENIS[jenis[0]] || "Pesan";
+    sm.textContent = labelJenis + " · " +
+      (m.from === clientId ? myName : partnerLabel()) + " · " +
+      fmtDay(m.ts) + " " + fmtTime(m.ts) +
+      (m.status === "antre" || m.status === "mengirim"
+        ? " · belum terkirim" : "");
     tx.append(sm); b.append(tx);
     b.addEventListener("click", () => {
       $("searchDlg").close();
@@ -8082,6 +8253,10 @@ function pinKunci() {
   // Galeri media ikut tertutup total saat PIN mengunci
   // (Hermes): daftar dikosongkan, tidak ada nama berkas bocor.
   try { if ($("galeriDlg").open) $("galeriDlg").close(); $("galeriList").replaceChildren(); } catch {}
+  // Pencarian chat ikut tertutup total saat PIN mengunci:
+  // kata kunci, hasil, dan filter dibersihkan, tidak ada
+  // cuplikan lama tampil di layar kunci.
+  try { if ($("searchDlg").open) $("searchDlg").close(); bersihkanPencarian(); } catch {}
   // Balasan cepat ikut tertutup total saat PIN mengunci:
   // daftar dikosongkan dan form tambah dibersihkan.
   try { if ($("jajakDlg").open) $("jajakDlg").close(); bersihkanDialogJajak(); } catch {}
