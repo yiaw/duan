@@ -1206,6 +1206,9 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     </div>
     <p class="note" id="polaGetarStatus" aria-live="polite"></p>
     <p class="note">Pilihan ini cuma berlaku di perangkat ini. Tidak dikirim ke server atau pasanganmu, tidak masuk ekspor dan cadangan, dan tidak berubah kalau riwayat di perangkat ini dihapus. Ketuk pilihan selain Mati buat merasakan contoh getarnya sekali. Bisu ruangan, jam tenang, dan blokir tetap menang: selama salah satunya aktif, pesan tidak bergetar apa pun pilihan di sini. Panggilan masuk, pengingat yang kamu buat sendiri, dan getar sentuhan lain di aplikasi tidak berubah. Pola ini hanya berlaku saat halaman atau PWA Duan sedang berjalan; kalau aplikasi tertutup total, bunyi dan getar notifikasi push sistem yang berlaku, bukan pola ini. Perangkat atau browser tanpa dukungan getar tidak akan terasa getarnya walau pilihan tetap tersimpan, dan mode senyap atau jangan ganggu perangkat juga bisa mengabaikannya. Tab lain di perangkat ini menyusul sendiri. Tanpa AI.</p>
+    <button class="btn ghost" id="enterKirimBtn" aria-pressed="true">Enter untuk mengirim: nyala</button>
+    <p class="note" id="enterKirimStatus" aria-live="polite"></p>
+    <p class="note">Pengaturan ini hanya berlaku di perangkat ini, untuk kolom ketik utama dengan pointer halus atau keyboard fisik. Nyala: Enter mengirim dan Shift+Enter membuat baris baru, seperti sebelumnya. Mati: Enter membuat baris baru dan Ctrl+Enter mengirim. Di HP atau pointer kasar, Enter selalu membuat baris baru apa pun pengaturannya, jadi kirim lewat tombol kirim. Enter saat menyusun teks (IME) tidak pernah mengirim. Pilihan ini tidak dikirim ke server atau pasanganmu, tidak masuk ekspor dan cadangan, dan tidak berubah kalau riwayat di perangkat ini dihapus. Bawaannya nyala, dan nilai tersimpan yang rusak dianggap nyala. Tab lain di perangkat ini menyusul sendiri. Tanpa AI.</p>
     <p class="note">Sesudah diaktifkan, pesan baru dan panggilan masuk tetap berdering walau halaman tertutup. Aktifkan di hp kamu dan hp dia. Di iPhone, tambahkan dulu halaman ini ke layar utama, lalu buka dari ikonnya dan aktifkan di sana.</p>
     <button class="btn ghost" id="belumBtn" aria-label="Tandai ruangan ini belum dibaca">Tandai belum dibaca di perangkat ini saja</button>
     <p class="note">Tanda belum dibaca cuma pengingat di perangkat ini: pasangan tidak tahu, tanda dibaca yang terkirim tidak berubah, dan tetap jalan walau tanda dibaca disembunyikan. Garis "Belum dibaca" menempel di pesan terakhir saat ditandai dan tidak bergeser saat pesan baru masuk. Membuka ruangan tidak menghapus tanda; hapus lewat "Tandai sudah dibaca". Tanda ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
@@ -1898,6 +1901,65 @@ window.addEventListener("storage", (e) => {
   if (e.newValue !== null && e.newValue !== polaGetar)
     try { localStorage.setItem(POLA_GETAR_KEY, polaGetar); } catch {}
   segarkanPolaGetar();
+});
+/* Enter untuk mengirim per perangkat (Odin+Saga 28 Des
+   21.01): tersimpan lokal saja di localStorage
+   "duan:enterKirim" ("1" nyala, "0" mati), tanpa AI,
+   tidak ke server/pasangan/ekspor/cadangan, tidak ikut
+   terhapus bareng riwayat. Bawaan nyala = perilaku lama
+   persis di pointer halus (Enter kirim, Shift+Enter
+   baris baru); nilai hilang/rusak jatuh ke nyala dan
+   ditulis ulang. Mati: Enter baris baru, Ctrl+Enter
+   mengirim. Pointer kasar/HP: Enter selalu baris baru
+   apa pun pengaturannya. Enter saat komposisi IME
+   (isComposing/keyCode 229) tidak pernah mengirim.
+   Hanya kolom ketik utama; keterangan foto dan dialog
+   lain tidak disentuh. */
+/* enter-kirim-mulai */
+const ENTER_KIRIM_KEY = "duan:enterKirim";
+function enterKirimNilai(raw) { return raw !== "0"; }
+function enterKirimKirim(e, nyala, pointerHalus) {
+  if (!e || e.key !== "Enter") return false;
+  if (e.isComposing || e.keyCode === 229) return false;
+  if (!pointerHalus || e.shiftKey) return false;
+  return nyala ? true : !!e.ctrlKey;
+}
+/* enter-kirim-selesai */
+let enterKirim = (() => {
+  try {
+    const mentah = localStorage.getItem(ENTER_KIRIM_KEY);
+    const nilai = enterKirimNilai(mentah);
+    if (mentah !== null && mentah !== (nilai ? "1" : "0"))
+      try { localStorage.setItem(ENTER_KIRIM_KEY, nilai ? "1" : "0"); } catch {}
+    return nilai;
+  } catch { return true; }
+})();
+function segarkanEnterKirim() {
+  const b = document.getElementById("enterKirimBtn");
+  if (b) {
+    b.textContent = "Enter untuk mengirim: " + (enterKirim ? "nyala" : "mati");
+    b.setAttribute("aria-pressed", String(enterKirim));
+  }
+  const el = document.getElementById("enterKirimStatus");
+  if (el) el.textContent = enterKirim
+    ? "Enter mengirim, Shift+Enter membuat baris baru (pointer halus/keyboard fisik)."
+    : "Enter membuat baris baru, Ctrl+Enter mengirim (pointer halus/keyboard fisik).";
+}
+segarkanEnterKirim();
+document.getElementById("enterKirimBtn").addEventListener("click", () => {
+  enterKirim = !enterKirim;
+  try { localStorage.setItem(ENTER_KIRIM_KEY, enterKirim ? "1" : "0"); } catch {}
+  segarkanEnterKirim();
+  toast(enterKirim
+    ? "Enter mengirim di perangkat ini, Shift+Enter baris baru"
+    : "Enter baris baru di perangkat ini, Ctrl+Enter mengirim");
+});
+window.addEventListener("storage", (e) => {
+  if (e.key !== ENTER_KIRIM_KEY) return;
+  enterKirim = enterKirimNilai(e.newValue);
+  if (e.newValue !== null && e.newValue !== (enterKirim ? "1" : "0"))
+    try { localStorage.setItem(ENTER_KIRIM_KEY, enterKirim ? "1" : "0"); } catch {}
+  segarkanEnterKirim();
 });
 /* blokir pasangan lokal (Odin+Saga 28 Des 19.01): per ruangan
    di perangkat ini saja, tanpa AI. Nilai tersimpan "1:<ts
@@ -6460,7 +6522,7 @@ input.addEventListener("input", () => {
   }
 });
 input.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer:fine)").matches) {
+  if (enterKirimKirim(e, enterKirim, matchMedia("(pointer:fine)").matches)) {
     e.preventDefault(); $("composer").requestSubmit();
   }
 });
@@ -7472,7 +7534,8 @@ $("clearBtn").addEventListener("click", () => {
   // pengaturan bisu (bisuKey), nada notifikasi ruangan (nadaKey),
   // jam tenang berulang (duan:jamTenang), sembunyikan isi
   // notifikasi (duan:sembunyiIsiNotifikasi), pengingat cadangan
-  // (duan:pengingatCadangan), dan balas cepat (duan:balasCepat)
+  // (duan:pengingatCadangan), Enter untuk mengirim
+  // (duan:enterKirim), dan balas cepat (duan:balasCepat)
   // sengaja tidak dihapus: bukan isi chat, template perangkat ini
   input.value = ""; autogrow(); render(false);
   toast("riwayat di perangkat ini dihapus. di perangkat dia tetap ada");
