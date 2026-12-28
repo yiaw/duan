@@ -907,6 +907,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <div class="banner" id="banner" role="status"></div>
     <div class="bisubar" id="arsipBar"><span class="bisutext" id="arsipText"></span><button type="button" class="bisuoff" id="arsipOff">Keluarkan</button></div>
     <div class="bisubar" id="bisuBar"><span class="bisutext" id="bisuText"></span><button type="button" class="bisuoff" id="bisuOff">Nyalakan lagi</button></div>
+    <div class="bisubar" id="jamTenangBar" role="status" aria-label="Jam tenang"><span class="bisutext" id="jamTenangText"></span><button type="button" class="bisuoff" id="jamTenangOff">Matikan malam ini saja</button></div>
     <div class="bisubar" id="belumBar" role="status" aria-label="Ruangan ditandai belum dibaca"><span class="bisutext" id="belumText"></span><button type="button" class="bisuoff" id="belumOff" aria-label="Tandai ruangan ini sudah dibaca">Sudah dibaca</button></div>
     <div class="pilihbar" id="pilihBar" role="toolbar" aria-label="Pilih banyak pesan"><span class="pilihtext" id="pilihText" role="status">Belum ada pesan dipilih</span><button type="button" id="pilihStar" disabled>☆ Beri bintang</button><button type="button" id="pilihDelete" disabled>Hapus dari perangkat ini</button><button type="button" id="pilihCancel" aria-label="Batal memilih pesan">✕ Batal</button></div>
     <div class="pinbar" id="pinBar"><button type="button" class="pintext" id="pinText"></button><button type="button" class="pinx" id="pinX" aria-label="Lepas sematan">×</button></div>
@@ -1125,6 +1126,20 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <p class="note">Pilihan ini hanya berlaku untuk ruangan ini di perangkat ini. Pasanganmu tidak mendengar pilihanmu dan tidak diberi tahu. "Tanpa bunyi" berarti notifikasi tetap tampil tanpa suara.</p>
     <p class="note">Kalau ruangan ini dibisukan, nada tidak akan bunyi, apa pun pilihan di sini. Mode jangan ganggu perangkat juga tetap menang.</p>
     <p class="note">Nada ini dibuat langsung di perangkat ini tanpa berkas audio, dan hanya bunyi saat halaman atau PWA Duan sedang berjalan. Kalau aplikasi tertutup total, yang bunyi adalah bunyi notifikasi sistem dari notifikasi push, bukan nada pilihan ruangan ini. Dering panggilan masuk menang: nada pesan ditekan selama panggilan berdering atau berlangsung, tanpa nada susulan sesudahnya. Pengingat yang kamu buat sendiri tetap bunyi nada bawaan "Ketuk lembut" walau ruangan dibisukan atau dipilih "Tanpa bunyi". Selama layar terkunci PIN, nada pesan yang bunyi selalu nada generik "Ketuk lembut" apa pun pilihan ruangan ini (kecuali "Tanpa bunyi", yang tetap diam), jadi nada tidak membocorkan ruangan, isi, atau pengirim pesan. Pilihan ini tidak dikirim ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak berubah kalau riwayat di perangkat ini dihapus. Tanpa AI.</p>
+    <label id="jamTenangLabel">Jam tenang berulang</label>
+    <label class="pilihan"><input type="checkbox" id="jamTenangAktif"> Aktifkan jam tenang</label>
+    <div id="jamTenangPreset" role="radiogroup" aria-labelledby="jamTenangLabel" style="display:grid;gap:8px"></div>
+    <div id="jamTenangSendiri" hidden>
+      <label for="jamTenangMulai">Mulai</label>
+      <input type="time" id="jamTenangMulai" value="22:00">
+      <label for="jamTenangSelesai">Selesai</label>
+      <input type="time" id="jamTenangSelesai" value="07:00">
+      <p class="note" id="jamTenangRingkasan" aria-live="polite"></p>
+      <p class="note" id="jamTenangError" role="alert"></p>
+    </div>
+    <button class="btn ghost" id="jamTenangLewatiBtn" hidden>Matikan malam ini saja</button>
+    <p class="note" id="jamTenangStatus" aria-live="polite"></p>
+    <p class="note">Pengaturan ini hanya berlaku di perangkat ini. Selama jam tenang, notifikasi Duan dibisukan. Pesan tetap masuk dan tersimpan; pasanganmu tidak diberi tahu dan tanda dibaca tidak berubah. Panggilan tetap berdering, dan pengingat yang kamu buat sendiri tetap tampil. Jam mengikuti jam lokal perangkat ini dan rentangnya boleh melewati tengah malam. Kalau ruangan ini juga dibisukan sekali, keduanya berjalan sendiri-sendiri dan yang paling diam yang menang: mematikan satu tidak menyalakan yang lain. Nada yang ditekan tidak bunyi susulan sesudah jam tenang selesai. Pengaturan ini tidak dikirim ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus. Kalau aplikasi tertutup total, notifikasi push pesan tetap tampil diam tanpa getar sebisa browser selama jam tenang, sedangkan panggilan tetap berdering. Mode jangan ganggu perangkat juga tetap menang. Tanpa AI.</p>
     <p class="note">Sesudah diaktifkan, pesan baru dan panggilan masuk tetap berdering walau halaman tertutup. Aktifkan di hp kamu dan hp dia. Di iPhone, tambahkan dulu halaman ini ke layar utama, lalu buka dari ikonnya dan aktifkan di sana.</p>
     <button class="btn ghost" id="belumBtn" aria-label="Tandai ruangan ini belum dibaca">Tandai belum dibaca di perangkat ini saja</button>
     <p class="note">Tanda belum dibaca cuma pengingat di perangkat ini: pasangan tidak tahu, tanda dibaca yang terkirim tidak berubah, dan tetap jalan walau tanda dibaca disembunyikan. Garis "Belum dibaca" menempel di pesan terakhir saat ditandai dan tidak bergeser saat pesan baru masuk. Membuka ruangan tidak menghapus tanda; hapus lewat "Tandai sudah dibaca". Tanda ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
@@ -3332,8 +3347,8 @@ function keputusanNada(o) {
   const preset = nadaSah(o.preset);
   if (o.panggilan) return null; // dering/panggilan menang, tanpa susulan
   if (o.now - (o.terakhir || 0) < NADA_JEDA_MS) return null;
-  if (o.jenis === "pengingat") return NADA_BAWAAN; // walau bisu/tanpa; PIN: generik yang sama
-  if (o.bisu) return null;
+  if (o.jenis === "pengingat") return NADA_BAWAAN; // walau bisu/jam tenang/tanpa; PIN: generik yang sama
+  if (o.bisu || o.jamTenang) return null; // independen, yang paling diam menang
   if (preset === "tanpa") return null;
   if (o.pinTerkunci) return NADA_BAWAAN; // generik, tidak membocorkan ruangan/isi
   return preset;
@@ -3366,6 +3381,7 @@ function bunyiNada(jenis) {
     try { terkunci = typeof pinTerkunci !== "undefined" && pinTerkunci; } catch {}
     const id = keputusanNada({ preset: loadNada(), jenis,
       bisu: typeof bisuAktif === "function" ? bisuAktif() : false,
+      jamTenang: typeof jamTenangAktif === "function" ? jamTenangAktif() : false,
       pinTerkunci: terkunci, panggilan,
       terakhir: nadaTerakhirBunyi, now: Date.now() });
     if (id && mainkanNada(id, false)) nadaTerakhirBunyi = Date.now();
@@ -3938,6 +3954,244 @@ $("menuBisu").addEventListener("click", () => {
   $("menuDlg").close(); renderBisu(); $("bisuDlg").showModal();
 });
 setInterval(renderBisu, 30000); // bisu kedaluwarsa sendiri walau halaman terbuka
+
+/* ---------- jam tenang berulang, lokal di perangkat ini saja ---------- */
+// Kontrak Ullr+Hlin 28 Des 09.01 (kepala Odin diam, Saga
+// gagal-cookie): rentang jam lokal berulang tiap hari yang
+// menekan bunyi/getar notifikasi pesan. Per perangkat, bukan per
+// ruangan: yang tidur orangnya, bukan ruangannya. Tersimpan di
+// localStorage duan:jamTenang saja, tidak ke server, pasangan,
+// ekspor, atau cadangan, dan hapus riwayat tidak menghapusnya.
+// Rentang boleh melewati tengah malam; mulai inklusif, selesai
+// eksklusif; mengikuti jam lokal perangkat. Nilai rusak atau
+// mulai=selesai jatuh mati (berbunyi), bukan membisu permanen.
+// Jalur yang ditekan sama persis dengan bisu sekali per ruangan
+// (nada ruangan lewat keputusanNada, getar, notifikasi halaman);
+// keduanya independen dan yang paling diam menang. Panggilan
+// tetap berdering (ring() tidak disentuh) dan pengingat sendiri
+// tetap tampil. Nada yang ditekan hangus, tanpa bunyi susulan
+// sesudah jam tenang selesai. Salinan pengaturan di IndexedDB
+// duan-sw kunci "jamTenang" buat service worker: push pesan saat
+// aplikasi tertutup tampil diam tanpa getar; gagal baca di sana
+// jatuh berbunyi. Tanpa AI.
+/* jam-tenang-mulai */
+const JAM_TENANG_KEY = "duan:jamTenang";
+const JAM_TENANG_PRESET = [
+  ["22-07", "22.00–07.00 setiap malam", "22:00", "07:00"],
+  ["23-06", "23.00–06.00 setiap malam", "23:00", "06:00"],
+  ["sendiri", "Pilih jam sendiri", null, null],
+];
+function menitJamTenang(jam) {
+  const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(typeof jam === "string" ? jam : "");
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+function parseJamTenang(raw) {
+  const mati = { aktif: false, preset: "22-07", mulai: "22:00", selesai: "07:00", lewatiSampai: null };
+  let v;
+  try { v = JSON.parse(raw || "null"); } catch { return mati; }
+  if (!v || typeof v !== "object" || Array.isArray(v)) return mati;
+  const mulai = menitJamTenang(v.mulai), selesai = menitJamTenang(v.selesai);
+  if (mulai === null || selesai === null || mulai === selesai) return mati;
+  const cocok = JAM_TENANG_PRESET.find(([, , a, b]) => a === v.mulai && b === v.selesai);
+  let preset = "sendiri";
+  if (v.preset === "sendiri") preset = "sendiri";
+  else if (cocok && (v.preset === cocok[0] || v.preset === undefined)) preset = cocok[0];
+  return {
+    aktif: v.aktif === true,
+    preset, mulai: v.mulai, selesai: v.selesai,
+    lewatiSampai: typeof v.lewatiSampai === "number" && Number.isFinite(v.lewatiSampai) && v.lewatiSampai > 0
+      ? v.lewatiSampai : null,
+  };
+}
+function loadJamTenang() {
+  let raw = null;
+  try { raw = localStorage.getItem(JAM_TENANG_KEY); } catch {}
+  return parseJamTenang(raw);
+}
+// Rentang yang mulai `geser` hari dari hari lokal `now`.
+function rentangJamTenang(cfg, now, geser) {
+  const mulai = menitJamTenang(cfg && cfg.mulai), selesai = menitJamTenang(cfg && cfg.selesai);
+  if (mulai === null || selesai === null || mulai === selesai) return null;
+  const awal = new Date(now);
+  awal.setDate(awal.getDate() + geser);
+  awal.setHours(Math.floor(mulai / 60), mulai % 60, 0, 0);
+  const akhir = new Date(awal);
+  if (selesai < mulai) akhir.setDate(akhir.getDate() + 1);
+  akhir.setHours(Math.floor(selesai / 60), selesai % 60, 0, 0);
+  return { mulaiPada: awal.getTime(), selesaiPada: akhir.getTime() };
+}
+function jamTenangRentangKini(cfg, now = Date.now()) {
+  if (!cfg || cfg.aktif !== true) return null;
+  for (const geser of [-1, 0]) {
+    const r = rentangJamTenang(cfg, now, geser);
+    if (r && r.mulaiPada <= now && now < r.selesaiPada) return r;
+  }
+  return null;
+}
+function jamTenangDilewati(cfg, rentang) {
+  return !!(cfg && rentang && cfg.lewatiSampai && cfg.lewatiSampai >= rentang.selesaiPada);
+}
+function jamTenangAktifDari(cfg, now = Date.now()) {
+  const r = jamTenangRentangKini(cfg, now);
+  return !!r && !jamTenangDilewati(cfg, r);
+}
+function jamTenangAktif(now = Date.now()) {
+  return jamTenangAktifDari(loadJamTenang(), now);
+}
+// Rentang terdekat yang belum selesai: yang sedang berjalan atau
+// yang berikutnya mulai.
+function jamTenangBerikutnya(cfg, now = Date.now()) {
+  if (!cfg || cfg.aktif !== true) return null;
+  for (const geser of [-1, 0, 1]) {
+    const r = rentangJamTenang(cfg, now, geser);
+    if (r && now < r.selesaiPada) return r;
+  }
+  return null;
+}
+// Target "Matikan malam ini saja": rentang yang sedang berjalan,
+// atau yang mulai hari ini; rentang besok tidak bisa dilewati dari
+// hari ini, dan yang sudah dilewati tidak ditawarkan lagi.
+function jamTenangTargetLewati(cfg, now = Date.now()) {
+  const berikut = jamTenangBerikutnya(cfg, now);
+  if (!berikut || jamTenangDilewati(cfg, berikut)) return null;
+  if (jamTenangRentangKini(cfg, now)) return berikut;
+  return new Date(berikut.mulaiPada).toDateString() === new Date(now).toDateString()
+    ? berikut : null;
+}
+function fmtJamTenang(jam) { return String(jam).replace(":", "."); }
+function ringkasanJamTenang(cfg) {
+  const mulai = menitJamTenang(cfg && cfg.mulai), selesai = menitJamTenang(cfg && cfg.selesai);
+  if (mulai === null || selesai === null || mulai === selesai) return "";
+  const rentang = fmtJamTenang(cfg.mulai) + "–" + fmtJamTenang(cfg.selesai);
+  if (selesai > mulai) return rentang + " (berakhir hari yang sama)";
+  return rentang + (selesai < 720 ? " (berakhir besok pagi)" : " (berakhir besok)");
+}
+/* jam-tenang-selesai */
+function sinkronJamTenangSw(cfg) {
+  try {
+    const req = indexedDB.open("duan-sw", 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains("kv")) req.result.createObjectStore("kv");
+    };
+    req.onsuccess = () => {
+      try { req.result.transaction("kv", "readwrite").objectStore("kv").put(cfg, "jamTenang"); } catch {}
+    };
+  } catch {}
+}
+function simpanJamTenang(cfg) {
+  const bersih = parseJamTenang(JSON.stringify(cfg));
+  try { localStorage.setItem(JAM_TENANG_KEY, JSON.stringify(bersih)); } catch {}
+  sinkronJamTenangSw(bersih);
+  return bersih;
+}
+function jamTenangSampaiLabel(rentang) {
+  const s = new Date(rentang.selesaiPada);
+  return String(s.getHours()).padStart(2, "0") + "." + String(s.getMinutes()).padStart(2, "0");
+}
+function renderJamTenang(penuh = true) {
+  const cfg = loadJamTenang();
+  const now = Date.now();
+  const kini = jamTenangRentangKini(cfg, now);
+  const berikut = jamTenangBerikutnya(cfg, now);
+  const dilewatiTampil = !!(cfg.aktif && berikut && jamTenangDilewati(cfg, berikut) &&
+    (kini || new Date(berikut.mulaiPada).toDateString() === new Date(now).toDateString()));
+  const bar = $("jamTenangBar");
+  if (bar) {
+    bar.classList.toggle("show", !!((kini && !jamTenangDilewati(cfg, kini)) || dilewatiTampil));
+    if (kini && !jamTenangDilewati(cfg, kini)) {
+      $("jamTenangText").textContent = "🌙 Jam tenang aktif sampai " + jamTenangSampaiLabel(kini);
+      $("jamTenangOff").hidden = false;
+    } else if (dilewatiTampil) {
+      $("jamTenangText").textContent = "🌙 Jam tenang dimatikan malam ini saja";
+      $("jamTenangOff").hidden = true;
+    }
+  }
+  const status = $("jamTenangStatus");
+  if (status) status.textContent = !cfg.aktif ? "Jam tenang mati."
+    : kini && !jamTenangDilewati(cfg, kini)
+      ? "🌙 Jam tenang aktif sampai " + jamTenangSampaiLabel(kini) + "."
+      : dilewatiTampil
+        ? "🌙 Jam tenang dimatikan malam ini saja. Jadwal berikutnya tetap jalan."
+        : "Jam tenang nyala berulang: " + ringkasanJamTenang(cfg) + ".";
+  const lewatiBtn = $("jamTenangLewatiBtn");
+  if (lewatiBtn) lewatiBtn.hidden = !jamTenangTargetLewati(cfg, now);
+  if (!penuh) return;
+  const sakelar = $("jamTenangAktif");
+  if (!sakelar) return;
+  sakelar.checked = cfg.aktif;
+  const list = $("jamTenangPreset");
+  list.replaceChildren();
+  for (const [id, label, mulai, selesai] of JAM_TENANG_PRESET) {
+    const pilih = document.createElement("button");
+    pilih.type = "button";
+    pilih.className = "btn" + (cfg.preset === id ? "" : " ghost");
+    pilih.setAttribute("role", "radio");
+    pilih.setAttribute("aria-checked", cfg.preset === id ? "true" : "false");
+    pilih.textContent = (cfg.preset === id ? "✓ " : "") + label;
+    pilih.addEventListener("click", () => {
+      const kiniCfg = loadJamTenang();
+      // ganti jam membatalkan lewati malam ini yang lama, karena
+      // lewati itu menunjuk rentang lama; jam sama tidak membatalkan
+      const berubah = id !== "sendiri" && (mulai !== kiniCfg.mulai || selesai !== kiniCfg.selesai);
+      simpanJamTenang(id === "sendiri"
+        ? { ...kiniCfg, preset: "sendiri" }
+        : { ...kiniCfg, preset: id, mulai, selesai,
+            lewatiSampai: berubah ? null : kiniCfg.lewatiSampai });
+      $("jamTenangError").textContent = "";
+      renderJamTenang();
+    });
+    list.append(pilih);
+  }
+  $("jamTenangSendiri").hidden = cfg.preset !== "sendiri";
+  for (const [id, nilai] of [["jamTenangMulai", cfg.mulai], ["jamTenangSelesai", cfg.selesai]]) {
+    const el = $(id);
+    if (document.activeElement !== el) el.value = nilai;
+  }
+  $("jamTenangRingkasan").textContent = ringkasanJamTenang(cfg);
+}
+$("jamTenangAktif").addEventListener("change", (e) => {
+  const cfg = simpanJamTenang({ ...loadJamTenang(), aktif: e.target.checked });
+  renderJamTenang();
+  toast(cfg.aktif
+    ? "🌙 Jam tenang nyala: " + ringkasanJamTenang(cfg)
+    : "Jam tenang mati di perangkat ini.");
+});
+function ubahJamTenangSendiri() {
+  const mulai = $("jamTenangMulai").value, selesai = $("jamTenangSelesai").value;
+  const err = $("jamTenangError");
+  if (menitJamTenang(mulai) === null || menitJamTenang(selesai) === null) {
+    err.textContent = "Pilih jam mulai dan selesai dulu.";
+    return;
+  }
+  if (mulai === selesai) {
+    err.textContent = "Jam mulai dan selesai tidak boleh sama.";
+    return;
+  }
+  err.textContent = "";
+  const kiniCfg = loadJamTenang();
+  const berubah = mulai !== kiniCfg.mulai || selesai !== kiniCfg.selesai;
+  const cfg = simpanJamTenang({ ...kiniCfg, preset: "sendiri", mulai, selesai,
+    lewatiSampai: berubah ? null : kiniCfg.lewatiSampai });
+  renderJamTenang();
+  toast("🌙 Jam tenang: " + ringkasanJamTenang(cfg));
+}
+$("jamTenangMulai").addEventListener("change", ubahJamTenangSendiri);
+$("jamTenangSelesai").addEventListener("change", ubahJamTenangSendiri);
+function lewatiJamTenangMalamIni() {
+  const cfg = loadJamTenang();
+  const target = jamTenangTargetLewati(cfg);
+  if (!target) { renderJamTenang(false); return; }
+  simpanJamTenang({ ...cfg, lewatiSampai: target.selesaiPada });
+  renderJamTenang();
+  toast("🌙 Jam tenang dimatikan malam ini saja. Jadwal berikutnya tetap jalan.");
+}
+$("jamTenangOff").addEventListener("click", lewatiJamTenangMalamIni);
+$("jamTenangLewatiBtn").addEventListener("click", lewatiJamTenangMalamIni);
+renderJamTenang();
+sinkronJamTenangSw(loadJamTenang());
+setInterval(() => renderJamTenang(false), 30000); // chip ikut batas jam walau halaman terbuka
+document.addEventListener("visibilitychange", () => { if (!document.hidden) renderJamTenang(false); });
+window.addEventListener("storage", (e) => { if (e.key === JAM_TENANG_KEY) renderJamTenang(); });
 
 /* ---------- arsip ruangan, lokal di perangkat ini saja ---------- */
 // Penanda organisasi saja (putusan Saga 27 Des 04.01): pesan baru
@@ -4883,12 +5137,15 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
     if (!isHistory) render();
     if (isNew && !isHistory && !punyaSaya) {
       scrollBottom(true);
-      const bisu = bisuAktif();
-      if (!bisu) { try { navigator.vibrate && navigator.vibrate([180, 80, 180]); } catch {} }
-      bunyiNada("pesan"); // hanya pesan masuk pasangan; bisu/PIN/panggilan/jeda di keputusanNada
+      // bisu sekali per ruangan dan jam tenang per perangkat
+      // independen; yang paling diam menang. Pesan tetap masuk,
+      // tersimpan, dan penanda belum dibaca tetap jalan.
+      const diam = bisuAktif() || jamTenangAktif();
+      if (!diam) { try { navigator.vibrate && navigator.vibrate([180, 80, 180]); } catch {} }
+      bunyiNada("pesan"); // hanya pesan masuk pasangan; bisu/jam tenang/PIN/panggilan/jeda di keputusanNada
       if (document.hidden) {
         unread++; document.title = "(" + unread + ") Duan";
-        if (!bisu && "Notification" in window && Notification.permission === "granted") {
+        if (!diam && "Notification" in window && Notification.permission === "granted") {
           try { new Notification(partnerLabel(), { body: pinAktif() ? "Ada pesan baru buatmu" : (kontakSah(obj.kontak) ? "mengirim kontak" : lokasiSah(obj.lokasi) ? "mengirim lokasi" : obj.poll ? "mengirim jajak pendapat" : obj.sekaliLihat ? "mengirim foto sekali lihat" : Number(obj.forwarded) >= 1 ? "mengirim pesan diteruskan" : (obj.text || (obj.imgId ? "mengirim foto" : "mengirim stiker"))).slice(0,120) }); } catch {}
         }
       } else sendRead();
@@ -6120,7 +6377,7 @@ $("clearBtn").addEventListener("click", () => {
   panggilanCache = ""; panggilanCacheRuangan = roomId;
   segarkanNamaPanggilan();
   // pengaturan bisu (bisuKey), nada notifikasi ruangan (nadaKey),
-  // dan balasan cepat (duan:balasanCepat)
+  // jam tenang berulang (duan:jamTenang), dan balasan cepat (duan:balasanCepat)
   // sengaja tidak dihapus: bukan isi chat, template perangkat ini
   input.value = ""; autogrow(); render(false);
   toast("riwayat di perangkat ini dihapus. di perangkat dia tetap ada");
@@ -8387,6 +8644,10 @@ function pinKunci() {
   try { if ($("jadwalDlg").open) $("jadwalDlg").close(); if ($("jadwalListDlg").open) $("jadwalListDlg").close(); $("jadwalListDlgIsi").replaceChildren(); $("jadwalList").replaceChildren(); } catch {}
   try { if (typeof keluarPilih === "function") keluarPilih(); } catch {}
   try { if ($("balasanCepatDlg").open) $("balasanCepatDlg").close(); $("balasanCepatList").replaceChildren(); $("balasanCepatInput").value = ""; $("balasanCepatForm").hidden = true; } catch {}
+  // Pengaturan (termasuk jam tenang) ikut tertutup saat PIN
+  // mengunci, sama seperti dialog lain; chip jam tenang di
+  // bawah lapisan kunci tidak tampil.
+  try { if ($("settings").open) $("settings").close(); } catch {}
   document.body.classList.add("terkunci");
   pinTampil("terkunci", "Masukkan PIN buat membuka chat di perangkat ini.", "Buka", false);
 }

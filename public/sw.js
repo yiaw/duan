@@ -1,22 +1,57 @@
 importScripts("auth-ed25519.js");
+/* jam-tenang-sw-mulai */
+// Salinan logika jam tenang halaman: pengaturan per perangkat di
+// IndexedDB duan-sw kunci "jamTenang", disinkronkan halaman tiap
+// berubah. Nilai rusak/tidak ada = berbunyi, bukan membisu.
+function jamTenangAktifSw(cfg, now) {
+  if (!cfg || typeof cfg !== "object" || cfg.aktif !== true) return false;
+  const menit = (jam) => {
+    const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(typeof jam === "string" ? jam : "");
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+  };
+  const mulai = menit(cfg.mulai), selesai = menit(cfg.selesai);
+  if (mulai === null || selesai === null || mulai === selesai) return false;
+  for (const geser of [-1, 0]) {
+    const awal = new Date(now);
+    awal.setDate(awal.getDate() + geser);
+    awal.setHours(Math.floor(mulai / 60), mulai % 60, 0, 0);
+    const akhir = new Date(awal);
+    if (selesai < mulai) akhir.setDate(akhir.getDate() + 1);
+    akhir.setHours(Math.floor(selesai / 60), selesai % 60, 0, 0);
+    if (awal.getTime() <= now && now < akhir.getTime())
+      return !(typeof cfg.lewatiSampai === "number" && cfg.lewatiSampai >= akhir.getTime());
+  }
+  return false;
+}
+/* jam-tenang-sw-selesai */
 // Notifikasi push Duan: pesan baru dan panggilan masuk saat halaman tertutup.
+// Selama jam tenang, push pesan tetap ditampilkan (push memang
+// wajib menampilkan notifikasi) tetapi diam tanpa getar; panggilan
+// tetap berdering penuh.
 self.addEventListener("push", (event) => {
   let data = { title: "Duan", body: "Ada pesan baru buatmu" };
   try { data = { ...data, ...event.data.json() }; } catch {}
-  event.waitUntil(self.registration.showNotification(data.title, {
-    body: data.body,
-    icon: "icon-192.png",
-    badge: "icon-192.png",
-    tag: data.call ? "duan-call" : "duan-chat-" + Date.now(),
-    renotify: true,
-    requireInteraction: !!data.call,
-    vibrate: data.call ? [600, 200, 600, 200, 600, 200, 600] : [250, 100, 250],
-    actions: data.call
-      ? [{ action: "jawab", title: "Jawab" }, { action: "tolak", title: "Tolak" }]
-      : [{ action: "balas", title: "Balas" }, { action: "cepat-love", title: "❤️" },
-         { action: "cepat-iya", title: "iya" }],
-    data: { url: self.registration.scope, call: !!data.call },
-  }));
+  event.waitUntil((async () => {
+    let tenang = false;
+    if (!data.call) {
+      try { tenang = jamTenangAktifSw(await bacaKvSw("jamTenang"), Date.now()); } catch {}
+    }
+    await self.registration.showNotification(data.title, {
+      body: data.body,
+      icon: "icon-192.png",
+      badge: "icon-192.png",
+      tag: data.call ? "duan-call" : "duan-chat-" + Date.now(),
+      renotify: !tenang,
+      silent: tenang,
+      requireInteraction: !!data.call,
+      vibrate: data.call ? [600, 200, 600, 200, 600, 200, 600] : tenang ? undefined : [250, 100, 250],
+      actions: data.call
+        ? [{ action: "jawab", title: "Jawab" }, { action: "tolak", title: "Tolak" }]
+        : [{ action: "balas", title: "Balas" }, { action: "cepat-love", title: "❤️" },
+           { action: "cepat-iya", title: "iya" }],
+      data: { url: self.registration.scope, call: !!data.call },
+    });
+  })());
 });
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
@@ -79,18 +114,21 @@ function bytesB64url(bytes) {
     bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
-function bacaSesiSw() {
+function bacaKvSw(kunci) {
   return new Promise((resolve) => {
     const req = indexedDB.open("duan-sw", 1);
-    req.onupgradeneeded = () => req.result.createObjectStore("kv");
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains("kv")) req.result.createObjectStore("kv");
+    };
     req.onsuccess = () => {
-      const get = req.result.transaction("kv").objectStore("kv").get("sesi");
+      const get = req.result.transaction("kv").objectStore("kv").get(kunci);
       get.onsuccess = () => resolve(get.result || null);
       get.onerror = () => resolve(null);
     };
     req.onerror = () => resolve(null);
   });
 }
+function bacaSesiSw() { return bacaKvSw("sesi"); }
 async function kirimBalasCepat(teks) {
   const sesi = await bacaSesiSw();
   if (!sesi) return;
