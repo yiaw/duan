@@ -99,6 +99,7 @@ header.bar{
 .pinlock{position:fixed;inset:0;z-index:90;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px}
 .pinlock[hidden]{display:none}
 .pinlock .kartu{width:min(360px,100%);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:24px;display:grid;gap:12px;text-align:center}
+.pinlock .btn{min-height:52px;width:100%}
 .pinlock input{text-align:center;font-size:1.6rem;letter-spacing:.35em;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface2);width:100%}
 body.terkunci .app{visibility:hidden}
 body.pratinjau-buram .app{filter:blur(18px)}
@@ -1059,6 +1060,8 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]*">
     <p class="note" id="pinLockError" role="alert"></p>
     <button class="btn" id="pinSubmitBtn">Buka</button>
+    <button type="button" class="btn ghost" id="pinSidikBtn" hidden aria-label="Buka kunci dengan sidik jari">Buka dengan sidik jari</button>
+    <p class="note" id="pinSidikStatus" role="status" aria-live="polite"></p>
     <button class="btn ghost" id="pinCancelBtn" hidden>Batal</button>
     <button class="btn ghost danger" id="pinForgotBtn">Lupa PIN</button>
   </div>
@@ -1112,6 +1115,10 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn ghost" id="pinNowBtn" hidden>Kunci sekarang</button>
     <button class="btn ghost" id="pinAutoBtn" hidden>Kunci otomatis: 1 menit di latar</button>
     <button class="btn ghost" id="pinOffBtn" hidden>Matikan kunci PIN</button>
+    <label for="sidikJariBtn">Buka kunci dengan sidik jari</label>
+    <button type="button" class="btn ghost" id="sidikJariBtn" disabled>Aktifkan sidik jari</button>
+    <p class="note" id="sidikJariStatus" role="status" aria-live="polite"></p>
+    <p class="note">Sidik jari cuma gerbang layar lokal di perangkat ini, pengganti ketik PIN, bukan enkripsi baru dan bukan pengganti PIN: PIN tetap wajib ada dan selalu bisa dipakai kalau sidik jari gagal, dibatalkan, atau tidak tersedia. Mengaktifkan dan mematikan sidik jari sama-sama wajib memasukkan PIN dulu. Yang tersimpan di perangkat ini cuma ID kredensial dan kunci publik WebAuthn; kunci privat dan sidik jarimu tetap di perangkat, tidak dikirim ke server, pasangan, ekspor, atau cadangan. Matikan sidik jari menghapus kredensial lokalnya, dan mematikan kunci PIN ikut menghapusnya. Kalau browser atau perangkat ini tidak punya sidik jari yang bisa dipakai halaman web, pilihan ini nonaktif dan PIN tetap jalan seperti biasa.</p>
     <p class="note">Kunci PIN 4-6 digit cuma gerbang layar di perangkat ini, bukan enkripsi baru: orang yang bisa menyalin data browser perangkat ini tetap bisa membaca isi lokalnya. PIN tidak disimpan apa adanya (hash lambat bersalt di perangkat ini saja, tidak ke server, tidak ke dia). Lupa PIN tidak bisa dipulihkan; jalan keluarnya hapus data lokal lalu masuk lagi pakai link ruangan. Selama kunci nyala, notifikasi tidak menampilkan isi pesan. Durasi kunci otomatis bisa dipilih (segera, 30 detik, 1, 5, 15, atau 30 menit di latar; bawaannya 1 menit) dan cuma tersimpan di perangkat ini. Pilihan segera mengunci tiap kali aplikasi ke latar, kecuali saat pemilih file sedang terbuka.</p>
     <button class="btn ghost" id="sementaraBtn">Pesan sementara: mati</button>
     <p class="note">Pesan sementara terhapus otomatis di perangkat ini setelah jangka yang dipilih, dihitung sejak pesan terbaca. Pasangan masih bisa menyimpan, menyalin, atau menangkap layar sebelum terhapus; penghapusan di perangkat pasangan tidak dijamin, dan pesan tidak hilang di perangkat pasangan versi lama. Pengaturan ini berlaku buat pesan baru yang kamu kirim dari perangkat ini; jangka ikut di dalam muatan terenkripsi pesan, server tidak membaca isi atau jangkanya. Pesan yang belum terbaca 30 hari sejak terkirim ikut terhapus di perangkat ini. Tanpa AI.</p>
@@ -9381,6 +9388,270 @@ function pinSalahCatat() {
   try { localStorage.setItem("duan:pinAttempts", JSON.stringify(a)); } catch {}
   return a;
 }
+/* SIDIK-JARI-MULAI: buka kunci sidik jari WebAuthn (platform
+   authenticator) sebagai gerbang layar lokal pengganti ketik PIN.
+   Bukan enkripsi, bukan pengganti PIN: PIN tetap wajib ada dan
+   selalu bisa dipakai. Yang disimpan lokal hanya ID kredensial +
+   kunci publik; kunci privat dan biometrik tetap di perangkat,
+   tidak ke server/pasangan/ekspor/cadangan. Gagal/dibatalkan/
+   tidak tersedia selalu jatuh ke PIN dan tidak menambah hitungan
+   gagal PIN. */
+const SIDIK_KUNCI = "duan:pinSidikJari";
+let sidikJariSibuk = false;
+let sidikJariCekToken = 0;
+function sjB64url(bytes) {
+  let t = ""; for (const b of new Uint8Array(bytes)) t += String.fromCharCode(b);
+  return btoa(t).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function sjDariB64url(t) {
+  if (typeof t !== "string" || !/^[A-Za-z0-9_-]+$/.test(t) || t.length % 4 === 1) return null;
+  try {
+    const b64 = t.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - t.length % 4) % 4);
+    return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  } catch { return null; }
+}
+function sidikJariHapus() { try { localStorage.removeItem(SIDIK_KUNCI); } catch {} }
+function sidikJariBaca() {
+  let mentah = null;
+  try { mentah = localStorage.getItem(SIDIK_KUNCI); } catch { return null; }
+  if (!mentah) return null;
+  try {
+    const d = JSON.parse(mentah);
+    const id = d && sjDariB64url(d.id);
+    const pub = d && sjDariB64url(d.pub);
+    if (!d || d.v !== 1 || (d.alg !== -7 && d.alg !== -257) ||
+        !id || id.length < 8 || id.length > 1024 ||
+        !pub || pub.length < 32 || pub.length > 2048) throw new Error("rusak");
+    return { id: d.id, pub: d.pub, alg: d.alg, idBytes: id, pubBytes: pub };
+  } catch {
+    // Nilai rusak jatuh aman: sidik jari mati, PIN tidak disentuh.
+    sidikJariHapus();
+    return null;
+  }
+}
+function sidikJariApiAda() {
+  try {
+    return typeof PublicKeyCredential !== "undefined" &&
+      !!navigator.credentials &&
+      typeof navigator.credentials.create === "function" &&
+      typeof navigator.credentials.get === "function" &&
+      !!(crypto && crypto.subtle);
+  } catch { return false; }
+}
+async function sidikJariPlatformAda() {
+  if (!sidikJariApiAda()) return false;
+  try {
+    if (typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable !== "function") return false;
+    return (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()) === true;
+  } catch { return false; }
+}
+function segarkanSidikJari() {
+  const btn = $("sidikJariBtn"), status = $("sidikJariStatus");
+  if (!btn || !status) return;
+  const token = ++sidikJariCekToken;
+  if (!pinAktif()) {
+    // PIN mati berarti sidik jari ikut mati, termasuk sisa yatim.
+    sidikJariHapus();
+    btn.textContent = "Aktifkan sidik jari";
+    btn.disabled = true;
+    status.textContent = "Buat PIN dulu. Sidik jari hanya pengganti ketik PIN di perangkat ini, PIN tetap wajib ada.";
+    return;
+  }
+  if (sidikJariBaca()) {
+    btn.textContent = "Matikan sidik jari";
+    btn.disabled = false;
+    status.textContent = "Sidik jari nyala di perangkat ini. PIN tetap bisa dipakai kapan pun.";
+    return;
+  }
+  btn.textContent = "Aktifkan sidik jari";
+  btn.disabled = true;
+  status.textContent = "Memeriksa sidik jari di perangkat ini…";
+  sidikJariPlatformAda().then((ada) => {
+    if (token !== sidikJariCekToken || !pinAktif() || sidikJariBaca()) return;
+    btn.disabled = !ada;
+    status.textContent = ada
+      ? "Sidik jari tersedia di perangkat ini. Mengaktifkan wajib PIN dulu."
+      : "Browser atau perangkat ini tidak menyediakan sidik jari buat halaman web. PIN tetap jalan seperti biasa.";
+  });
+}
+function sidikJariSiapkanLayarKunci() {
+  const btn = $("pinSidikBtn"), status = $("pinSidikStatus");
+  if (!btn || !status) return;
+  status.textContent = "";
+  btn.disabled = false;
+  const tampil = pinMode === "buka" && pinAktif() && !!sidikJariBaca() && sidikJariApiAda();
+  btn.hidden = !tampil;
+  if (!tampil) return;
+  const token = ++sidikJariCekToken;
+  sidikJariPlatformAda().then((ada) => {
+    if (token !== sidikJariCekToken || pinMode !== "buka" || $("pinLock").hidden) return;
+    if (!ada) {
+      btn.hidden = true;
+      status.textContent = "Sidik jari tidak tersedia di browser ini. Masukkan PIN saja.";
+    }
+  });
+}
+function sjDerKeMentah(der) {
+  const b = new Uint8Array(der);
+  let i = 0;
+  if (b[i++] !== 0x30) return null;
+  let panjang = b[i++];
+  if (panjang & 0x80) { const n = panjang & 0x7f; panjang = 0; for (let k = 0; k < n; k++) panjang = panjang * 256 + b[i++]; }
+  const bacaInt = () => {
+    if (b[i++] !== 0x02) return null;
+    const n = b[i++];
+    let v = b.slice(i, i + n); i += n;
+    while (v.length > 1 && v[0] === 0) v = v.slice(1);
+    if (v.length > 32) return null;
+    const out = new Uint8Array(32); out.set(v, 32 - v.length);
+    return out;
+  };
+  const r = bacaInt(), s = bacaInt();
+  if (!r || !s) return null;
+  const out = new Uint8Array(64); out.set(r, 0); out.set(s, 32);
+  return out;
+}
+async function sidikJariVerifikasi(kred, assertion, challenge) {
+  try {
+    if (!kred || !assertion || !assertion.response) return false;
+    const idDatang = new Uint8Array(assertion.rawId || []);
+    if (idDatang.length !== kred.idBytes.length) return false;
+    let beda = 0;
+    for (let i = 0; i < idDatang.length; i++) beda |= idDatang[i] ^ kred.idBytes[i];
+    if (beda !== 0) return false;
+    const clientData = JSON.parse(new TextDecoder().decode(assertion.response.clientDataJSON));
+    if (clientData.type !== "webauthn.get") return false;
+    if (clientData.challenge !== sjB64url(challenge)) return false;
+    if (location.origin && clientData.origin !== location.origin) return false;
+    const authData = new Uint8Array(assertion.response.authenticatorData || []);
+    if (authData.length < 37) return false;
+    const rpHash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(location.hostname)));
+    for (let i = 0; i < 32; i++) if (authData[i] !== rpHash[i]) return false;
+    const flags = authData[32];
+    if (!(flags & 0x01) || !(flags & 0x04)) return false; // hadir + terverifikasi pengguna
+    const clientHash = await crypto.subtle.digest("SHA-256", assertion.response.clientDataJSON);
+    const data = new Uint8Array(authData.length + 32);
+    data.set(authData, 0); data.set(new Uint8Array(clientHash), authData.length);
+    const algImpor = kred.alg === -7
+      ? { name: "ECDSA", namedCurve: "P-256" }
+      : { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
+    const kunciPub = await crypto.subtle.importKey("spki", kred.pubBytes, algImpor, false, ["verify"]);
+    let tanda = new Uint8Array(assertion.response.signature || []);
+    if (kred.alg === -7) { tanda = sjDerKeMentah(tanda); if (!tanda) return false; }
+    const algVerif = kred.alg === -7 ? { name: "ECDSA", hash: "SHA-256" } : { name: "RSASSA-PKCS1-v1_5" };
+    return await crypto.subtle.verify(algVerif, kunciPub, tanda, data);
+  } catch { return false; }
+}
+async function sidikJariAktifkan() {
+  if (!pinAktif()) return { ok: false, pesan: "Buat PIN dulu. Sidik jari tidak bisa menggantikan PIN." };
+  if (!(await sidikJariPlatformAda()))
+    return { ok: false, pesan: "Sidik jari tidak tersedia di browser atau perangkat ini. PIN tetap jalan." };
+  sidikJariSibuk = true;
+  try {
+    const lama = sidikJariBaca();
+    const kred = await navigator.credentials.create({ publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      rp: { id: location.hostname, name: "Duan" },
+      user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "duan-perangkat-ini", displayName: "Duan di perangkat ini" },
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" },
+      attestation: "none",
+      timeout: 60000,
+      excludeCredentials: lama ? [{ type: "public-key", id: lama.idBytes }] : [],
+    }});
+    const resp = kred && kred.response;
+    if (!kred || !resp || typeof resp.getPublicKey !== "function" || typeof resp.getPublicKeyAlgorithm !== "function")
+      return { ok: false, pesan: "Browser ini tidak memberi kunci publik sidik jari, jadi tidak kuaktifkan. PIN tetap jalan." };
+    const alg = resp.getPublicKeyAlgorithm();
+    const pub = resp.getPublicKey();
+    if ((alg !== -7 && alg !== -257) || !pub)
+      return { ok: false, pesan: "Jenis kunci sidik jari ini belum didukung. PIN tetap jalan." };
+    localStorage.setItem(SIDIK_KUNCI, JSON.stringify({
+      v: 1, id: sjB64url(kred.rawId), pub: sjB64url(pub), alg,
+    }));
+    if (!sidikJariBaca()) { sidikJariHapus(); return { ok: false, pesan: "Kredensial sidik jari gagal disimpan. PIN tetap jalan." }; }
+    return { ok: true };
+  } catch {
+    return { ok: false, pesan: "Sidik jari tidak jadi diaktifkan (gagal atau dibatalkan). PIN tetap jalan." };
+  } finally { sidikJariSibuk = false; }
+}
+async function sidikJariBuka() {
+  if (sidikJariSibuk || pinMode !== "buka" || !pinAktif()) return false;
+  const kred = sidikJariBaca();
+  if (!kred || !sidikJariApiAda()) return false;
+  const btn = $("pinSidikBtn"), status = $("pinSidikStatus");
+  sidikJariSibuk = true;
+  if (btn) btn.disabled = true;
+  if (status) status.textContent = "Menunggu sidik jari…";
+  try {
+    const challenge = crypto.getRandomValues(new Uint8Array(32));
+    const assertion = await navigator.credentials.get({ publicKey: {
+      challenge,
+      rpId: location.hostname,
+      allowCredentials: [{ type: "public-key", id: kred.idBytes }],
+      userVerification: "required",
+      timeout: 60000,
+    }});
+    if (!(await sidikJariVerifikasi(kred, assertion, challenge))) throw new Error("tidak cocok");
+    try { localStorage.removeItem("duan:pinAttempts"); } catch {}
+    if (status) status.textContent = "";
+    pinBukaLayar();
+    return true;
+  } catch {
+    // Gagal/dibatalkan/mentok batas sistem: jatuh ke PIN tanpa
+    // jeda tambahan dan tanpa menambah hitungan gagal PIN.
+    if (status) status.textContent = "Sidik jari tidak cocok atau dibatalkan. Masukkan PIN saja.";
+    try { $("pinInput").focus(); } catch {}
+    return false;
+  } finally {
+    sidikJariSibuk = false;
+    if (btn) btn.disabled = false;
+  }
+}
+function sidikJariCobaOtomatis() {
+  const btn = $("pinSidikBtn");
+  if (!btn || btn.hidden) return;
+  setTimeout(async () => {
+    if (pinMode !== "buka" || !pinTerkunci || $("pinLock").hidden) return;
+    if (await sidikJariPlatformAda()) sidikJariBuka();
+  }, 400);
+}
+async function sidikJariSesudahPin(mode) {
+  if (mode === "sidik-mati-cek") {
+    sidikJariHapus();
+    segarkanPinBtn();
+    pinBukaLayar();
+    toast("sidik jari mati di perangkat ini");
+    return true;
+  }
+  if (mode === "sidik-aktif-cek") {
+    const hasil = await sidikJariAktifkan();
+    if (hasil.ok) {
+      segarkanPinBtn();
+      pinBukaLayar();
+      toast("sidik jari nyala di perangkat ini");
+    } else {
+      $("pinLockError").textContent = hasil.pesan;
+      $("pinInput").value = "";
+      $("pinInput").focus();
+    }
+    return true;
+  }
+  return false;
+}
+$("pinSidikBtn").addEventListener("click", () => { sidikJariBuka(); });
+$("sidikJariBtn").addEventListener("click", () => {
+  if (!pinAktif()) return;
+  $("settings").close();
+  if (sidikJariBaca()) {
+    pinMode = "sidik-mati-cek";
+    pinTampil("matikan sidik jari", "Masukkan PIN sekarang buat mematikan sidik jari di perangkat ini.", "Matikan sidik jari", true);
+  } else {
+    pinMode = "sidik-aktif-cek";
+    pinTampil("aktifkan sidik jari", "Masukkan PIN sekarang dulu. Sesudah itu perangkat ini akan meminta sidik jarimu.", "Lanjut", true);
+  }
+});
+/* SIDIK-JARI-SELESAI */
 function pinTampil(judul, catatan, tombol, bolehBatal) {
   $("pinLockTitle").textContent = judul;
   $("pinLockNote").textContent = catatan;
@@ -9389,11 +9660,12 @@ function pinTampil(judul, catatan, tombol, bolehBatal) {
   $("pinForgotBtn").hidden = bolehBatal;
   $("pinLockError").textContent = "";
   $("pinInput").value = "";
+  sidikJariSiapkanLayarKunci();
   $("pinLock").hidden = false;
   setTimeout(() => $("pinInput").focus(), 60);
 }
 function pinKunci() {
-  if (!pinAktif()) return;
+  if (!pinAktif() || sidikJariSibuk) return;
   pinMode = "buka"; pinTerkunci = true;
   // Pemutaran pesan suara + antreannya berhenti total saat
   // terkunci dan tidak lanjut sendiri sesudah kunci dibuka.
@@ -9427,6 +9699,7 @@ function pinKunci() {
   try { $("pengingatCadanganBar").classList.remove("show"); $("pengingatCadanganText").textContent = ""; } catch {}
   document.body.classList.add("terkunci");
   pinTampil("terkunci", "Masukkan PIN buat membuka chat di perangkat ini.", "Buka", false);
+  sidikJariCobaOtomatis();
 }
 function pinBukaLayar() {
   const tadinyaTerkunci = pinTerkunci;
@@ -9448,6 +9721,7 @@ function segarkanPinBtn() {
   $("pinOffBtn").hidden = !nyala;
   $("pinAutoBtn").hidden = !nyala;
   $("pinAutoBtn").textContent = "Kunci otomatis: " + pinAutoLabel(pinAutoMs()) + (pinAutoMs() === 0 ? "" : " di latar");
+  segarkanSidikJari();
 }
 async function pinSimpan(pin) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -9522,6 +9796,7 @@ $("pinSubmitBtn").addEventListener("click", async () => {
     return;
   }
   try { localStorage.removeItem("duan:pinAttempts"); } catch {}
+  if (await sidikJariSesudahPin(pinMode)) return;
   if (pinMode === "ganti-cek") {
     pinMode = "buat";
     pinTampil("buat PIN baru", "PIN 4-6 digit, cuma buat perangkat ini.", "Lanjut", true);
@@ -9529,6 +9804,7 @@ $("pinSubmitBtn").addEventListener("click", async () => {
     // durasi pilihan tetap tersimpan dan tampil lagi saat PIN
     // dinyalakan ulang, bisa diubah dari pengaturan (vonis Fulla)
     try { localStorage.removeItem("duan:pinLock"); localStorage.removeItem("duan:pinAttempts"); } catch {}
+    sidikJariHapus();
     segarkanPinBtn();
     pinBukaLayar();
     toast("kunci PIN mati");
@@ -9540,6 +9816,7 @@ $("pinInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("pin
 document.addEventListener("visibilitychange", () => {
   if (!pinAktif()) return;
   if (document.hidden) {
+    if (sidikJariSibuk) { document.body.classList.add("pratinjau-buram"); return; }
     pinSembunyiSejak = Date.now();
     document.body.classList.add("pratinjau-buram");
     // pilihan segera: kunci begitu ke latar, kecuali pemilih file
@@ -9547,6 +9824,7 @@ document.addEventListener("visibilitychange", () => {
     if (!pinTerkunci && pinAutoMs() === 0 && !pinPemilihFile) pinKunci();
   } else {
     document.body.classList.remove("pratinjau-buram");
+    if (sidikJariSibuk) { pinSembunyiSejak = 0; return; }
     pinPemilihFile = false;
     const batas = pinAutoMs();
     if (!pinTerkunci && batas > 0 && pinSembunyiSejak && Date.now() - pinSembunyiSejak > batas) pinKunci();
