@@ -1182,10 +1182,13 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <input type="file" id="customRingInput" accept="audio/*" class="sr" aria-label="Pilih file nada dering">
     <p class="note">Ketuk pilihan buat dengar contohnya sekalian memilih. Nada deringnya bersama, satu milih dua-duanya ikut. File nada sendiri cuma di perangkat ini.</p>
     <button class="btn" id="notifBtn">Aktifkan notifikasi dan nada dering</button>
+    <p class="note" id="pushStatus" role="status" aria-live="polite"></p>
+    <button class="btn ghost" id="periksaPushBtn">Periksa notifikasi</button>
+    <p class="note">Kadang alamat kirim notifikasi di perangkat ini kedaluwarsa atau berubah, jadi pesan baru tidak selalu bunyi. Saat Duan dibuka, difokuskan, kembali online, atau izin notifikasi berubah, alamat itu diperiksa dan didaftarkan ulang otomatis tanpa meminta izin lagi, selama izinnya memang sudah kamu berikan dan layar tidak terkunci PIN. Izin notifikasi yang mati, mode senyap/Jangan ganggu, pembatasan baterai, atau perangkat offline tetap bisa membuat notifikasi terlambat atau tidak bunyi, jadi status aktif berarti langganan terdaftar, bukan janji notifikasi pasti sampai. Bisu ruangan dan jam tenang tetap dihormati sesudah daftar ulang. Tanpa AI.</p>
     <button class="btn ghost" id="arsipBtn">Arsipkan ruangan ini di perangkat ini saja</button>
     <p class="note">Arsip cuma penanda di perangkat ini: pasangan tidak melihatnya, pesan tetap masuk, panggilan tetap berdering, pengingatmu tetap tampil, dan ruangan tidak keluar arsip sendiri saat pesan baru masuk; mengirim pesan dari ruangan ini mengeluarkannya dari arsip. Arsip tidak membisukan notifikasi; itu pengaturan bisu di bawah. Arsip tidak ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <button class="btn ghost" id="bisuBtn">Bisukan notifikasi ruangan ini di perangkat ini saja</button>
-    <p class="note">Pesan tetap masuk, tetapi ruangan ini tidak berbunyi atau bergetar selama dibisukan. Panggilan masuk tetap berdering, dan pengingat yang kamu buat sendiri tetap tampil. Pengaturan bisu cuma di perangkat ini, tidak terkirim ke pasangan atau server, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
+    <p class="note">Pesan tetap masuk, tetapi ruangan ini tidak berbunyi atau bergetar selama dibisukan. Panggilan masuk tetap berdering, dan pengingat yang kamu buat sendiri tetap tampil. Pengaturan bisu cuma di perangkat ini, tidak terkirim ke pasangan atau server, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus. Notifikasi push saat halaman tertutup ikut tampil senyap generik tanpa bunyi dan getar selama bisu nyala, dan daftar ulang langganan push tidak mengubah pengaturan bisu ini.</p>
     <label id="nadaLabel">Nada notifikasi ruangan ini</label>
     <div id="nadaList" role="radiogroup" aria-labelledby="nadaLabel" style="display:grid;gap:8px"></div>
     <p class="note">Pilihan ini hanya berlaku untuk ruangan ini di perangkat ini. Pasanganmu tidak mendengar pilihanmu dan tidak diberi tahu. "Tanpa bunyi" berarti notifikasi tetap tampil tanpa suara.</p>
@@ -1502,7 +1505,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 
 <dialog id="bisuDlg" aria-label="Bisukan notifikasi">
   <h2>bisukan notifikasi</h2>
-  <p class="note">Bisukan notifikasi ruangan ini di perangkat ini saja. Pesan tetap masuk, tetapi ruangan ini tidak berbunyi atau bergetar selama dibisukan. Panggilan masuk tetap berdering, dan pengingat yang kamu buat sendiri tetap tampil. Tidak terkirim ke pasangan atau server. Notifikasi push saat halaman tertutup belum ikut dibisukan.</p>
+  <p class="note">Bisukan notifikasi ruangan ini di perangkat ini saja. Pesan tetap masuk, tetapi ruangan ini tidak berbunyi atau bergetar selama dibisukan. Panggilan masuk tetap berdering, dan pengingat yang kamu buat sendiri tetap tampil. Tidak terkirim ke pasangan atau server. Notifikasi push saat halaman tertutup ikut tampil senyap generik tanpa bunyi dan getar selama bisu nyala; panggilan masuk tetap berdering.</p>
   <p class="note" id="bisuStatus">Sekarang tidak dibisukan.</p>
   <div class="stack" style="margin-top:14px">
     <button class="btn" data-bisu="3600000">1 jam</button>
@@ -5745,12 +5748,14 @@ function setBisu(pilihan) {
   if (until === null) return;
   try { localStorage.setItem(bisuKey(), JSON.stringify({ until })); } catch {}
   renderBisu();
+  if (typeof sinkronBisuSw === "function") sinkronBisuSw();
   toast("🔕 " + fmtBisu({ until }) +
     ". Pesan tetap masuk, tetapi ruangan ini tidak berbunyi atau bergetar selama dibisukan. Panggilan masuk tetap berdering.");
 }
 function clearBisu() {
   try { localStorage.removeItem(bisuKey()); } catch {}
   renderBisu();
+  if (typeof sinkronBisuSw === "function") sinkronBisuSw();
   toast("Notifikasi ruangan ini dinyalakan lagi di perangkat ini.");
 }
 $("bisuOff").addEventListener("click", clearBisu);
@@ -8638,32 +8643,316 @@ $("menuInstall").addEventListener("click", async () => {
   }
 });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-$("menuSettings").addEventListener("click", () => { $("menuDlg").close(); renderJadwal(); segarkanNamaPanggilan(); renderPenyimpananLokal(); renderAntreUnggah(); renderNadaList(); renderBalasCepat(); $("settings").showModal(); });
-async function enablePush() {
-  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
-    toast("browser ini tidak mendukung notifikasi push"); return false;
-  }
-  const perm = await Notification.requestPermission();
-  if (perm !== "granted") { toast("notifikasi tidak diizinkan browser"); return false; }
+$("menuSettings").addEventListener("click", () => { $("menuDlg").close(); renderJadwal(); segarkanNamaPanggilan(); renderPenyimpananLokal(); renderAntreUnggah(); renderNadaList(); renderBalasCepat(); renderPushStatus(); $("settings").showModal(); sembuhkanPush({ paksa: true, sumber: "pengaturan" }); });
+/* Push sembuh sendiri (Odin+Saga 29 Des 06.01): langganan
+   kedaluwarsa/berubah didaftarkan ulang otomatis tanpa prompt
+   izin baru. Cek hanya saat dibuka, difokuskan (dibatasi
+   frekuensinya, tanpa polling), kembali online sesudah gagal,
+   izin berubah, Pengaturan dibuka, atau tombol Periksa
+   ditekan; service worker menangani pushsubscriptionchange.
+   Daftar ulang hanya bila izin sudah diberikan: belum izin
+   tidak pernah diminta diam-diam, ditolak tidak ditembus.
+   Selama PIN terkunci pendaftaran ditunda sampai kunci dibuka
+   dan status tidak tampil di layar kunci. Bisu ruangan dan
+   jam tenang tidak disentuh daftar ulang. Server hanya
+   menerima langganan perangkat ini, tanpa isi pesan. Tanpa AI. */
+/* push-sembuh-mulai */
+const PUSH_CEK_JEDA_MS = 15 * 60 * 1000;
+const PUSH_PASTI_ULANG_MS = 24 * 3600 * 1000;
+function pushPerluCek(terakhir, now, paksa) {
+  if (paksa) return true;
+  if (!terakhir || now < terakhir) return true;
+  return now - terakhir >= PUSH_CEK_JEDA_MS;
+}
+function pushPerluDaftarUlang(o) {
+  if (!o || o.izin !== "granted") return false;
+  if (!o.endpoint) return true;
+  if (o.kedaluwarsa && o.kedaluwarsa <= o.now) return true;
+  return o.endpoint !== o.tercatat;
+}
+function pushJedaGagalMs(berturut) {
+  const n = Math.max(1, Math.min(7, Math.trunc(Number(berturut) || 1)));
+  return Math.min(60000 * 2 ** (n - 1), 3600000);
+}
+function statusPush(o) {
+  if (!o.dukung)
+    return { kode: "tidak-didukung", label: "Tidak didukung di browser/perangkat ini" };
+  if (o.izin === "denied")
+    return { kode: "ditolak", label: "Ditolak di browser/perangkat" };
+  if (o.memperbarui)
+    return { kode: "memperbarui", label: "Memperbarui langganan" };
+  if (o.izin === "granted" && o.endpoint && o.endpoint === o.tercatat && !o.gagal)
+    return { kode: "aktif", label: "Notifikasi push aktif di perangkat ini" };
+  if (o.izin === "granted" && o.gagal)
+    return { kode: "gagal", label: "Gagal mendaftar ulang — coba lagi" };
+  if (o.izin === "granted")
+    return { kode: "perlu", label: "Perlu didaftarkan ulang" };
+  return { kode: "belum-izin", label: "Belum diizinkan" };
+}
+function bisuPushAktif(bisu, now) {
+  if (!bisu || typeof bisu !== "object") return false;
+  return bisu.until === "selalu" ||
+    (typeof bisu.until === "number" && bisu.until > now);
+}
+/* push-sembuh-selesai */
+let pushMemperbarui = false, pushCekTerakhir = 0, pushJanji = null;
+let pushTertunda = false, pushEndpointLokal = null, pushKunciCache = "";
+const pushCatatanKey = () => "duan:push:" + roomId;
+function pushDukung() {
+  return "serviceWorker" in navigator && "PushManager" in window &&
+    "Notification" in window;
+}
+function pushPinTerkunci() {
+  try { return !!pinTerkunci; } catch { return false; }
+}
+function loadPushCatatan() {
+  try {
+    const v = JSON.parse(localStorage.getItem(pushCatatanKey()) || "null");
+    if (v && typeof v === "object") return v;
+  } catch {}
+  return {};
+}
+function simpanPushCatatan(v) {
+  try { localStorage.setItem(pushCatatanKey(), JSON.stringify(v)); } catch {}
+}
+function tulisKvHalaman(kunci, nilai) {
+  try {
+    const req = indexedDB.open("duan-sw", 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains("kv"))
+        req.result.createObjectStore("kv");
+    };
+    req.onsuccess = () => {
+      try { req.result.transaction("kv", "readwrite").objectStore("kv")
+        .put(nilai, kunci); } catch {}
+    };
+  } catch {}
+}
+function bacaKvHalaman(kunci) {
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open("duan-sw", 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains("kv"))
+          req.result.createObjectStore("kv");
+      };
+      req.onsuccess = () => {
+        const get = req.result.transaction("kv").objectStore("kv").get(kunci);
+        get.onsuccess = () => resolve(get.result || null);
+        get.onerror = () => resolve(null);
+      };
+      req.onerror = () => resolve(null);
+    } catch { resolve(null); }
+  });
+}
+function sinkronBisuSw() {
+  if (!roomId || typeof loadBisu !== "function") return;
+  tulisKvHalaman("bisuRuangan", loadBisu());
+}
+function sinkronPinSw() {
+  let nyala = false;
+  try { nyala = pinAktif() && !!pinTerkunci; } catch {}
+  tulisKvHalaman("pinTerkunci", nyala);
+}
+const PUSH_SEBAB = {
+  "server-tanpa-kunci": "Server belum mengaktifkan push (kunci VAPID belum diatur pemilik deploy), jadi langganan belum bisa dibuat.",
+  luring: "Perangkat sedang offline; pendaftaran dicoba lagi saat online.",
+  batas: "Server membatasi pendaftaran berulang; coba lagi nanti.",
+  "ditolak-server": "Server menolak langganan ini; coba lagi nanti.",
+  umum: "Pendaftaran belum berhasil; coba lagi nanti.",
+};
+function renderPushStatus() {
+  const el = document.getElementById("pushStatus");
+  if (!el) return;
+  if (pushPinTerkunci()) { el.textContent = ""; return; }
+  const catatan = roomId ? loadPushCatatan() : {};
+  const st = statusPush({
+    dukung: pushDukung(),
+    izin: "Notification" in window ? Notification.permission : "default",
+    memperbarui: pushMemperbarui,
+    endpoint: pushEndpointLokal || catatan.endpoint || null,
+    tercatat: catatan.endpoint || null,
+    gagal: !!catatan.gagalPada,
+  });
+  let teks = "Notifikasi push: " + st.label + ".";
+  if (st.kode === "aktif" && catatan.terakhirPasti)
+    teks += " Terakhir dipastikan " + new Date(catatan.terakhirPasti)
+      .toLocaleString("id-ID", { day: "numeric", month: "long",
+        hour: "2-digit", minute: "2-digit" }) + ".";
+  if (st.kode === "ditolak")
+    teks += " Buka pengaturan browser/sistem buat mengizinkan lagi; tombol di aplikasi tidak bisa menembusnya.";
+  if (st.kode === "tidak-didukung")
+    teks += " Di sebagian HP, Duan harus dipasang sebagai aplikasi dulu dari menu browser.";
+  if (st.kode === "gagal" && catatan.sebab && PUSH_SEBAB[catatan.sebab])
+    teks += " " + PUSH_SEBAB[catatan.sebab];
+  el.textContent = teks;
+}
+async function ambilKunciPush() {
+  if (pushKunciCache) return pushKunciCache;
+  const res = await fetch("/api/push-key");
+  const data = res.ok ? await res.json().catch(() => ({})) : {};
+  const kunci = typeof data.publicKey === "string" ? data.publicKey : "";
+  let bytes = null;
+  try {
+    bytes = Uint8Array.from(atob(kunci.replace(/-/g, "+").replace(/_/g, "/")),
+      (c) => c.charCodeAt(0));
+  } catch {}
+  if (!bytes || bytes.length !== 65 || bytes[0] !== 4) return "";
+  pushKunciCache = kunci;
+  tulisKvHalaman("pushKunci", kunci);
+  return kunci;
+}
+async function sembuhkanPushInti(opts) {
+  const now = Date.now();
+  pushMemperbarui = true; pushCekTerakhir = now; renderPushStatus();
   try {
     const reg = await navigator.serviceWorker.register("sw.js");
     await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();
+    if (sub && sub.expirationTime && sub.expirationTime <= now) {
+      await sub.unsubscribe().catch(() => {});
+      sub = null;
+    }
+    const catatan = loadPushCatatan();
+    if (sub) {
+      pushEndpointLokal = sub.endpoint;
+      const perluPostAwal = opts.manual || catatan.gagalPada ||
+        pushPerluDaftarUlang({ izin: "granted", endpoint: sub.endpoint,
+          tercatat: catatan.endpoint || null,
+          kedaluwarsa: sub.expirationTime || 0, now }) ||
+        !catatan.terakhirPasti ||
+        now - catatan.terakhirPasti >= PUSH_PASTI_ULANG_MS;
+      if (!perluPostAwal) { pushTertunda = false; return true; }
+    }
+    const kunci = await ambilKunciPush();
+    if (!kunci) throw Object.assign(new Error("tanpa kunci"),
+      { sebab: "server-tanpa-kunci" });
+    const kunciBytes = Uint8Array.from(
+      atob(kunci.replace(/-/g, "+").replace(/_/g, "/")),
+      (c) => c.charCodeAt(0));
+    if (sub && sub.options && sub.options.applicationServerKey) {
+      // Kunci aplikasi server berputar: langganan lama tidak
+      // akan pernah terkirim, buat ulang dengan kunci kini.
+      const lama = new Uint8Array(sub.options.applicationServerKey);
+      if (lama.length !== kunciBytes.length ||
+          lama.some((b, i) => b !== kunciBytes[i])) {
+        await sub.unsubscribe().catch(() => {});
+        sub = null;
+      }
+    }
     if (!sub) {
       sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: Uint8Array.from(
-          atob(VAPID_PUBLIC.replace(/-/g,"+").replace(/_/g,"/")), (c) => c.charCodeAt(0)),
+        userVisibleOnly: true, applicationServerKey: kunciBytes,
       });
+    }
+    pushEndpointLokal = sub.endpoint;
+    if (!opts.manual && sub.endpoint !== catatan.endpoint) {
+      // service worker mungkin sudah mendaftarkan endpoint ini
+      // saat halaman tertutup; adopsi catatannya, jangan dobel
+      const sw = await bacaKvHalaman("pushSembuh");
+      if (sw && sw.endpoint === sub.endpoint && sw.roomId === roomId &&
+          typeof sw.pada === "number") {
+        simpanPushCatatan({ endpoint: sub.endpoint, terakhirPasti: sw.pada });
+        pushTertunda = false;
+        return true;
+      }
     }
     const res = await fetch("/api/room/" + roomId + "/push", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ clientId, role: myRole, subscription: sub.toJSON() }),
     });
-    if (!res.ok) throw new Error("daftar gagal");
+    if (!res.ok) throw Object.assign(new Error("daftar " + res.status),
+      { sebab: res.status === 429 ? "batas" : "ditolak-server" });
+    simpanPushCatatan({ endpoint: sub.endpoint, terakhirPasti: Date.now() });
+    tulisKvHalaman("pushSembuh",
+      { endpoint: sub.endpoint, pada: Date.now(), roomId });
+    tulisKvHalaman("pushPerluSembuh", false);
+    pushTertunda = false;
     return true;
-  } catch { toast("notifikasi gagal diaktifkan, coba lagi ya"); return false; }
+  } catch (e) {
+    const catatan = loadPushCatatan();
+    const berturut = (Number(catatan.gagalBerturut) || 0) + 1;
+    simpanPushCatatan({ ...catatan, gagalPada: Date.now(),
+      gagalBerturut: berturut,
+      sebab: (e && e.sebab) || (navigator.onLine ? "umum" : "luring") });
+    pushTertunda = true;
+    return false;
+  } finally {
+    pushMemperbarui = false; renderPushStatus();
+  }
 }
+function sembuhkanPush(opts = {}) {
+  if (!roomId) return Promise.resolve(false);
+  if (!pushDukung() || Notification.permission !== "granted") {
+    renderPushStatus();
+    return Promise.resolve(false);
+  }
+  if (pushPinTerkunci()) { pushTertunda = true; return Promise.resolve(false); }
+  if (!pushPerluCek(pushCekTerakhir, Date.now(), !!opts.paksa))
+    return Promise.resolve(false);
+  const catatan = loadPushCatatan();
+  if (catatan.gagalPada && !opts.manual && catatan.sebab !== "luring" &&
+      Date.now() < catatan.gagalPada + pushJedaGagalMs(catatan.gagalBerturut)) {
+    renderPushStatus();
+    return Promise.resolve(false);
+  }
+  if (pushJanji) return pushJanji;
+  const jalan = () => sembuhkanPushInti(opts);
+  pushJanji = (navigator.locks && navigator.locks.request
+    ? navigator.locks.request("duan-push-sembuh", jalan)
+    : jalan()).catch(() => false).finally(() => { pushJanji = null; });
+  return pushJanji;
+}
+async function enablePush() {
+  if (!pushDukung()) {
+    toast("browser ini tidak mendukung notifikasi push");
+    renderPushStatus();
+    return false;
+  }
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") {
+    toast("notifikasi tidak diizinkan browser");
+    renderPushStatus();
+    return false;
+  }
+  const ok = await sembuhkanPush({ paksa: true, manual: true });
+  if (!ok) toast("notifikasi gagal diaktifkan, coba lagi ya");
+  return ok;
+}
+window.addEventListener("focus", () => sembuhkanPush({}));
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) sembuhkanPush({});
+});
+window.addEventListener("online", () => {
+  if (pushTertunda) sembuhkanPush({ paksa: true, sumber: "online" });
+});
+if (navigator.permissions && navigator.permissions.query)
+  navigator.permissions.query({ name: "notifications" }).then((p) => {
+    p.onchange = () => { renderPushStatus(); sembuhkanPush({ paksa: true }); };
+  }).catch(() => {});
+window.addEventListener("storage", (e) => {
+  if (roomId && e.key === pushCatatanKey()) renderPushStatus();
+  if (roomId && typeof bisuKey === "function" && e.key === bisuKey())
+    sinkronBisuSw();
+});
+if ("serviceWorker" in navigator)
+  navigator.serviceWorker.addEventListener("message", (e) => {
+    if (!e.data) return;
+    if (e.data.type === "push-sembuh") renderPushStatus();
+    if (e.data.type === "push-perlu-sembuh")
+      sembuhkanPush({ paksa: true, sumber: "service-worker" });
+  });
+$("periksaPushBtn").addEventListener("click", async () => {
+  unlockAudio();
+  if (!pushDukung() || Notification.permission === "default") {
+    if (await enablePush())
+      toast("notifikasi aktif, panggilan bakal berdering walau halaman tertutup");
+    return;
+  }
+  const ok = await sembuhkanPush({ paksa: true, manual: true });
+  toast(ok ? "langganan notifikasi dipastikan aktif di perangkat ini"
+    : "langganan notifikasi belum berhasil, statusnya ada di Pengaturan");
+});
 $("menuNotifTest").addEventListener("click", async () => {
   $("menuDlg").close();
   if (!(await enablePush())) return;
@@ -11501,6 +11790,8 @@ function pinKunci() {
   // Label antre unggah ikut digenerikkan saat terkunci: tidak
   // ada nama berkas/durasi tampil di bawah layar kunci.
   try { if (typeof renderAntreUnggah === "function") renderAntreUnggah(); } catch {}
+  try { $("pushStatus").textContent = ""; } catch {}
+  if (typeof sinkronPinSw === "function") sinkronPinSw();
   document.body.classList.add("terkunci");
   pinTampil("terkunci", "Masukkan PIN buat membuka chat di perangkat ini.", "Buka", false);
   sidikJariCobaOtomatis();
@@ -11518,6 +11809,9 @@ function pinBukaLayar() {
   if (typeof renderPengingatCadangan === "function") renderPengingatCadangan();
   if (typeof renderBalasCepat === "function") renderBalasCepat();
   if (typeof renderAntreUnggah === "function") renderAntreUnggah();
+  if (typeof sinkronPinSw === "function") sinkronPinSw();
+  if (tadinyaTerkunci && typeof sembuhkanPush === "function")
+    sembuhkanPush({ paksa: true, sumber: "pin-dibuka" });
 }
 function segarkanPinBtn() {
   const nyala = pinAktif();
@@ -11526,6 +11820,7 @@ function segarkanPinBtn() {
   $("pinOffBtn").hidden = !nyala;
   $("pinAutoBtn").hidden = !nyala;
   $("pinAutoBtn").textContent = "Kunci otomatis: " + pinAutoLabel(pinAutoMs()) + (pinAutoMs() === 0 ? "" : " di latar");
+  if (typeof sinkronPinSw === "function") sinkronPinSw();
   segarkanSidikJari();
 }
 async function pinSimpan(pin) {
@@ -11678,7 +11973,10 @@ renderPengingatCadangan();
   autogrow();
   loadShared();
   syncCallLog();
-  if ("Notification" in window && Notification.permission === "granted") enablePush();
+  sinkronBisuSw(); sinkronPinSw();
+  if ("Notification" in window && Notification.permission === "granted")
+    sembuhkanPush({ paksa: true, sumber: "buka" });
+  else renderPushStatus();
 // sesi buat balas cepat dari notifikasi (service worker baca IndexedDB ini)
 function simpanSesiSw() {
   try {

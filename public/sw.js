@@ -30,12 +30,20 @@ function jamTenangAktifSw(cfg, now) {
 // Hanya true yang menyembunyikan; hilang/rusak = mati, sama
 // seperti halaman, karena hilang tidak bisa dibedakan dari
 // belum pernah menyalakan (bawaannya mati). Panggilan tidak
-// pernah digenerikkan.
-function teksPushSw(data, sembunyi, blokir) {
+// pernah digenerikkan. PIN terkunci, bisu ruangan, dan
+// preferensi yang gagal dibaca juga menggenerikkan pesan:
+// yang aman senyap generik, bukan berbunyi membocorkan isi.
+function teksPushSw(data, sembunyi, blokir, pin, bisu, gagalBaca) {
   if (blokir === true) return { title: "Duan", body: "Ada pesan baru buatmu" };
   if (data && data.call) return { title: data.title, body: data.body };
-  if (sembunyi === true) return { title: "Duan", body: "Ada pesan baru buatmu" };
+  if (sembunyi === true || pin === true || bisu === true || gagalBaca === true)
+    return { title: "Duan", body: "Ada pesan baru buatmu" };
   return { title: data.title, body: data.body };
+}
+function bisuPushAktifSw(bisu, now) {
+  if (!bisu || typeof bisu !== "object") return false;
+  return bisu.until === "selalu" ||
+    (typeof bisu.until === "number" && bisu.until > now);
 }
 /* sembunyi-notif-sw-selesai */
 // Notifikasi push Duan: pesan baru dan panggilan masuk saat halaman tertutup.
@@ -47,22 +55,29 @@ self.addEventListener("push", (event) => {
   try { data = { ...data, ...event.data.json() }; } catch {}
   event.waitUntil((async () => {
     let tenang = false, sembunyi = false, blokir = false;
-    try { blokir = await bacaKvSw("blokirPasangan"); } catch {}
+    let pin = false, bisu = false, gagalBaca = false;
+    try { blokir = await bacaKvSw("blokirPasangan"); } catch { gagalBaca = true; }
     if (!data.call) {
-      try { tenang = jamTenangAktifSw(await bacaKvSw("jamTenang"), Date.now()); } catch {}
-      try { sembunyi = await bacaKvSw("sembunyiIsiNotifikasi"); } catch {}
+      try { tenang = jamTenangAktifSw(await bacaKvSw("jamTenang"), Date.now()); }
+      catch { gagalBaca = true; }
+      try { sembunyi = await bacaKvSw("sembunyiIsiNotifikasi"); }
+      catch { gagalBaca = true; }
+      try { pin = await bacaKvSw("pinTerkunci"); } catch { gagalBaca = true; }
+      try { bisu = bisuPushAktifSw(await bacaKvSw("bisuRuangan"), Date.now()); }
+      catch { gagalBaca = true; }
     }
-    const teks = teksPushSw(data, sembunyi, blokir);
+    const teks = teksPushSw(data, sembunyi, blokir, pin, bisu, gagalBaca);
+    const diam = !data.call && (tenang || bisu || gagalBaca);
     await self.registration.showNotification(teks.title, {
       body: teks.body,
       icon: "icon-192.png",
       badge: "icon-192.png",
       tag: data.call ? "duan-call" : "duan-chat-" + Date.now(),
-      renotify: !tenang && blokir !== true,
-      silent: tenang || blokir === true,
+      renotify: !diam && blokir !== true,
+      silent: diam || blokir === true,
       requireInteraction: !!data.call && blokir !== true,
-      vibrate: blokir === true ? undefined : data.call ? [600, 200, 600, 200, 600, 200, 600] : tenang ? undefined : [250, 100, 250],
-      actions: blokir === true ? []
+      vibrate: blokir === true ? undefined : data.call ? [600, 200, 600, 200, 600, 200, 600] : diam ? undefined : [250, 100, 250],
+      actions: blokir === true || (pin === true && !data.call) ? []
         : data.call
         ? [{ action: "jawab", title: "Jawab" }, { action: "tolak", title: "Tolak" }]
         : [{ action: "balas", title: "Balas" }, { action: "cepat-love", title: "❤️" },
@@ -133,7 +148,10 @@ function bytesB64url(bytes) {
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 function bacaKvSw(kunci) {
-  return new Promise((resolve) => {
+  // Gagal baca ditolak (reject), beda dari kunci belum ada yang
+  // hasilnya null: pemanggil push memilih senyap generik saat
+  // preferensi tidak terbaca, bukan menganggapnya mati.
+  return new Promise((resolve, reject) => {
     const req = indexedDB.open("duan-sw", 1);
     req.onupgradeneeded = () => {
       if (!req.result.objectStoreNames.contains("kv")) req.result.createObjectStore("kv");
@@ -141,12 +159,61 @@ function bacaKvSw(kunci) {
     req.onsuccess = () => {
       const get = req.result.transaction("kv").objectStore("kv").get(kunci);
       get.onsuccess = () => resolve(get.result || null);
-      get.onerror = () => resolve(null);
+      get.onerror = () => reject(get.error || new Error("baca kv gagal"));
     };
-    req.onerror = () => resolve(null);
+    req.onerror = () => reject(req.error || new Error("buka kv gagal"));
   });
 }
-function bacaSesiSw() { return bacaKvSw("sesi"); }
+function tulisKvSw(kunci, nilai) {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open("duan-sw", 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains("kv")) req.result.createObjectStore("kv");
+    };
+    req.onsuccess = () => {
+      const tx = req.result.transaction("kv", "readwrite");
+      tx.objectStore("kv").put(nilai, kunci);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error("tulis kv gagal"));
+    };
+    req.onerror = () => reject(req.error || new Error("buka kv gagal"));
+  });
+}
+function bacaSesiSw() { return bacaKvSw("sesi").catch(() => null); }
+async function ambilTokenSw(sesi) {
+  let token = sesi.sessionToken || "";
+  if (token && (sesi.sessionExp || 0) >= Date.now() + 60000) return token;
+  token = "";
+  // sesi kedaluwarsa: challenge nonce sekali pakai, tanda tangan Ed25519
+  try {
+    const penanda = await DuanAuth.buatPenanda(b64urlBytes(sesi.key), sesi.roomId);
+    for (let coba = 0; coba < 2 && !token; coba++) {
+      const rc = await fetch("/api/room/" + sesi.roomId + "/auth/challenge", { method: "POST" });
+      const ch = await rc.json().catch(() => ({}));
+      if (!rc.ok) break;
+      const pesan = ch.mode === "enroll"
+        ? "duan/enroll/v1\n" + sesi.roomId + "\n" + ch.sessionId + "\n" + ch.nonce + "\n" + penanda.pubB64u
+        : "duan/join/v1\n" + sesi.roomId + "\n" + ch.sessionId + "\n" + ch.nonce;
+      const body = { nonce: ch.nonce, sessionId: ch.sessionId,
+        sig: await penanda.sign(new TextEncoder().encode(pesan)) };
+      if (ch.mode === "enroll") {
+        body.pub = penanda.pubB64u;
+        const gabung = new Uint8Array([...b64urlBytes(sesi.key),
+          ...new TextEncoder().encode(sesi.roomId)]);
+        const h = await crypto.subtle.digest("SHA-256", gabung);
+        body.proof = [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      }
+      const rv = await fetch("/api/room/" + sesi.roomId + "/auth/verify", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const hasil = await rv.json().catch(() => ({}));
+      if (rv.ok && hasil.sessionToken) token = hasil.sessionToken;
+      else if (hasil.code !== "sudah-enroll" && hasil.code !== "belum-enroll") break;
+    }
+  } catch {}
+  return token;
+}
 async function kirimBalasCepat(teks) {
   const sesi = await bacaSesiSw();
   if (!sesi) return;
@@ -159,37 +226,7 @@ async function kirimBalasCepat(teks) {
       { kind: "chat", id, from: sesi.clientId, name: sesi.name, text: teks, ts }))));
   const out = new Uint8Array(12 + ct.length);
   out.set(iv); out.set(ct, 12);
-  let token = sesi.sessionToken || "";
-  if (!token || (sesi.sessionExp || 0) < Date.now() + 60000) {
-    // sesi kedaluwarsa: challenge nonce sekali pakai, tanda tangan Ed25519
-    try {
-      const penanda = await DuanAuth.buatPenanda(b64urlBytes(sesi.key), sesi.roomId);
-      for (let coba = 0; coba < 2 && !token; coba++) {
-        const rc = await fetch("/api/room/" + sesi.roomId + "/auth/challenge", { method: "POST" });
-        const ch = await rc.json().catch(() => ({}));
-        if (!rc.ok) break;
-        const pesan = ch.mode === "enroll"
-          ? "duan/enroll/v1\n" + sesi.roomId + "\n" + ch.sessionId + "\n" + ch.nonce + "\n" + penanda.pubB64u
-          : "duan/join/v1\n" + sesi.roomId + "\n" + ch.sessionId + "\n" + ch.nonce;
-        const body = { nonce: ch.nonce, sessionId: ch.sessionId,
-          sig: await penanda.sign(new TextEncoder().encode(pesan)) };
-        if (ch.mode === "enroll") {
-          body.pub = penanda.pubB64u;
-          const gabung = new Uint8Array([...b64urlBytes(sesi.key),
-            ...new TextEncoder().encode(sesi.roomId)]);
-          const h = await crypto.subtle.digest("SHA-256", gabung);
-          body.proof = [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
-        }
-        const rv = await fetch("/api/room/" + sesi.roomId + "/auth/verify", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        });
-        const hasil = await rv.json().catch(() => ({}));
-        if (rv.ok && hasil.sessionToken) token = hasil.sessionToken;
-        else if (hasil.code !== "sudah-enroll" && hasil.code !== "belum-enroll") break;
-      }
-    } catch {}
-  }
+  const token = await ambilTokenSw(sesi);
   if (!token) return;
   await fetch("/api/room/" + sesi.roomId + "/msg", {
     method: "POST",
@@ -198,3 +235,69 @@ async function kirimBalasCepat(teks) {
       fromName: sesi.name, hint: "teks", data: bytesB64url(out) }),
   });
 }
+
+// Langganan push kedaluwarsa/berubah (Magni): daftar ulang
+// sekali memakai kunci aplikasi yang sama, tanpa membuka
+// halaman dan tanpa meminta izin baru. Izin dicabut, jaringan
+// mati, atau server menolak = penanda tertunda ditulis dan
+// halaman menyelaraskan statusnya jujur saat dibuka; langganan
+// lama di server hanya terganti sesudah yang baru diterima.
+// Selama PIN terkunci pendaftaran ditunda sampai kunci dibuka.
+// Bisu ruangan/jam tenang tidak disentuh. Tanpa AI.
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.waitUntil((async () => {
+    const kabari = async (type) => {
+      try {
+        const wins = await clients.matchAll({ type: "window", includeUncontrolled: true });
+        for (const win of wins) win.postMessage({ type });
+      } catch {}
+    };
+    try {
+      const pin = await bacaKvSw("pinTerkunci").catch(() => null);
+      if (pin === true) {
+        await tulisKvSw("pushPerluSembuh", true).catch(() => {});
+        return;
+      }
+      const sesi = await bacaSesiSw();
+      if (!sesi || !sesi.roomId || !sesi.clientId)
+        throw new Error("sesi belum ada");
+      let sub = event.newSubscription || null;
+      if (!sub) {
+        let kunci = event.oldSubscription && event.oldSubscription.options
+          ? event.oldSubscription.options.applicationServerKey : null;
+        if (!kunci) {
+          const tersimpan = await bacaKvSw("pushKunci").catch(() => null);
+          if (typeof tersimpan === "string" && tersimpan)
+            kunci = b64urlBytes(tersimpan);
+        }
+        if (!kunci) {
+          const res = await fetch("/api/push-key");
+          const data = res.ok ? await res.json().catch(() => ({})) : {};
+          if (typeof data.publicKey === "string" && data.publicKey)
+            kunci = b64urlBytes(data.publicKey);
+        }
+        if (!kunci) throw new Error("kunci push tidak ada");
+        sub = await self.registration.pushManager.subscribe({
+          userVisibleOnly: true, applicationServerKey: kunci,
+        });
+      }
+      const token = await ambilTokenSw(sesi);
+      if (!token) throw new Error("sesi tidak terbukti");
+      const res = await fetch("/api/room/" + sesi.roomId + "/push", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-session": token },
+        body: JSON.stringify({ clientId: sesi.clientId, role: sesi.role,
+          subscription: sub.toJSON() }),
+      });
+      if (!res.ok) throw new Error("server menolak " + res.status);
+      await tulisKvSw("pushSembuh",
+        { endpoint: sub.endpoint, pada: Date.now(), roomId: sesi.roomId });
+      await tulisKvSw("pushPerluSembuh", false);
+      await kabari("push-sembuh");
+    } catch {
+      await tulisKvSw("pushPerluSembuh", true).catch(() => {});
+      await tulisKvSw("pushGagalPada", Date.now()).catch(() => {});
+      await kabari("push-perlu-sembuh");
+    }
+  })());
+});

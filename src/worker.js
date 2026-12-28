@@ -27,6 +27,10 @@ async function vapidJwt(endpoint, env) {
   return header + "." + payload + "." + b64u(sig);
 }
 async function sendPush(sub, payloadObj, env) {
+  // Tanpa kunci VAPID atau langganan rusak: bukan kedaluwarsa,
+  // jangan sampai baris langganan ikut terhapus karenanya.
+  if (!vapidPublic(env) || !env.VAPID_PRIVATE || !sub || !sub.endpoint ||
+      !sub.keys || !sub.keys.p256dh || !sub.keys.auth) return 0;
   const uaPublic = fromB64u(sub.keys.p256dh);
   const authSecret = fromB64u(sub.keys.auth);
   const eph = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
@@ -54,7 +58,7 @@ async function sendPush(sub, payloadObj, env) {
       "Content-Encoding": "aes128gcm",
       "TTL": payloadObj.call ? "45" : "86400",
       "Urgency": payloadObj.call ? "high" : "normal",
-      "Authorization": "vapid t=" + jwt + ", k=" + VAPID_PUBLIC,
+      "Authorization": "vapid t=" + jwt + ", k=" + vapidPublic(env),
     },
     body,
   });
@@ -331,6 +335,12 @@ export default {
     if (url.pathname === "/api/health") {
       return Response.json({ ok: true, service: "duan" });
     }
+    if (url.pathname === "/api/push-key" && request.method === "GET") {
+      // Kunci publik VAPID memang publik: halaman dan service
+      // worker membutuhkannya buat berlangganan/daftar ulang.
+      // Kosong = pemilik deploy belum mengaktifkan push.
+      return Response.json({ publicKey: vapidPublic(env) });
+    }
     return env.ASSETS.fetch(request);
   },
 };
@@ -364,16 +374,54 @@ export class ChatRoom {
     );
   }
 
+  // Langganan push per perangkat (Thor/Kvasir): baris lama
+  // ditambah cap waktu tanpa menghapus apa pun; cap kosong
+  // diisi sekarang supaya langganan lama tidak langsung
+  // tersapu. Sapu hanya yang lama tidak dipastikan dan lama
+  // tidak berhasil dipakai; ruangan/riwayat tidak disentuh.
+  siapkanPush() {
+    if (this.pushSiap) return;
+    this.pushSiap = true;
+    for (const kolom of ["role TEXT", "diubah INTEGER",
+        "terakhir_berhasil INTEGER", "ganti_n INTEGER", "ganti_jendela INTEGER"])
+      try { this.sql.exec("ALTER TABLE push_subs ADD COLUMN " + kolom); } catch {}
+    try {
+      this.sql.exec("UPDATE push_subs SET diubah = ? WHERE diubah IS NULL",
+        Date.now());
+    } catch {}
+  }
+  sapuPush(now = Date.now()) {
+    this.siapkanPush();
+    const batas = now - 180 * 24 * 3600 * 1000;
+    try {
+      this.sql.exec(
+        "DELETE FROM push_subs WHERE diubah < ? AND " +
+        "(terakhir_berhasil IS NULL OR terakhir_berhasil < ?)", batas, batas);
+    } catch {}
+  }
+  async kirimPushBaris(row, payload) {
+    let sub = null;
+    try { sub = JSON.parse(row.sub); } catch {}
+    let status = 0;
+    try { status = await sendPush(sub, payload, this.env); } catch { status = 0; }
+    if (status === 404 || status === 410) {
+      // Hanya perangkat itu yang dibersihkan; perangkat lain
+      // dalam ruangan yang sama tetap aktif.
+      this.sql.exec("DELETE FROM push_subs WHERE client_id = ?", row.client_id);
+    } else if (status >= 200 && status < 300) {
+      try {
+        this.sql.exec(
+          "UPDATE push_subs SET terakhir_berhasil = ? WHERE client_id = ?",
+          Date.now(), row.client_id);
+      } catch {}
+    }
+    return status;
+  }
   async notifyOthers(fromClient, payload, fromRole) {
-    try { this.sql.exec("ALTER TABLE push_subs ADD COLUMN role TEXT"); } catch {}
+    this.sapuPush();
     const rows = this.sql.exec("SELECT client_id, sub, role FROM push_subs").toArray()
       .filter((row) => row.client_id !== fromClient && !(fromRole && row.role === fromRole));
-    await Promise.allSettled(rows.map(async (row) => {
-      const status = await sendPush(JSON.parse(row.sub), payload, this.env);
-      if (status === 404 || status === 410) {
-        this.sql.exec("DELETE FROM push_subs WHERE client_id = ?", row.client_id);
-      }
-    }));
+    await Promise.allSettled(rows.map((row) => this.kirimPushBaris(row, payload)));
   }
 
   enrollDeadline() {
@@ -536,31 +584,92 @@ export class ChatRoom {
     if (request && request.method === "POST" && pathname.endsWith("/push-test")) {
       let body; try { body = await request.json(); } catch { body = {}; }
       const role = ["aku", "pasangan"].includes(body && body.role) ? body.role : null;
-      try { this.sql.exec("ALTER TABLE push_subs ADD COLUMN role TEXT"); } catch {}
+      this.sapuPush();
       const rows = this.sql.exec("SELECT client_id, sub, role FROM push_subs").toArray()
         .filter((row) => !role || row.role === role);
-      await Promise.allSettled(rows.map((row) => sendPush(JSON.parse(row.sub), {
-        title: "Duan",
-        body: "Ini contoh notifikasi. Chat dan panggilan dari dia bakal muncul kayak gini.",
-      }, this.env)));
-      return Response.json({ ok: true, terkirim: rows.length });
+      const hasil = await Promise.allSettled(rows.map((row) =>
+        this.kirimPushBaris(row, {
+          title: "Duan",
+          body: "Ini contoh notifikasi. Chat dan panggilan dari dia bakal muncul kayak gini.",
+        })));
+      const terkirim = hasil.filter((h) => h.status === "fulfilled" &&
+        h.value >= 200 && h.value < 300).length;
+      return Response.json({ ok: true, terkirim, total: rows.length });
     }
     if (request && request.method === "POST") {
       let body; try { body = await request.json(); } catch { return new Response("bad", { status: 400 }); }
       if (body && typeof body.clientId === "string" && body.subscription && body.subscription.endpoint) {
+        const subMasuk = body.subscription;
         let host = "";
-        try { const u = new URL(body.subscription.endpoint); if (u.protocol === "https:") host = u.hostname; } catch {}
+        try { const u = new URL(subMasuk.endpoint); if (u.protocol === "https:") host = u.hostname; } catch {}
         const resmi = ["fcm.googleapis.com", "updates.push.services.mozilla.com", "web.push.apple.com"]
           .includes(host) || host.endsWith(".notify.windows.com");
         if (!resmi) return new Response("endpoint ditolak", { status: 400 });
+        // Bentuk langganan divalidasi dan dinormalkan ke medan
+        // yang sama seperti sebelumnya; tidak ada isi pesan.
+        const kunci = subMasuk.keys || {};
+        if (typeof subMasuk.endpoint !== "string" || subMasuk.endpoint.length > 2048 ||
+            typeof kunci.p256dh !== "string" || kunci.p256dh.length > 200 ||
+            typeof kunci.auth !== "string" || kunci.auth.length > 100)
+          return new Response("langganan ditolak", { status: 400 });
+        const sub = { endpoint: subMasuk.endpoint,
+          expirationTime: typeof subMasuk.expirationTime === "number"
+            ? subMasuk.expirationTime : null,
+          keys: { p256dh: kunci.p256dh, auth: kunci.auth } };
         const cid = body.clientId.slice(0, 80);
-        const punya = this.sql.exec("SELECT client_id FROM push_subs WHERE client_id = ?", cid).toArray()[0];
-        const jumlah = this.sql.exec("SELECT COUNT(*) AS n FROM push_subs").toArray()[0].n;
-        if (!punya && jumlah >= 10) return new Response("penuh", { status: 409 });
-        try { this.sql.exec("ALTER TABLE push_subs ADD COLUMN role TEXT"); } catch {}
-        this.sql.exec("INSERT OR REPLACE INTO push_subs (client_id, sub, role) VALUES (?, ?, ?)",
-          cid, JSON.stringify(body.subscription),
-          ["aku", "pasangan"].includes(body.role) ? body.role : null);
+        const role = ["aku", "pasangan"].includes(body.role) ? body.role : null;
+        const now = Date.now();
+        this.sapuPush(now);
+        const semua = this.sql.exec(
+          "SELECT client_id, sub, role, diubah, terakhir_berhasil, ganti_n, ganti_jendela FROM push_subs")
+          .toArray();
+        const punya = semua.find((r) => r.client_id === cid) || null;
+        let endpointLama = "";
+        if (punya) { try { endpointLama = JSON.parse(punya.sub).endpoint || ""; } catch {} }
+        // Dedupe per endpoint: perangkat yang sama daftar ulang
+        // dengan clientId baru tidak menumpuk baris ganda.
+        for (const r of semua) {
+          if (r.client_id === cid) continue;
+          let ep = "";
+          try { ep = JSON.parse(r.sub).endpoint || ""; } catch {}
+          if (ep && ep === sub.endpoint)
+            this.sql.exec("DELETE FROM push_subs WHERE client_id = ?", r.client_id);
+        }
+        // Batas laju ganti endpoint per perangkat: daftar ulang
+        // endpoint yang sama selalu boleh (idempoten), ganti
+        // endpoint dibatasi 10 kali per jam.
+        let gantiN = punya && punya.ganti_jendela && now - punya.ganti_jendela < 3600000
+          ? Number(punya.ganti_n) || 0 : 0;
+        const gantiJendela = gantiN > 0 ? punya.ganti_jendela : now;
+        if (punya && endpointLama && endpointLama !== sub.endpoint) {
+          if (gantiN >= 10)
+            return Response.json({ ok: false, code: "terlalu-sering" },
+              { status: 429 });
+          gantiN++;
+        }
+        if (!punya) {
+          // Anti banjir: maks 10 langganan per peserta, 20 per
+          // ruangan. Penuh: yang tertua dan sudah lama tidak
+          // dipastikan (>30 hari) dicabut dulu; kalau semua
+          // masih segar, pendaftaran ditolak apa adanya.
+          const sisa = this.sql.exec(
+            "SELECT client_id, role, diubah FROM push_subs").toArray();
+          const seRole = role ? sisa.filter((r) => r.role === role) : [];
+          if (seRole.length >= 10 || sisa.length >= 20) {
+            const calon = (seRole.length >= 10 ? seRole : sisa)
+              .filter((r) => !r.diubah || r.diubah < now - 30 * 24 * 3600 * 1000)
+              .sort((a, b) => (a.diubah || 0) - (b.diubah || 0))[0];
+            if (!calon) return new Response("penuh", { status: 409 });
+            this.sql.exec("DELETE FROM push_subs WHERE client_id = ?",
+              calon.client_id);
+          }
+        }
+        this.sql.exec(
+          "INSERT OR REPLACE INTO push_subs " +
+          "(client_id, sub, role, diubah, terakhir_berhasil, ganti_n, ganti_jendela) " +
+          "VALUES (?, ?, ?, ?, ?, ?, ?)",
+          cid, JSON.stringify(sub), role, now,
+          punya ? punya.terakhir_berhasil || null : null, gantiN, gantiJendela);
         return Response.json({ ok: true });
       }
       return new Response("bad", { status: 400 });
