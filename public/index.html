@@ -392,6 +392,14 @@ button{touch-action:manipulation}
 .vnhint{font-size:.72rem;opacity:.85}
 .vntime{font-size:.78rem;margin-top:4px;font-variant-numeric:tabular-nums;opacity:.9}
 .vnspeed{border:0;border-radius:99px;padding:6px 10px;font-weight:800;font-size:.78rem;background:color-mix(in srgb,currentColor 18%,transparent);color:inherit;min-height:36px}
+.vnaktif{display:block;font-size:.72rem;font-weight:750;margin-top:2px}
+.vnmini{display:flex;align-items:center;gap:8px;max-width:760px;margin:0 auto 8px;
+  background:var(--accent-soft);border:1px solid var(--line);border-radius:16px;padding:6px 8px 6px 14px}
+.vnmini[hidden]{display:none}
+.vnmini .vnminitext{flex:1;min-width:0;font-weight:650}
+.vnmini button{flex:none;min-height:44px;border:1px solid var(--line);border-radius:99px;
+  background:var(--surface);padding:8px 14px;font-weight:750;cursor:pointer}
+.vnmini button:disabled{opacity:.45;cursor:default}
 /* panggilan */
 .callui{position:fixed;inset:0;z-index:40;display:none;background:#1d1016;color:#fff7fb}
 .callui.show{display:block}
@@ -956,6 +964,13 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
       </div>
       <div class="replybar" id="draftNote" role="status"><span id="draftNoteText"></span></div>
       <button type="button" class="replybar jadwalstrip" id="jadwalStrip"><span id="jadwalStripText"></span></button>
+      <div class="vnmini" id="vnRantaiBar" hidden>
+        <span class="vnminitext" id="vnRantaiText"></span>
+        <button type="button" id="vnRantaiJeda" aria-label="Jeda pemutaran pesan suara">Jeda</button>
+        <button type="button" id="vnRantaiBerikut" aria-label="Putar pesan suara berikutnya">Berikutnya</button>
+        <button type="button" id="vnRantaiBerhenti" aria-label="Berhenti memutar pesan suara berurutan">Berhenti</button>
+      </div>
+      <div class="sr" id="vnRantaiUmum" aria-live="polite"></div>
       <form class="composer" id="composer">
         <button type="button" class="attachbtn" id="photoBtn" aria-label="Buka kamera depan" title="Kamera">
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-kamera"/></svg>
@@ -1083,6 +1098,8 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <p class="note">Hemat data bikin foto yang kamu kirim lebih kecil, dan media yang masuk tidak diunduh otomatis sampai kamu ketuk. Ukurannya ditampilkan dulu sebelum unduh bila diketahui, jadi kuota yang keluar ketahuan.</p>
     <button class="btn ghost" id="unduhOtomatisBtn">Unduh media otomatis: Selalu</button>
     <p class="note">Unduh media otomatis mengatur kapan media masuk yang belum ada di perangkat ini (foto, suara, berkas, stiker) diunduh: Selalu, Hanya Wi-Fi, atau Ketuk dulu. Bedanya dengan Hemat Data: pengaturan ini soal kapan unduhan otomatis jalan, Hemat Data soal ukuran dan kualitas foto yang kamu kirim sekaligus menahan media masuk. Keduanya tidak saling menimpa, yang lebih menahan yang menang: Hemat Data nyala tetap menahan walau mode Selalu, dan mode Ketuk dulu tetap menahan walau Hemat Data mati. Hanya Wi-Fi cuma jalan kalau browser melaporkan jaringan Wi-Fi; banyak browser tidak melaporkan jenis jaringan, dan kalau jenisnya tidak diketahui media ditahan dengan label apa adanya sampai kamu ketuk atau Wi-Fi terdeteksi. Hotspot dari hp lain bisa terlihat sebagai Wi-Fi oleh browser, jadi kuota hotspot itu tetap bisa terpakai. Media yang ditahan mulai diunduh sendiri begitu Wi-Fi terdeteksi, unduhan yang sudah jalan tidak diputus waktu jaringan pindah, dan ketuk placeholder selalu bisa mengunduh satu media itu sekarang tanpa mengubah pengaturan. Foto sekali lihat tidak pernah diunduh otomatis. Pilihan ini cuma di perangkat ini, tidak ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus bareng riwayat perangkat.</p>
+    <button class="btn ghost" id="vnBerurutanBtn" aria-pressed="true">Putar pesan suara berurutan: nyala</button>
+    <p class="note">Sesudah satu pesan suara selesai, Duan lanjut ke pesan suara berikutnya di ruangan ini. Hanya di perangkat ini, pasanganmu tidak diberi tahu, dan tidak ada transkrip.</p>
     <button class="btn ghost" id="sembunyiDibacaBtn" aria-pressed="false">Sembunyikan tanda dibaca: mati</button>
     <button class="btn ghost" id="sembunyiOnlineBtn" aria-pressed="false">Sembunyikan terakhir dilihat/online: mati</button>
     <p class="note">Dua sakelar ini cuma di perangkat ini, tanpa AI, dan tidak disimpan di data bersama server. Menyembunyikan berarti berhenti mengirim sinyalnya, bukan cuma menyembunyikan tampilan: tanda dibaca tidak dikirim dan tidak ditulis ke data bersama, terakhir dilihat/online dan indikator mengetik juga berhenti. Timbal balik: selama kamu menyembunyikan, status pasangan yang sama juga tidak ditampilkan ke kamu. Sinyal yang sudah terkirim sebelum sakelar menyala tidak bisa ditarik, pasangan versi lama mungkin masih menampilkan status terakhir yang sudah mereka terima, dan perangkat lain tetap mengirim sampai sakelar ini dinyalakan di sana. Saat sakelar dimatikan lagi hanya sinyal baru yang berjalan; bacaan selama sembunyi tidak dikirim susulan. Server tetap tahu kapan perangkatmu tersambung dan mengambil pesan, jadi ini menyembunyikan dari pasangan, bukan dari server. Pesan sementara yang kamu kirim dihitung sejak tanda dibaca pasangan diterima; kalau pasangan menyembunyikan tanda dibacanya, pesan itu bisa bertahan sampai batas belum terbaca 30 hari di perangkatmu.</p>
@@ -1725,6 +1742,301 @@ function vnAriaWaktu(posisi, durasi) {
   };
   return kata(posisi) + " dari " + kata(durasi);
 }
+
+/* Putar pesan suara berurutan (Saga/Vidar/Syn 28 Des 10.01):
+   lokal perangkat saja, tanpa AI, tidak ke server/pasangan,
+   tidak masuk ekspor/cadangan, tidak ikut terhapus bareng
+   riwayat. Bawaan aktif; hanya nilai "0" yang mematikan,
+   nilai rusak jatuh ke bawaan aktif. Antrean otomatis hanya
+   pesan suara pasangan sesudah pesan awal; suara sendiri
+   tidak ikut antrean. Media berikutnya yang ditahan hemat
+   data/unduh otomatis menghentikan rantai, tidak diunduh
+   paksa dan tidak dilompati diam-diam. Pesan terhapus atau
+   media dibersihkan di tengah antrean dilewati. */
+/* vn-berurutan-murni-mulai */
+function vnBerurutanNilai(tersimpan) { return tersimpan !== "0"; }
+function vnAntrean(semua, mulai, sayaId) {
+  const sah = (m) => m && m.id && typeof m.ts === "number" && m.voice && m.imgId &&
+    !m.deleted && !m.mediaDibersihkan && !m.system;
+  return [...semua].filter(sah)
+    .sort((a, b) => a.ts - b.ts || String(a.id).localeCompare(String(b.id)))
+    .filter((m) => m.id === mulai.id ||
+      (m.from !== sayaId && (m.ts > mulai.ts ||
+        (m.ts === mulai.ts && String(m.id) > String(mulai.id)))))
+    .map((m) => m.id);
+}
+function vnRencanaLanjut(sisa, masihAda, ditahan) {
+  for (const id of sisa) {
+    if (!masihAda(id)) continue;
+    if (ditahan(id)) return { aksi: "berhenti", alasan: "belum-diunduh", id };
+    return { aksi: "putar", id };
+  }
+  return { aksi: "berhenti", alasan: "habis" };
+}
+function vnBolehLanjut(pengaturanAktif, rantaiAda, terkunci) {
+  return !!(pengaturanAktif && rantaiAda && !terkunci);
+}
+function vnKecepatanBerikutnya(k) { return k === 1 ? 1.5 : k === 1.5 ? 2 : 1; }
+function vnLabelKecepatan(k) { return (k === 1.5 ? "1.5" : k === 2 ? "2" : "1") + "x"; }
+function vnTerapkanKecepatan(audio, k) { if (audio) audio.playbackRate = k; return k; }
+function vnSeekSelesai(target, durasi, sedangPutar, putarSesudah) {
+  return durasi > 0 && target >= durasi && !!(sedangPutar || putarSesudah);
+}
+/* vn-berurutan-murni-akhir */
+let vnBerurutan = (() => {
+  try { return vnBerurutanNilai(localStorage.getItem("duan:vnBerurutan")); }
+  catch { return true; }
+})();
+let vnKecepatan = 1;
+let vnAktifId = null;
+let vnRantai = null;
+let vnGenerasi = 0;
+let vnLanjutJalan = false;
+const vnEntri = new Map();
+function vnTerkunciPin() { try { return !!pinTerkunci; } catch { return false; } }
+function segarkanVnBerurutan() {
+  const b = document.getElementById("vnBerurutanBtn");
+  if (!b) return;
+  b.textContent = "Putar pesan suara berurutan: " + (vnBerurutan ? "nyala" : "mati");
+  b.setAttribute("aria-pressed", String(vnBerurutan));
+}
+function vnUmumkan(teks) {
+  const el = document.getElementById("vnRantaiUmum");
+  if (el) el.textContent = teks;
+}
+function vnDaftarUi(id, ui) {
+  const e = vnEntri.get(id) || {};
+  e.ui = ui;
+  vnEntri.set(id, e);
+  ui.speed.textContent = vnLabelKecepatan(vnKecepatan);
+  ui.aktif.hidden = vnAktifId !== id;
+  if (e.audio) {
+    ui.play.textContent = !e.audio.paused && vnAktifId === id ? "⏸" : "▶";
+    ui.tampilPosisi(e.audio.currentTime);
+  }
+  while (vnEntri.size > 60) {
+    const kunci = [...vnEntri.keys()].find((k) => k !== vnAktifId &&
+      !(vnRantai && vnRantai.diputar.includes(k)));
+    if (!kunci) break;
+    vnEntri.delete(kunci);
+  }
+}
+function vnTandaiAktif(id) {
+  for (const [eid, e] of vnEntri) if (e.ui) e.ui.aktif.hidden = eid !== id;
+}
+function vnResetUi(id) {
+  const e = vnEntri.get(id);
+  if (!e || !e.ui) return;
+  const ui = e.ui;
+  ui.play.textContent = "▶";
+  ui.play.setAttribute("aria-label", "Putar voice note");
+  ui.fill.style.width = "0";
+  ui.bar.setAttribute("aria-valuenow", "0");
+  const d = vnDurasi(e.audio && e.audio.duration, ui.durPesan);
+  if (d) ui.bar.setAttribute("aria-valuetext", vnAriaWaktu(0, d));
+  ui.time.textContent = "voice note · " + (d ? ui.fmt(d) : "--:--");
+}
+function vnBuatAudio(m, url) {
+  const e = vnEntri.get(m.id) || {};
+  if (e.audio) return e.audio;
+  const audio = new Audio(url);
+  e.audio = audio;
+  vnEntri.set(m.id, e);
+  vnTerapkanKecepatan(audio, vnKecepatan);
+  audio.addEventListener("timeupdate", () => {
+    const ui = (vnEntri.get(m.id) || {}).ui;
+    if (ui) ui.tampilPosisi(audio.currentTime);
+  });
+  audio.addEventListener("loadedmetadata", () => {
+    const ui = (vnEntri.get(m.id) || {}).ui;
+    if (ui) ui.tampilPosisi(audio.currentTime);
+  });
+  audio.addEventListener("play", () => {
+    const ui = (vnEntri.get(m.id) || {}).ui;
+    if (ui) { ui.play.textContent = "⏸"; ui.play.setAttribute("aria-label", "Jeda voice note"); }
+  });
+  audio.addEventListener("pause", () => {
+    const ui = (vnEntri.get(m.id) || {}).ui;
+    if (ui) { ui.play.textContent = "▶"; ui.play.setAttribute("aria-label", "Putar voice note"); }
+  });
+  audio.addEventListener("ended", () => vnSelesaiPutar(m.id));
+  return audio;
+}
+function vnSisaRantai() {
+  if (!vnRantai) return [];
+  return vnAntrean([...messages.values()],
+    { id: vnRantai.mulaiId, ts: vnRantai.mulaiTs }, clientId)
+    .filter((id) => !vnRantai.diputar.includes(id));
+}
+function vnSegarkanBar() {
+  const bar = document.getElementById("vnRantaiBar");
+  if (!bar) return;
+  if (!vnRantai) { bar.hidden = true; return; }
+  const sisa = vnSisaRantai();
+  const n = vnRantai.diputar.length;
+  document.getElementById("vnRantaiText").textContent =
+    "Memutar pesan suara " + n + " dari " + (n + sisa.length);
+  document.getElementById("vnRantaiBerikut").disabled = sisa.length === 0;
+  bar.hidden = false;
+}
+async function vnPutarAudio(m, a) {
+  if (vnBunyi && vnBunyi !== a && !vnBunyi.paused) vnBunyi.pause();
+  vnBunyi = a;
+  vnTerapkanKecepatan(a, vnKecepatan);
+  try { await a.play(); return true; } catch { return false; }
+}
+function vnAkhiriRantai(alasan) {
+  vnRantai = null;
+  vnAktifId = null;
+  vnBunyi = null;
+  vnSegarkanBar();
+  vnTandaiAktif(null);
+  if (alasan === "belum-diunduh") {
+    toast("pesan suara berikutnya belum diunduh, putar berurutan berhenti");
+    vnUmumkan("Pesan suara berikutnya belum diunduh, putar berurutan berhenti.");
+  } else if (alasan === "gagal") {
+    toast("pesan suara berikutnya gagal dimuat, putar berurutan berhenti");
+    vnUmumkan("Pesan suara berikutnya gagal dimuat, putar berurutan berhenti.");
+  } else if (alasan === "habis") {
+    vnUmumkan("Pesan suara selesai.");
+  }
+}
+async function vnLanjutRantai() {
+  if (!vnRantai || vnLanjutJalan) return;
+  vnLanjutJalan = true;
+  const gen = vnGenerasi;
+  try {
+    const masihAda = (id) => {
+      const m = messages.get(id);
+      return !!(m && m.voice && m.imgId && !m.deleted && !m.mediaDibersihkan);
+    };
+    const ditahan = (id) => {
+      const e = vnEntri.get(id);
+      if (e && e.audio) return false;
+      const m = messages.get(id);
+      return !m || !!mediaMasukDitahan(m, false);
+    };
+    const rencana = vnRencanaLanjut(vnSisaRantai(), masihAda, ditahan);
+    if (rencana.aksi === "berhenti") { vnAkhiriRantai(rencana.alasan); return; }
+    const m = messages.get(rencana.id);
+    let a = (vnEntri.get(m.id) || {}).audio || null;
+    if (!a) {
+      const url = await loadPhoto(m.imgId, m.imgType);
+      if (gen !== vnGenerasi || !vnRantai || vnTerkunciPin()) return;
+      if (!url) { vnAkhiriRantai("gagal"); return; }
+      a = vnBuatAudio(m, url);
+    }
+    if (gen !== vnGenerasi || !vnRantai || vnTerkunciPin()) return;
+    if (!masihAda(m.id)) { await vnLanjutRantaiUlang(gen); return; }
+    vnRantai.diputar.push(m.id);
+    vnAktifId = m.id;
+    const ok = await vnPutarAudio(m, a);
+    if (gen !== vnGenerasi) return;
+    if (!ok) {
+      vnResetUi(m.id);
+      toast("ketuk putar pada pesan suara berikutnya untuk melanjutkan");
+      vnUmumkan("Ketuk putar pada pesan suara berikutnya untuk melanjutkan.");
+      vnAkhiriRantai("gagal-putar");
+      return;
+    }
+    if (vnAktifId !== m.id) return;
+    vnTandaiAktif(m.id);
+    vnSegarkanBar();
+    vnUmumkan(document.getElementById("vnRantaiText").textContent + ".");
+  } finally { vnLanjutJalan = false; }
+}
+async function vnLanjutRantaiUlang(gen) {
+  vnLanjutJalan = false;
+  if (gen === vnGenerasi && vnRantai) await vnLanjutRantai();
+}
+function vnSelesaiPutar(id) {
+  vnResetUi(id);
+  const e = vnEntri.get(id);
+  if (e && vnBunyi === e.audio) vnBunyi = null;
+  if (vnAktifId !== id) return;
+  if (vnBolehLanjut(vnBerurutan, !!vnRantai, vnTerkunciPin())) vnLanjutRantai();
+  else vnAkhiriRantai(null);
+}
+async function vnPutarManual(m, muat) {
+  vnGenerasi++;
+  const gen = vnGenerasi;
+  const a = await muat();
+  if (!a || gen !== vnGenerasi || vnTerkunciPin()) return;
+  vnRantai = vnBerurutan ? { mulaiId: m.id, mulaiTs: m.ts, diputar: [m.id] } : null;
+  vnAktifId = m.id;
+  const ok = await vnPutarAudio(m, a);
+  if (gen !== vnGenerasi || vnAktifId !== m.id) return;
+  if (!ok) {
+    vnResetUi(m.id);
+    toast("pesan suara gagal diputar, ketuk lagi");
+    vnUmumkan("Pesan suara gagal diputar, ketuk lagi.");
+    vnAkhiriRantai(null);
+    return;
+  }
+  vnTandaiAktif(m.id);
+  vnSegarkanBar();
+  if (vnRantai) vnUmumkan(document.getElementById("vnRantaiText").textContent + ".");
+}
+function vnJedaManual(umumkan) {
+  vnGenerasi++;
+  if (vnAktifId) {
+    const e = vnEntri.get(vnAktifId);
+    if (e && e.audio && !e.audio.paused) e.audio.pause();
+  }
+  vnRantai = null;
+  vnAktifId = null;
+  vnBunyi = null;
+  vnSegarkanBar();
+  vnTandaiAktif(null);
+  if (umumkan) vnUmumkan("Pemutaran pesan suara dijeda.");
+}
+function vnBerhentiTotal(umumkan) {
+  vnGenerasi++;
+  if (vnAktifId) {
+    const e = vnEntri.get(vnAktifId);
+    if (e && e.audio) {
+      e.audio.pause();
+      try { e.audio.currentTime = 0; } catch {}
+    }
+    vnResetUi(vnAktifId);
+  }
+  if (vnBunyi && !vnBunyi.paused) vnBunyi.pause();
+  vnRantai = null;
+  vnAktifId = null;
+  vnBunyi = null;
+  vnSegarkanBar();
+  vnTandaiAktif(null);
+  if (umumkan) vnUmumkan("Pemutaran pesan suara dihentikan.");
+}
+function vnPeriksaAktif() {
+  if (!vnAktifId || vnLanjutJalan) return;
+  const m = messages.get(vnAktifId);
+  if (m && m.voice && m.imgId && !m.deleted && !m.mediaDibersihkan) return;
+  const e = vnEntri.get(vnAktifId);
+  if (e && e.audio && !e.audio.paused) e.audio.pause();
+  vnResetUi(vnAktifId);
+  if (vnBolehLanjut(vnBerurutan, !!vnRantai, vnTerkunciPin())) vnLanjutRantai();
+  else vnAkhiriRantai(null);
+}
+function vnUbahKecepatan() {
+  vnKecepatan = vnKecepatanBerikutnya(vnKecepatan);
+  for (const e of vnEntri.values())
+    if (e.ui) e.ui.speed.textContent = vnLabelKecepatan(vnKecepatan);
+  if (vnBunyi) vnTerapkanKecepatan(vnBunyi, vnKecepatan);
+  return vnKecepatan;
+}
+$("vnRantaiJeda").addEventListener("click", () => vnJedaManual(true));
+$("vnRantaiBerhenti").addEventListener("click", () => vnBerhentiTotal(true));
+$("vnRantaiBerikut").addEventListener("click", () => {
+  if (!vnRantai || vnLanjutJalan) return;
+  if (vnAktifId) {
+    const e = vnEntri.get(vnAktifId);
+    if (e && e.audio && !e.audio.paused) e.audio.pause();
+    vnResetUi(vnAktifId);
+  }
+  vnLanjutRantai();
+});
+window.addEventListener("pagehide", () => vnBerhentiTotal(false));
 function segarkanPrivasi() {
   const b1 = document.getElementById("sembunyiDibacaBtn");
   const b2 = document.getElementById("sembunyiOnlineBtn");
@@ -4355,6 +4667,8 @@ thread.addEventListener("scroll", () => {
 $("newPill").addEventListener("click", () => scrollBottom());
 
 function render(keepScroll = true) {
+  vnPeriksaAktif();
+  if (vnRantai) vnSegarkanBar();
   renderPinned(); renderBisu(); renderBelum();
   if (pilihMode && typeof perbaruiPilihBar === "function") perbaruiPilihBar();
   if (!keepScroll) renderLimit = 30;
@@ -4567,11 +4881,16 @@ function render(keepScroll = true) {
         }
       } catch {}
       const speed = document.createElement("button");
-      speed.type = "button"; speed.className = "vnspeed"; speed.textContent = "1x";
+      speed.type = "button"; speed.className = "vnspeed";
+      speed.textContent = vnLabelKecepatan(vnKecepatan);
       speed.setAttribute("aria-label", "Kecepatan putar");
+      const aktif = document.createElement("span");
+      aktif.className = "vnaktif"; aktif.textContent = "Sedang diputar"; aktif.hidden = true;
+      mid.append(aktif);
       box.append(play, mid, speed);
-      let audio = null, memuat = null;
-      const durasi = () => vnDurasi(audio && audio.duration, m.dur);
+      let memuat = null;
+      const audioSaya = () => { const e = vnEntri.get(m.id); return e && e.audio; };
+      const durasi = () => vnDurasi(audioSaya() && audioSaya().duration, m.dur);
       const tampilPosisi = (posisi) => {
         const d = durasi();
         if (!d) { bar.setAttribute("aria-disabled", "true"); return; }
@@ -4582,9 +4901,15 @@ function render(keepScroll = true) {
         bar.setAttribute("aria-valuetext", vnAriaWaktu(p, d));
         time.textContent = fmt(p) + " / " + fmt(d);
       };
+      vnDaftarUi(m.id, { play, fill, bar, time, speed, aktif, fmt, durPesan: m.dur, tampilPosisi });
       let catatanTahan = null;
       const muat = () => {
-        if (audio) return Promise.resolve(audio);
+        const sudah = audioSaya();
+        if (sudah) {
+          if (catatanTahan) { catatanTahan.remove(); catatanTahan = null; }
+          mediaDitahan.delete(m.id);
+          return Promise.resolve(sudah);
+        }
         if (!memuat) memuat = (async () => {
           play.textContent = "…";
           const url = await loadPhoto(m.imgId, m.imgType);
@@ -4592,36 +4917,18 @@ function render(keepScroll = true) {
           if (catatanTahan) { catatanTahan.remove(); catatanTahan = null; }
           mediaDitahan.delete(m.id);
           play.textContent = "▶";
-          audio = new Audio(url);
-          audio.playbackRate = parseFloat(speed.textContent) || 1;
-          audio.addEventListener("timeupdate", () => tampilPosisi(audio.currentTime));
-          audio.addEventListener("loadedmetadata", () => tampilPosisi(audio.currentTime));
-          audio.addEventListener("ended", () => {
-            play.textContent = "▶"; fill.style.width = "0";
-            bar.setAttribute("aria-valuenow", "0");
-            const d = durasi();
-            if (d) bar.setAttribute("aria-valuetext", vnAriaWaktu(0, d));
-            time.textContent = "voice note · " + (d ? fmt(d) : "--:--");
-            if (vnBunyi === audio) vnBunyi = null;
-          });
-          audio.addEventListener("pause", () => { play.textContent = "▶"; });
-          return audio;
+          return vnBuatAudio(m, url);
         })();
         return memuat;
       };
-      const putar = async () => {
-        const a = await muat();
-        if (!a) return;
-        if (vnBunyi && vnBunyi !== a && !vnBunyi.paused) vnBunyi.pause();
-        vnBunyi = a;
-        a.play(); play.textContent = "⏸";
-      };
+      const putar = () => vnPutarManual(m, muat);
       const seekKe = async (target, putarSesudah) => {
         const d = durasi();
         if (!d) return;
         const tujuan = Math.min(d, Math.max(0, target));
         tampilPosisi(tujuan);
-        const sedangPutar = audio && !audio.paused;
+        const sebelum = audioSaya();
+        const sedangPutar = !!(sebelum && !sebelum.paused && vnAktifId === m.id);
         const a = await muat();
         if (!a) return;
         const d2 = durasi();
@@ -4629,21 +4936,29 @@ function render(keepScroll = true) {
         tampilPosisi(a.currentTime);
         if (hint) { hint.remove(); hint = null; }
         try { localStorage.setItem("duan:vnSeekHint", "1"); } catch {}
-        if (putarSesudah || sedangPutar) {
-          if (a.currentTime >= (d2 || tujuan)) { a.pause(); play.textContent = "▶"; }
-          else await putar();
+        if (vnSeekSelesai(tujuan, d2 || d, sedangPutar, putarSesudah)) {
+          if (vnBunyi && vnBunyi !== a && !vnBunyi.paused) vnBunyi.pause();
+          if (vnAktifId !== m.id) {
+            vnRantai = vnBerurutan ? { mulaiId: m.id, mulaiTs: m.ts, diputar: [m.id] } : null;
+            vnAktifId = m.id;
+          }
+          a.pause();
+          vnSelesaiPutar(m.id);
+          return;
         }
+        if (sedangPutar) return;
+        if (putarSesudah) await putar();
       };
       bar.addEventListener("click", (e) => {
         const r = bar.getBoundingClientRect();
         if (!r.width) return;
-        seekKe(vnTargetFraksi((e.clientX - r.left) / r.width, durasi()), !audio);
+        seekKe(vnTargetFraksi((e.clientX - r.left) / r.width, durasi()), !audioSaya());
       });
       bar.addEventListener("keydown", (e) => {
         const d = durasi();
         if (!d) return;
         const langkah = e.shiftKey ? 15 : 5;
-        const posisi = audio ? audio.currentTime : 0;
+        const posisi = audioSaya() ? audioSaya().currentTime : 0;
         let target = null;
         if (e.key === "ArrowRight" || e.key === "ArrowUp") target = vnTargetLangkah(posisi, langkah, d);
         else if (e.key === "ArrowLeft" || e.key === "ArrowDown") target = vnTargetLangkah(posisi, -langkah, d);
@@ -4654,14 +4969,11 @@ function render(keepScroll = true) {
         seekKe(target, false);
       });
       play.addEventListener("click", async () => {
-        if (audio && !audio.paused) { audio.pause(); play.textContent = "▶"; return; }
+        const a = audioSaya();
+        if (a && !a.paused && vnAktifId === m.id) { vnJedaManual(false); return; }
         await putar();
       });
-      speed.addEventListener("click", () => {
-        const next = speed.textContent === "1x" ? "1.5x" : speed.textContent === "1.5x" ? "2x" : "1x";
-        speed.textContent = next;
-        if (audio) audio.playbackRate = parseFloat(next);
-      });
+      speed.addEventListener("click", () => { vnUbahKecepatan(); });
       /* Suara memang baru diunduh saat diketuk; kalau ditahan mode
          unduh otomatis, labelnya jujur dan begitu Wi-Fi terdeteksi
          suaranya diunduh duluan (tidak diputar sendiri). Ketuk
@@ -6193,6 +6505,16 @@ $("unduhOtomatisBtn").addEventListener("click", () => {
   nilaiUlangMediaDitahan();
   render(false);
 });
+segarkanVnBerurutan();
+$("vnBerurutanBtn").addEventListener("click", () => {
+  vnBerurutan = !vnBerurutan;
+  try { localStorage.setItem("duan:vnBerurutan", vnBerurutan ? "1" : "0"); } catch {}
+  segarkanVnBerurutan();
+  if (!vnBerurutan && vnRantai) { vnRantai = null; vnSegarkanBar(); }
+  toast(vnBerurutan
+    ? "pesan suara diputar berurutan di perangkat ini"
+    : "putar pesan suara berurutan mati di perangkat ini");
+});
 segarkanPrivasi();
 $("sembunyiDibacaBtn").addEventListener("click", () => {
   sembunyiDibaca = !sembunyiDibaca;
@@ -6376,6 +6698,7 @@ $("clearBtn").addEventListener("click", () => {
   try { localStorage.removeItem(kunciNamaPanggilan(roomId)); } catch {}
   panggilanCache = ""; panggilanCacheRuangan = roomId;
   segarkanNamaPanggilan();
+  // pengaturan putar suara berurutan (duan:vnBerurutan),
   // pengaturan bisu (bisuKey), nada notifikasi ruangan (nadaKey),
   // jam tenang berulang (duan:jamTenang), dan balasan cepat (duan:balasanCepat)
   // sengaja tidak dihapus: bukan isi chat, template perangkat ini
@@ -8624,6 +8947,9 @@ function pinTampil(judul, catatan, tombol, bolehBatal) {
 function pinKunci() {
   if (!pinAktif()) return;
   pinMode = "buka"; pinTerkunci = true;
+  // Pemutaran pesan suara + antreannya berhenti total saat
+  // terkunci dan tidak lanjut sendiri sesudah kunci dibuka.
+  try { vnBerhentiTotal(false); } catch {}
   // Galeri media ikut tertutup total saat PIN mengunci
   // (Hermes): daftar dikosongkan, tidak ada nama berkas bocor.
   try { if ($("galeriDlg").open) $("galeriDlg").close(); $("galeriList").replaceChildren(); } catch {}
