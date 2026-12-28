@@ -114,6 +114,11 @@ body.pratinjau-buram .app{filter:blur(18px)}
   background:var(--surface2);color:var(--ink);border-bottom:1px solid var(--line);font-size:.9rem}
 .bisubar.show{display:flex}
 .bisubar .bisutext{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:10px 0}
+.antrebar{display:none;padding:4px 8px 4px 16px;background:var(--surface2);
+  color:var(--ink);border-bottom:1px solid var(--line);font-size:.9rem}
+.antrebar.show{display:block}
+.antreitem{display:flex;align-items:center;gap:8px}
+.antreitem .antretext{flex:1;min-width:0;padding:8px 0}
 .pilihbar{display:none;align-items:center;gap:8px;padding:4px 8px 4px 16px;flex-wrap:wrap;
   background:var(--accent-soft);color:var(--ink);border-bottom:1px solid var(--line);font-size:.9rem}
 .pilihbar.show{display:flex}
@@ -937,6 +942,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <div class="bisubar" id="jamTenangBar" role="status" aria-label="Jam tenang"><span class="bisutext" id="jamTenangText"></span><button type="button" class="bisuoff" id="jamTenangOff">Matikan malam ini saja</button></div>
     <div class="bisubar" id="belumBar" role="status" aria-label="Ruangan ditandai belum dibaca"><span class="bisutext" id="belumText"></span><button type="button" class="bisuoff" id="belumOff" aria-label="Tandai ruangan ini sudah dibaca">Sudah dibaca</button></div>
     <div class="pilihbar" id="pilihBar" role="toolbar" aria-label="Pilih banyak pesan"><span class="pilihtext" id="pilihText" role="status">Belum ada pesan dipilih</span><button type="button" id="pilihStar" disabled>☆ Beri bintang</button><button type="button" id="pilihDelete" disabled>Hapus dari perangkat ini</button><button type="button" id="pilihCancel" aria-label="Batal memilih pesan">✕ Batal</button></div>
+    <div class="antrebar" id="antreUnggahBar" aria-label="Antre unggah lampiran"></div>
     <div class="pinbar" id="pinBar"><button type="button" class="pintext" id="pinText"></button><button type="button" class="pinx" id="pinX" aria-label="Lepas sematan">×</button></div>
 
     <main class="thread" id="thread" aria-live="polite" aria-label="Pesan">
@@ -1216,10 +1222,11 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn ghost" id="belumBtn" aria-label="Tandai ruangan ini belum dibaca">Tandai belum dibaca di perangkat ini saja</button>
     <p class="note">Tanda belum dibaca cuma pengingat di perangkat ini: pasangan tidak tahu, tanda dibaca yang terkirim tidak berubah, dan tetap jalan walau tanda dibaca disembunyikan. Garis "Belum dibaca" menempel di pesan terakhir saat ditandai dan tidak bergeser saat pesan baru masuk. Membuka ruangan tidak menghapus tanda; hapus lewat "Tandai sudah dibaca". Tanda ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <label>Penyimpanan lokal</label>
-    <p class="note">Hanya riwayat ruangan ini yang tersimpan di perangkat ini. Berkas foto, suara, dan berkasnya sendiri tidak disimpan di riwayat perangkat ini, jadi angka di bawah adalah data riwayat yang benar-benar tersimpan di sini (rujukan media, stiker, dan teks), bukan ukuran berkas aslinya dan bukan perkiraan dari jumlah pesan.</p>
+    <p class="note">Hanya riwayat ruangan ini yang tersimpan di perangkat ini. Berkas foto, suara, dan berkasnya sendiri tidak disimpan di riwayat perangkat ini, kecuali lampiran yang masih antre unggah: salinan terenkripsinya tersimpan di perangkat ini sampai terkirim atau dibatalkan, dan tidak ikut dihitung di angka bawah. Jadi angka di bawah adalah data riwayat yang benar-benar tersimpan di sini (rujukan media, stiker, dan teks), bukan ukuran berkas aslinya dan bukan perkiraan dari jumlah pesan.</p>
     <div id="penyimpananList" style="display:grid;gap:6px" aria-live="polite"></div>
     <button class="btn ghost danger" id="bersihkanMediaBtn" aria-describedby="bersihkanMediaNote">Bersihkan media</button>
     <p class="note" id="bersihkanMediaNote">Membersihkan media hanya membuang media pesan biasa yang sudah terkirim dari perangkat ini. Pesan berbintang, pesan tersemat, media yang masih antre, dan foto sekali lihat yang belum dilihat dilewati. Pesan teks dan keterangannya tetap. Pasangan tetap punya salinannya dan tidak melihat penanda apa pun.</p>
+    <p class="note">Antre unggah lampiran: kalau unggah foto atau dokumen gagal, salinan terenkripsinya tersimpan di perangkat ini (ciphertext saja; nama dan jenis berkas ikut di dalam amplop terenkripsi, server tidak melihat isinya), maksimal 20 lampiran, dan tidak hilang saat halaman dimuat ulang. Antre tidak terkirim sendiri saat koneksi kembali, biar kuota tidak keluar diam-diam: ketuk Coba lagi di bar antre unggah di atas chat, atau Batal buat membuangnya. Antre penuh menolak lampiran baru, yang lama tidak dibuang diam-diam. Yang tertunda lebih dari 7 hari berlabel tanggal tertundanya dan diminta konfirmasi dulu sebelum dicoba lagi, tidak pernah terkirim diam-diam. Selama terkunci PIN antre menunggu kunci dibuka. Antre cuma di perangkat ini, tidak masuk ekspor chat dan cadangan, dan ikut terhapus kalau riwayat di perangkat ini dihapus. Pasangan versi lama menerima gelembung foto atau dokumen yang sama seperti kirim biasa. Tanpa AI.</p>
     <button class="btn ghost danger" id="clearBtn">Hapus riwayat di perangkat ini</button>
     <button class="btn ghost" id="resetSessionBtn">Hapus sesi di perangkat ini</button>
     <p class="note">Hapus sesi hanya kalau perangkat ini nyangkut di ruangan yang salah. Sesudah itu buka lagi link saya atau link dia, sesuai orangnya.</p>
@@ -1796,6 +1803,68 @@ function dokumenVideo(m) {
     ["mp4","webm","mov","m4v","3gp","mkv"].includes(ekstensiBerkas(m.fileName || ""));
 }
 /* DOKUMEN-SELESAI */
+
+/* Antre unggah lampiran persisten (Odin/Saga 29 Des 02.01):
+   unggahan foto/dokumen yang gagal disimpan di perangkat ini
+   sebagai ciphertext saja (enkripsi sebelum antre; nama, jenis,
+   ukuran, keterangan ada di dalam amplop terenkripsi), jadi
+   tidak hilang saat halaman dimuat ulang. Coba lagi manual
+   saja, tidak otomatis saat tersambung, biar kuota tidak
+   keluar diam-diam (Kvasir). Maksimal 20 lampiran; penuh
+   ditolak, yang lama tidak dibuang diam-diam (Ullr). Tertunda
+   lebih dari 7 hari berlabel tanggalnya dan wajib konfirmasi
+   sebelum dicoba lagi, tidak terkirim diam-diam (Dongyue).
+   Selama terkunci PIN antre menunggu kunci dibuka (Thor).
+   Label lokal saja, muatan chat tetap yang lama, pasangan
+   versi lama menerima gelembung yang sama (Lodurr). Hapus
+   riwayat perangkat ikut menghapus antre (Audumla). */
+/* antre-unggah-mulai */
+const ANTRE_MAKS = 20;
+const ANTRE_LAMA_MS = 7 * 24 * 60 * 60 * 1000;
+function antreBolehTambah(jumlah, sudahAda) {
+  return !!sudahAda || Number(jumlah) < ANTRE_MAKS;
+}
+function antreUmurLama(ts, now) {
+  return Number(now) - Number(ts) > ANTRE_LAMA_MS;
+}
+function antreTanggal(ts) {
+  try {
+    return new Date(Number(ts)).toLocaleDateString("id-ID",
+      { day: "numeric", month: "short", year: "numeric" });
+  } catch { return ""; }
+}
+function antreMetaSah(meta) {
+  if (!meta || typeof meta !== "object") return false;
+  if (!Number.isFinite(meta.fileSize) || meta.fileSize < 0) return false;
+  if (meta.jenis === "foto")
+    return Number.isInteger(meta.w) && meta.w > 0 &&
+      Number.isInteger(meta.h) && meta.h > 0 &&
+      typeof (meta.text || "") === "string";
+  if (meta.jenis === "dokumen")
+    return typeof meta.fileName === "string" && !!meta.fileName &&
+      typeof meta.imgType === "string" && !!meta.imgType;
+  return false;
+}
+function antreLabel(meta, ts, now) {
+  const nama = meta && meta.jenis === "foto"
+    ? (meta.sekaliLihat ? "Foto sekali lihat" : "Foto")
+    : potongTengahNama(sanitasiNamaBerkas((meta && meta.fileName) || "berkas"), 40);
+  const ukuran = meta && Number.isFinite(meta.fileSize)
+    ? " \u2022 " + formatUkuranDokumen(meta.fileSize) : "";
+  const lama = antreUmurLama(ts, now) ? " Sudah lebih dari 7 hari." : "";
+  return "Antre unggah \u2014 menunggu koneksi: " + nama + ukuran +
+    " \u00b7 tertunda sejak " + antreTanggal(ts) + "." + lama;
+}
+function antreExtra(meta, imgId) {
+  if (meta.jenis === "foto")
+    return { imgId, w: meta.w, h: meta.h, text: meta.text || "",
+      fileSize: meta.fileSize,
+      sekaliLihat: meta.sekaliLihat || undefined };
+  return { imgId, imgType: String(meta.imgType).slice(0, 100),
+    fileName: sanitasiNamaBerkas(meta.fileName),
+    fileSize: meta.fileSize };
+}
+/* antre-unggah-selesai */
 function segarkanHematData() {
   const b = document.getElementById("hematDataBtn");
   if (!b) return;
@@ -7433,6 +7502,122 @@ async function sendStickerBlob(blob) {
   photoCache.set(imgId, URL.createObjectURL(blob));
   await sendMessage({ imgId, w: 512, h: 512, imgType: "image/png", stickerPhoto: true, fileSize: blob.size });
 }
+/* Antre unggah: IndexedDB khusus, isinya cuma ciphertext blob
+   + amplop metadata terenkripsi + id/ruangan/tanggal antre.
+   Nama dan jenis berkas tidak pernah tersimpan polos. */
+let antreTerlihat = 0;
+const antreSedang = new Set();
+function antreDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open("duan-antre-unggah", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("antre", { keyPath: "id" });
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function antreTx(mode, fn) {
+  const db = await antreDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("antre", mode);
+    const req = fn(tx.objectStore("antre"));
+    tx.oncomplete = () => resolve(req && req.result);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("antre batal"));
+  });
+}
+async function antreDaftar() {
+  const semua = (await antreTx("readonly", (st) => st.getAll())) || [];
+  return semua.filter((x) => x && x.roomId === roomId && x.sealed && x.amplop)
+    .sort((a, b) => a.ts - b.ts);
+}
+async function antreSimpan(imgId, sealed, meta) {
+  const ada = await antreDaftar();
+  if (!antreBolehTambah(ada.length, ada.some((x) => x.id === imgId)))
+    return "penuh";
+  const amplop = await seal(meta);
+  await antreTx("readwrite", (st) =>
+    st.put({ id: imgId, roomId, ts: Date.now(), sealed, amplop }));
+  await renderAntreUnggah();
+  return "tersimpan";
+}
+async function antreHapus(id) {
+  await antreTx("readwrite", (st) => st.delete(id));
+  await renderAntreUnggah();
+}
+async function antreBersihkanRuangan() {
+  const ada = await antreDaftar();
+  for (const x of ada)
+    await antreTx("readwrite", (st) => st.delete(x.id));
+  await renderAntreUnggah();
+}
+async function antreCobaLagi(item, meta) {
+  if (antreSedang.has(item.id)) return;
+  let terkunci = false;
+  try { terkunci = !!pinTerkunci; } catch {}
+  if (terkunci) { toast("PIN terkunci, antre unggah menunggu kunci dibuka."); return; }
+  if (!antreMetaSah(meta)) { toast("Antre unggah ini tidak terbaca, batalkan saja ya."); return; }
+  if (blokirAktif()) {
+    toast("Pasangan diblokir di perangkat ini. Buka blokir di Pengaturan dulu kalau mau mengirim.");
+    return;
+  }
+  if (antreUmurLama(item.ts, Date.now()) &&
+      !confirm(antreLabel(meta, item.ts, Date.now()) +
+        " Masih mau dikirim sekarang?")) return;
+  antreSedang.add(item.id);
+  toast("Mengunggah antre lampiran\u2026");
+  try {
+    await uploadBlob(item.id, item.sealed);
+    const m = await sendMessage(antreExtra(meta, item.id));
+    if (!m) { toast("Lampiran belum terkirim, antre tetap tersimpan."); return; }
+    await antreHapus(item.id);
+    toast("Antre lampiran terkirim.");
+  } catch {
+    toast("Masih gagal unggah, antre tetap tersimpan di perangkat ini.");
+  } finally {
+    antreSedang.delete(item.id);
+    renderAntreUnggah();
+  }
+}
+async function renderAntreUnggah() {
+  const bar = $("antreUnggahBar");
+  if (!bar || !roomId) return;
+  let items = [];
+  try { items = await antreDaftar(); } catch {}
+  antreTerlihat = items.length;
+  bar.replaceChildren();
+  bar.classList.toggle("show", items.length > 0);
+  for (const item of items) {
+    let meta = null;
+    try { meta = await openSealed(item.amplop); } catch {}
+    if (meta && !antreMetaSah(meta)) meta = null;
+    const row = document.createElement("div");
+    row.className = "antreitem";
+    const teks = document.createElement("span");
+    teks.className = "antretext";
+    teks.setAttribute("role", "status");
+    teks.textContent = meta
+      ? antreLabel(meta, item.ts, Date.now())
+      : "Antre unggah \u2014 menunggu koneksi \u00b7 tertunda sejak " +
+        antreTanggal(item.ts) + ". Labelnya tidak terbaca.";
+    const coba = document.createElement("button");
+    coba.type = "button"; coba.className = "bisuoff";
+    coba.textContent = antreSedang.has(item.id) ? "Mengunggah\u2026" : "Coba lagi";
+    coba.disabled = !meta || antreSedang.has(item.id);
+    coba.setAttribute("aria-label", "Coba lagi unggah lampiran antre");
+    coba.addEventListener("click", () => antreCobaLagi(item, meta));
+    const batal = document.createElement("button");
+    batal.type = "button"; batal.className = "bisuoff";
+    batal.textContent = "Batal";
+    batal.setAttribute("aria-label", "Batalkan antre unggah lampiran");
+    batal.addEventListener("click", async () => {
+      if (!confirm("Batalkan antre unggah ini? Lampirannya tidak terkirim dan salinan antre terenkripsi di perangkat ini dihapus.")) return;
+      try { await antreHapus(item.id); toast("Antre unggah dibatalkan."); }
+      catch { toast("Antre unggah gagal dibatalkan, coba lagi ya."); }
+    });
+    row.append(teks, coba, batal);
+    bar.append(row);
+  }
+}
 async function renderFavorites() {
   let items = [];
   try { items = (await favTx("readonly", (st) => st.getAll())) || []; } catch {}
@@ -7912,10 +8097,12 @@ async function kirimFile(file) {
   /* ID lampiran tetap selama coba lagi: unggahan ulang ID yang
      sama dijawab 409 = sudah ada, tidak menggandakan blob. */
   const imgId = crypto.randomUUID();
+  let sealed;
+  try { sealed = await sealBytes(await file.arrayBuffer()); }
+  catch { toast("Dokumen gagal disiapkan, belum terkirim."); return; }
   for (;;) {
     toast("Mengunggah " + rencana.nama + "…");
     try {
-      const sealed = await sealBytes(await file.arrayBuffer());
       await uploadBlob(imgId, sealed);
       photoCache.set(imgId, URL.createObjectURL(file));
       await sendMessage({ imgId,
@@ -7923,8 +8110,22 @@ async function kirimFile(file) {
         fileName: rencana.nama, fileSize: file.size });
       return;
     } catch {
-      if (!confirm("Gagal unggah — " + rencana.nama +
-          " belum terkirim. Coba lagi dengan berkas yang sama?")) {
+      let hasil = null;
+      try {
+        hasil = await antreSimpan(imgId, sealed, { jenis: "dokumen",
+          imgType: String(file.type || "application/octet-stream").slice(0, 100),
+          fileName: rencana.nama, fileSize: file.size });
+      } catch {}
+      if (hasil === "tersimpan") {
+        toast("Gagal unggah — " + rencana.nama +
+          " tersimpan di antre unggah perangkat ini. Ketuk Coba lagi di bar antre kalau koneksi membaik.");
+        return;
+      }
+      const sebab = hasil === "penuh"
+        ? "Antre unggah penuh (20 lampiran), yang lama tidak dibuang. "
+        : "Antre unggah tidak bisa disimpan di perangkat ini. ";
+      if (!confirm(sebab + "Gagal unggah — " + rencana.nama +
+          " belum terkirim. Coba lagi sekarang dengan berkas yang sama?")) {
         toast("Dokumen belum terkirim.");
         return;
       }
@@ -8050,10 +8251,28 @@ $("sendPhotoBtn").addEventListener("click", async () => {
   $("sekaliLihatInput").disabled = true;
   segarkanKualitasFoto();
   if (jumlah === 1) toast("mengirim foto…");
+  let antreFoto = 0;
   const hasil = await kirimFotoBerurutan(fotos, async (foto, i) => {
     const imgId = crypto.randomUUID();
     const sealed = await sealBytes(await foto.blob.arrayBuffer());
-    await uploadBlob(imgId, sealed);
+    try {
+      await uploadBlob(imgId, sealed);
+    } catch (e) {
+      let hasilAntre = null;
+      try {
+        hasilAntre = await antreSimpan(imgId, sealed, { jenis: "foto",
+          w: foto.w, h: foto.h, text: i === 0 ? caption : "",
+          fileSize: foto.blob.size, sekaliLihat: !!sekaliLihat });
+      } catch {}
+      if (hasilAntre !== "tersimpan") {
+        if (hasilAntre === "penuh")
+          toast("Antre unggah penuh (20 lampiran), yang lama tidak dibuang. Foto tetap di pratinjau.");
+        throw e;
+      }
+      antreFoto++;
+      if (i === 0) pendingKeteranganTerkirim = true;
+      return;
+    }
     if (!sekaliLihat) photoCache.set(imgId, URL.createObjectURL(foto.blob));
     await sendMessage({ imgId, w: foto.w, h: foto.h, text: i === 0 ? caption : "",
       fileSize: foto.blob.size, sekaliLihat: sekaliLihat || undefined });
@@ -8069,6 +8288,7 @@ $("sendPhotoBtn").addEventListener("click", async () => {
   if (!hasil.sisa.length) {
     bersihkanPratinjauFoto();
     $("photoPreview").close();
+    if (antreFoto) toast(antreFoto + " foto gagal unggah dan tersimpan di antre unggah perangkat ini. Ketuk Coba lagi di bar antre kalau koneksi membaik.");
     return;
   }
   pendingPhotos = hasil.sisa;
@@ -8083,7 +8303,7 @@ $("closePhotoFullBtn").addEventListener("click", () => { $("photoFull").close();
 
 /* ---------- langsung chat ---------- */
 async function enterRoom() {
-  restore(); segarkanSementara(); renderSementara(); renderJadwal(); restoreDraft(); render(false); setStatus(); connect(); checkJadwal();
+  restore(); segarkanSementara(); renderSementara(); renderJadwal(); renderAntreUnggah(); restoreDraft(); render(false); setStatus(); connect(); checkJadwal();
   setTimeout(() => input.focus(), 350);
 }
 
@@ -8322,7 +8542,9 @@ $("bersihkanMediaJalan").addEventListener("click", () => {
 $("clearBtn").addEventListener("click", () => {
   const nJadwal = loadJadwal().length;
   if (!confirm("Hapus riwayat chat di perangkat ini? Di perangkat dia tetap ada." +
-    (nJadwal ? " " + nJadwal + " pesan terjadwal ikut terhapus dan tidak terkirim." : ""))) return;
+    (nJadwal ? " " + nJadwal + " pesan terjadwal ikut terhapus dan tidak terkirim." : "") +
+    (antreTerlihat ? " " + antreTerlihat + " lampiran antre unggah ikut terhapus dan tidak terkirim." : ""))) return;
+  antreBersihkanRuangan().catch(() => {});
   localStorage.setItem("duan:cleared:" + roomId, String(Date.now()));
   messages.clear(); localStorage.removeItem(storeKey());
   localStorage.removeItem(starredKey()); localStorage.removeItem(pinnedKey()); localStorage.removeItem(remindersKey()); try { localStorage.removeItem(capDibacaKey()); } catch {} try { localStorage.removeItem(jadwalKey()); } catch {} renderJadwal(); try { localStorage.removeItem(terhapusKey()); localStorage.removeItem(hapusLokalKey()); localStorage.removeItem(mediaDibersihkanKey()); } catch {} clearAllDrafts();
@@ -11032,6 +11254,7 @@ function pinBukaLayar() {
     jadwalSesudahBukaKunci();
   if (typeof renderPengingatCadangan === "function") renderPengingatCadangan();
   if (typeof renderBalasCepat === "function") renderBalasCepat();
+  if (typeof renderAntreUnggah === "function") renderAntreUnggah();
 }
 function segarkanPinBtn() {
   const nyala = pinAktif();
