@@ -31,7 +31,8 @@ function jamTenangAktifSw(cfg, now) {
 // seperti halaman, karena hilang tidak bisa dibedakan dari
 // belum pernah menyalakan (bawaannya mati). Panggilan tidak
 // pernah digenerikkan.
-function teksPushSw(data, sembunyi) {
+function teksPushSw(data, sembunyi, blokir) {
+  if (blokir === true) return { title: "Duan", body: "Ada pesan baru buatmu" };
   if (data && data.call) return { title: data.title, body: data.body };
   if (sembunyi === true) return { title: "Duan", body: "Ada pesan baru buatmu" };
   return { title: data.title, body: data.body };
@@ -45,22 +46,24 @@ self.addEventListener("push", (event) => {
   let data = { title: "Duan", body: "Ada pesan baru buatmu" };
   try { data = { ...data, ...event.data.json() }; } catch {}
   event.waitUntil((async () => {
-    let tenang = false, sembunyi = false;
+    let tenang = false, sembunyi = false, blokir = false;
+    try { blokir = await bacaKvSw("blokirPasangan"); } catch {}
     if (!data.call) {
       try { tenang = jamTenangAktifSw(await bacaKvSw("jamTenang"), Date.now()); } catch {}
       try { sembunyi = await bacaKvSw("sembunyiIsiNotifikasi"); } catch {}
     }
-    const teks = teksPushSw(data, sembunyi);
+    const teks = teksPushSw(data, sembunyi, blokir);
     await self.registration.showNotification(teks.title, {
       body: teks.body,
       icon: "icon-192.png",
       badge: "icon-192.png",
       tag: data.call ? "duan-call" : "duan-chat-" + Date.now(),
-      renotify: !tenang,
-      silent: tenang,
-      requireInteraction: !!data.call,
-      vibrate: data.call ? [600, 200, 600, 200, 600, 200, 600] : tenang ? undefined : [250, 100, 250],
-      actions: data.call
+      renotify: !tenang && blokir !== true,
+      silent: tenang || blokir === true,
+      requireInteraction: !!data.call && blokir !== true,
+      vibrate: blokir === true ? undefined : data.call ? [600, 200, 600, 200, 600, 200, 600] : tenang ? undefined : [250, 100, 250],
+      actions: blokir === true ? []
+        : data.call
         ? [{ action: "jawab", title: "Jawab" }, { action: "tolak", title: "Tolak" }]
         : [{ action: "balas", title: "Balas" }, { action: "cepat-love", title: "❤️" },
            { action: "cepat-iya", title: "iya" }],

@@ -1112,6 +1112,8 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn ghost" id="sembunyiDibacaBtn" aria-pressed="false">Sembunyikan tanda dibaca: mati</button>
     <button class="btn ghost" id="sembunyiOnlineBtn" aria-pressed="false">Sembunyikan terakhir dilihat/online: mati</button>
     <p class="note">Dua sakelar ini cuma di perangkat ini, tanpa AI, dan tidak disimpan di data bersama server. Menyembunyikan berarti berhenti mengirim sinyalnya, bukan cuma menyembunyikan tampilan: tanda dibaca tidak dikirim dan tidak ditulis ke data bersama, terakhir dilihat/online dan indikator mengetik juga berhenti. Timbal balik: selama kamu menyembunyikan, status pasangan yang sama juga tidak ditampilkan ke kamu. Sinyal yang sudah terkirim sebelum sakelar menyala tidak bisa ditarik, pasangan versi lama mungkin masih menampilkan status terakhir yang sudah mereka terima, dan perangkat lain tetap mengirim sampai sakelar ini dinyalakan di sana. Saat sakelar dimatikan lagi hanya sinyal baru yang berjalan; bacaan selama sembunyi tidak dikirim susulan. Server tetap tahu kapan perangkatmu tersambung dan mengambil pesan, jadi ini menyembunyikan dari pasangan, bukan dari server. Pesan sementara yang kamu kirim dihitung sejak tanda dibaca pasangan diterima; kalau pasangan menyembunyikan tanda dibacanya, pesan itu bisa bertahan sampai batas belum terbaca 30 hari di perangkatmu.</p>
+    <button class="btn ghost" id="blokirBtn" aria-pressed="false">Blokir pasangan di perangkat ini: mati</button>
+    <p class="note">Blokir di perangkat ini saja. Pasangan tidak diberi tahu. Pesan mereka tetap sampai ke server, tetapi tidak ditampilkan di perangkat ini. Pesan yang masuk selama blokir tidak akan ditampilkan sesudah blokir dibuka, panggilan masuk tidak berdering, dan kamu tidak bisa mengirim pesan atau menelepon selama blokir nyala. Pesan terjadwal dibatalkan saat blokir dinyalakan; draf tetap tersimpan di perangkat ini. Tanda dibaca, online, dan indikator mengetik berhenti dua arah selama blokir. Riwayat lama tetap bisa dibaca. Blokir cuma tersimpan di perangkat ini per ruangan, tanpa AI, tidak ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus. Perangkat lain tetap menerima sampai blokir dinyalakan di sana, dan pasangan bisa muncul lagi lewat ruangan atau perangkat lain, jadi blokir ini bukan jaminan keselamatan. Notifikasi push saat halaman tertutup jadi generik dan diam tanpa tombol balas selama blokir nyala.</p>
     <button class="btn ghost" id="pinLockBtn">Kunci PIN: mati</button>
     <button class="btn ghost" id="pinNowBtn" hidden>Kunci sekarang</button>
     <button class="btn ghost" id="pinAutoBtn" hidden>Kunci otomatis: 1 menit di latar</button>
@@ -1816,6 +1818,55 @@ window.addEventListener("storage", (e) => {
   segarkanSembunyiNotif();
   sinkronSembunyiNotifSw();
 });
+/* blokir pasangan lokal (Odin+Saga 28 Des 19.01): per ruangan
+   di perangkat ini saja, tanpa AI. Nilai tersimpan "1:<ts
+   mulai blokir>"; nilai lain yang tidak kosong dianggap blokir
+   nyala sejak 0 (Kvasir: data rusak tidak membuka blokir
+   diam-diam). Pesan pasangan sesudah ts blokir dibuang +
+   tombstone lokal supaya riwayat server tidak
+   membangkitkannya sesudah blokir dibuka (Hlin/Magni);
+   riwayat sebelum blokir tetap terbaca. Sinyal pasangan
+   (mengetik/online/dibaca/panggilan/reaksi/edit/hapus)
+   diabaikan, sinyal sendiri berhenti (Indra). Boolean
+   disinkronkan ke IndexedDB duan-sw supaya push halaman
+   tertutup generik diam tanpa aksi balas. */
+/* blokir-mulai */
+function blokirNilai(raw) {
+  if (!raw) return 0;
+  const m = /^1:(\d+)$/.exec(String(raw));
+  return m ? Number(m[1]) : 1;
+}
+function blokirPutuskan(blokirSejak, punyaSaya, kind, ts) {
+  if (!blokirSejak || punyaSaya) return "lewat";
+  if (kind === "chat") return Number(ts) > blokirSejak ? "buang" : "lewat";
+  return "abaikan";
+}
+/* blokir-selesai */
+const blokirKey = () => "duan:blokir:" + roomId;
+function blokirSejak() {
+  if (!roomId) return 0;
+  try { return blokirNilai(localStorage.getItem(blokirKey())); } catch { return 0; }
+}
+function blokirAktif() { return blokirSejak() > 0; }
+function sinkronBlokirSw() {
+  try {
+    const req = indexedDB.open("duan-sw", 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains("kv")) req.result.createObjectStore("kv");
+    };
+    req.onsuccess = () => {
+      try { req.result.transaction("kv", "readwrite").objectStore("kv")
+        .put(blokirAktif(), "blokirPasangan"); } catch {}
+    };
+  } catch {}
+}
+function segarkanBlokir() {
+  const b = document.getElementById("blokirBtn");
+  if (b) {
+    b.textContent = "Blokir pasangan di perangkat ini: " + (blokirAktif() ? "nyala" : "mati");
+    b.setAttribute("aria-pressed", String(blokirAktif()));
+  }
+}
 /* Seek voice note (Odin/Saga/Freyr/Ve 27 Des 22.01): lokal saja,
    tanpa AI, posisi putar tidak dikirim ke server/pasangan. */
 let vnBunyi = null;
@@ -2602,6 +2653,7 @@ async function setupCrypto(bytes, role = null) {
   myRole = role;
   cryptoKey = await crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt","decrypt"]);
   roomId = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
+  if (typeof segarkanBlokir === "function") { segarkanBlokir(); sinkronBlokirSw(); }
   await hitungProof();
   penanda = await DuanAuth.buatPenanda(bytes, roomId);
   if (role) {
@@ -4487,6 +4539,7 @@ function labelJamJadwal(at) {
   return label.replace(/(\d{1,2}[.:]\d{2})$/, "pukul $1");
 }
 async function kirimJadwal(x) {
+  if (blokirAktif()) return false;
   if (jadwalJalan) return false;
   jadwalJalan = true;
   try {
@@ -5920,12 +5973,13 @@ async function sendSignal(obj) {
   } catch {}
 }
 function sendPresence(force = false) {
-  if (sembunyiOnline) return;
+  if (sembunyiOnline || blokirAktif()) return;
   if (!force && Date.now() - lastPresenceSent < 4000) return;
   lastPresenceSent = Date.now();
   sendSignal({ kind:"presence" });
 }
 function sendRead() {
+  if (blokirAktif()) return;
   const arr = [...messages.values()].filter((m) =>
     m.fromRole ? m.fromRole !== myRole : m.from !== clientId);
   if (!arr.length) return;
@@ -5976,6 +6030,9 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
   if (!obj) return;
   if (onlyEdit && obj.kind !== "edit" && obj.kind !== "delete" && obj.kind !== "poll-vote") return;
   const punyaSaya = obj.from === clientId;
+  const putusanBlokir = blokirPutuskan(blokirSejak(), punyaSaya, obj.kind, obj.ts);
+  if (putusanBlokir === "buang") { simpanHapusLokal(obj.id); return; }
+  if (putusanBlokir === "abaikan") return;
   if (obj.name && !punyaSaya) partner.name = obj.name;
   if (obj.kind === "chat") {
     if (loadHilang().has(obj.id)) return;
@@ -6314,7 +6371,7 @@ input.addEventListener("blur", saveDraft);
 input.addEventListener("input", () => {
   autogrow();
   scheduleDraft();
-  if (!sembunyiOnline && !editingMsg && input.value.trim() && Date.now() - lastTypingSent > 2500) {
+  if (!sembunyiOnline && !blokirAktif() && !editingMsg && input.value.trim() && Date.now() - lastTypingSent > 2500) {
     lastTypingSent = Date.now(); sendSignal({ kind:"typing" });
   }
 });
@@ -6430,6 +6487,10 @@ $("composer").addEventListener("submit", async (e) => {
 
 /* emoji, stiker, foto */
 async function sendMessage(extra) {
+  if (blokirAktif()) {
+    toast("Pasangan diblokir di perangkat ini. Buka blokir di Pengaturan dulu kalau mau mengirim.");
+    return null;
+  }
   // Mengirim pesan = niat melanjutkan percakapan, ruangan keluar
   // arsip sendiri (Hermes); pesan masuk tidak mengeluarkannya.
   if (loadArsip()) {
@@ -7111,6 +7172,26 @@ $("vnBerurutanBtn").addEventListener("click", () => {
 });
 segarkanPrivasi();
 segarkanSembunyiNotif();
+segarkanBlokir();
+sinkronBlokirSw();
+$("blokirBtn").addEventListener("click", () => {
+  if (!blokirAktif()) {
+    if (!confirm("Blokir pasangan di perangkat ini saja? Pasangan tidak diberi tahu. Pesan mereka tetap sampai ke server, tetapi tidak ditampilkan di perangkat ini. Pesan yang masuk selama blokir tidak akan ditampilkan sesudah blokir dibuka. Pesan terjadwal dibatalkan.")) return;
+    try { localStorage.setItem(blokirKey(), "1:" + Date.now()); } catch {}
+    const jadwal = loadJadwal();
+    if (jadwal.length) { saveJadwal([]); renderJadwal(); }
+    partner.online = false; partner.typingUntil = 0; setStatus();
+    toast("Pasangan diblokir di perangkat ini" + (jadwal.length ? ", " + jadwal.length + " pesan terjadwal dibatalkan" : "") + ". Pasangan tidak diberi tahu.");
+  } else {
+    if (!confirm("Buka blokir pasangan di perangkat ini? Pesan yang masuk selama blokir tetap tidak ditampilkan; hanya pesan baru yang masuk lagi.")) return;
+    try { localStorage.removeItem(blokirKey()); } catch {}
+    sendPresence(true);
+    toast("Blokir dibuka di perangkat ini. Pesan selama blokir tidak ditampilkan.");
+  }
+  segarkanBlokir();
+  sinkronBlokirSw();
+  render(false);
+});
 $("sembunyiNotifBtn").addEventListener("click", () => {
   sembunyiIsiNotifikasi = !sembunyiIsiNotifikasi;
   try { localStorage.setItem(SEMBUNYI_NOTIF_KEY, sembunyiIsiNotifikasi ? "1" : "0"); } catch {}
@@ -8208,6 +8289,10 @@ function newPc() {
   return conn;
 }
 async function startCall(video) {
+  if (blokirAktif()) {
+    toast("Pasangan diblokir di perangkat ini. Buka blokir di Pengaturan dulu kalau mau menelepon.");
+    return;
+  }
   if (callState !== "idle") return;
   if (!wsOpen && !cadanganHidup) { toast("belum tersambung, tunggu sebentar ya"); return; }
   const gen = ++callGen;
