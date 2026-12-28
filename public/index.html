@@ -1148,6 +1148,9 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <p class="note" id="balasCepatStatus" aria-live="polite"></p>
     <button class="btn ghost" id="exportChatBtn">Ekspor riwayat chat (.txt)</button>
     <p class="note">Ekspor dibuat di perangkat ini dari riwayat yang tersimpan di sini (maksimal 500 pesan terakhir). Di dialog ekspor kamu memilih 7 hari terakhir, 30 hari terakhir, atau Semua riwayat; rentang dihitung dari tanggal lokal perangkat ini saat ekspor, dari pukul 00.00.00 hari pertama rentang sampai akhir hari ini. Rentang 7 / 30 hari hanya berisi pesan yang sudah terkirim atau diterima dan waktunya masuk rentang: pesan antre dan pesan terjadwal yang belum terkirim tidak masuk rentang mana pun, sedangkan Semua riwayat seperti sebelumnya, termasuk penanda belum terkirim untuk pesan antre. Reaksi hanya ikut menempel pada pesan induknya yang masuk rentang. Riwayat di perangkat ini hanya menyimpan maksimal 500 pesan terakhir, jadi rentang lama mungkin tidak lengkap. Kalau tidak ada pesan pada rentang ini di perangkat ini, tidak ada file yang dibuat. Pilihan rentang tidak disimpan, tidak ke server atau pasangan, dan tidak masuk cadangan terenkripsi. File hasilnya teks biasa dan tidak terenkripsi, jadi simpan baik-baik dan jangan dibagikan sembarangan. Foto, stiker, dan suara ditulis sebagai penanda, bukan ikut di file.</p>
+    <button class="btn ghost" id="importChatBtn">Impor riwayat chat (.txt)</button>
+    <input type="file" id="importChatInput" accept=".txt,text/plain" class="sr" aria-label="Pilih file ekspor riwayat chat Duan">
+    <p class="note">Impor hanya dari berkas ekspor .txt Duan sendiri dan hanya masuk ke riwayat di perangkat ini: tidak dikirim ke server atau pasangan, tanpa AI, dan tidak memicu notifikasi, bunyi, getar, atau tanda belum dibaca. Sebelum masuk kamu lihat pratinjau jumlahnya dan memetakan sendiri tiap nama pengirim ke saya atau pasangan; nama tidak ditebak. Pesan yang sama persis (pengirim, menit, dan isi) tidak digandakan, termasuk kalau berkas yang sama diimpor lagi atau hasil ekspor ulang diimpor kembali. Riwayat perangkat ini hanya menyimpan 500 pesan terakhir, jadi pesan impor yang lebih lama dari itu tidak ikut tersimpan. Foto, stiker, dan suara tetap penanda teks karena file medianya tidak ada di .txt. Berkas .txt bisa diubah siapa pun, jadi hasil impor berlabel impor lokal dan keasliannya tidak terverifikasi. Pengaturanmu tidak berubah karena impor. Maksimal berkas 10 MB dan 20.000 pesan.</p>
     <button class="btn ghost" id="backupChatBtn">Unduh cadangan chat terenkripsi kata sandi</button>
     <button class="btn ghost" id="restoreChatBtn">Pulihkan chat dari cadangan terenkripsi</button>
     <input type="file" id="restoreChatInput" accept=".json,application/json" class="sr" aria-label="Pilih file cadangan chat terenkripsi">
@@ -1251,6 +1254,18 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <p class="note" id="exportKosong" role="alert" aria-live="polite" hidden>Tidak ada pesan pada rentang ini di perangkat ini.</p>
     <button type="button" class="btn" id="exportJalan">Ekspor</button>
     <button type="button" class="btn ghost" id="exportBatal">Batal</button>
+  </div>
+</dialog>
+
+<dialog id="importDlg" aria-labelledby="importTitle">
+  <h2 id="importTitle">Impor riwayat chat</h2>
+  <div class="stack" style="margin-top:14px">
+    <p class="note" id="importRingkasan" aria-live="polite"></p>
+    <div id="importPeta" style="display:grid;gap:8px"></div>
+    <p class="note">Impor di perangkat ini saja. Pesan hasil impor ikut ekspor berikutnya sebagai pesan biasa. Pesan yang sama persis tidak digandakan. Berkas .txt bisa diubah siapa pun, jadi nama, jam, dan isi hasil impor tidak terverifikasi; reaksinya tidak ikut pulih, dan foto/stiker/suara tetap penanda teks.</p>
+    <p class="note" id="importProgres" aria-live="polite" hidden></p>
+    <button type="button" class="btn" id="importJalan" disabled>Impor</button>
+    <button type="button" class="btn ghost" id="importBatal">Batal</button>
   </div>
 </dialog>
 
@@ -3005,14 +3020,7 @@ function bisaTeruskan(m) {
     m.status !== "antre" && m.status !== "mengirim" &&
     !loadHapusLokal().has(m.id);
 }
-function barisEkspor(m) {
-  const d = new Date(m.ts);
-  const pad = (n) => String(n).padStart(2, "0");
-  const waktu = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
-    " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
-  // ekspor memakai nama yang tampil di perangkat ini:
-  // nama panggilan lokal kalau ada, bukan snapshot nama asli
-  const siapa = String(m.from === clientId ? (myName || "Saya") : partnerLabel()).replace(/\s+/g, " ").trim() || "Tanpa nama";
+function isiEkspor(m) {
   const isi = [];
   if (m.deleted) isi.push("[pesan dihapus]");
   else if (m.quote && m.quote.text) isi.push("(membalas: " + String(m.quote.text).replace(/\s+/g, " ").slice(0, 80) + ")");
@@ -3031,9 +3039,19 @@ function barisEkspor(m) {
   else if (!m.deleted && !m.mediaDibersihkan && m.voice) isi.push("[pesan suara" + (m.dur ? " " + Math.round(m.dur) + " detik" : "") + "]");
   if (!m.deleted && !m.mediaDibersihkan && m.fileName) isi.push("[file: " + m.fileName + "]");
   if (!isi.length) isi.push("[pesan]");
+  return isi.join(" ");
+}
+function barisEkspor(m) {
+  const d = new Date(m.ts);
+  const pad = (n) => String(n).padStart(2, "0");
+  const waktu = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
+    " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+  // ekspor memakai nama yang tampil di perangkat ini:
+  // nama panggilan lokal kalau ada, bukan snapshot nama asli
+  const siapa = String(m.from === clientId ? (myName || "Saya") : partnerLabel()).replace(/\s+/g, " ").trim() || "Tanpa nama";
   // baris lanjutan pesan multi-baris diindentasi, biar tidak
   // terlihat seperti pesan baru (masukan Ullr)
-  let baris = "[" + waktu + "] " + siapa + ": " + isi.join(" ").replace(/\n/g, "\n    ");
+  let baris = "[" + waktu + "] " + siapa + ": " + isiEkspor(m).replace(/\n/g, "\n    ");
   if (!m.deleted && pollSah(m.poll)) {
     const h = hitungSuara(m);
     baris += "  (jajak: " + pollSah(m.poll).options.map((o, i) =>
@@ -3155,6 +3173,403 @@ function exportChat() {
 $("exportChatBtn").addEventListener("click", bukaDialogEkspor);
 $("exportJalan").addEventListener("click", exportChat);
 $("exportBatal").addEventListener("click", () => $("exportDlg").close());
+
+/* ---------- impor riwayat dari ekspor .txt Duan ---------- */
+// Kontrak Odin+Saga 28 Des 23.01 (Thor/Kvasir/Lodurr/Hlin/
+// Zhurong/Dongyue/Audumla/Amun/Inari/Ullr/Magni/Freyr): hanya
+// .txt ekspor Duan yang headernya dikenal, diproses lokal di
+// perangkat ini saja, tanpa AI, tidak ke server/pasangan.
+// Pratinjau jumlah + pemetaan nama pengirim oleh user (tidak
+// ditebak) sebelum impor, batal tidak mengubah apa pun.
+// Hasil impor origin "local_import": tidak memicu notifikasi,
+// bunyi, getar, badge, tanda belum dibaca, atau tanda dibaca,
+// tidak dianggap terkirim, dan tidak bisa diedit/dihapus
+// untuk semua/direaksi (itu semua jalur ke pasangan).
+// Dedupe lokal hitung kemunculan dari peran + menit + isi
+// persis, jadi impor ulang dan ekspor-ulang-lalu-impor tidak
+// menggandakan; pesan identik sah tetap bisa lebih dari satu.
+// Pengaturan tidak dibaca/diubah impor. Isi tampil lewat
+// textContent seperti pesan lain, jadi HTML/script di berkas
+// tampil sebagai teks polos.
+/* IMPOR-TXT-MULAI */
+const IMPOR_MAKS_BYTE = 10 * 1024 * 1024;
+const IMPOR_MAKS_PESAN = 20000;
+const IMPOR_MAKS_TEKS = 10000;
+function bersihNamaImpor(mentah) {
+  if (typeof mentah !== "string") return "";
+  return mentah.normalize("NFC")
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, "")
+    .replace(/[\u00AD\u180E\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g, "")
+    .replace(/\s+/g, " ").trim().slice(0, 64).trim();
+}
+// Akhiran yang ditambah barisEkspor sesudah isi (dua spasi):
+// dikupas supaya isi impor sama dengan isi ekspor aslinya dan
+// dedupe/round-trip tidak dobel. Reaksi, hasil jajak, dan
+// status belum terkirim tidak ikut pulih; (diedit) dicatat.
+function kupasAkhiranEkspor(isi) {
+  let teks = String(isi || ""), diedit = false;
+  for (;;) {
+    let m;
+    if (/  \(belum terkirim\)$/.test(teks))
+      teks = teks.replace(/  \(belum terkirim\)$/, "");
+    else if ((m = /  \(reaksi: (?:[^()]|\((?:kamu|pasangan)\))*\)$/.exec(teks)))
+      teks = teks.slice(0, m.index);
+    else if (/  \(diedit\)$/.test(teks)) {
+      teks = teks.replace(/  \(diedit\)$/, ""); diedit = true;
+    } else if ((m = /  \(jajak: .*\)$/.exec(teks)))
+      teks = teks.slice(0, m.index);
+    else break;
+  }
+  return { teks, diedit };
+}
+function parseEksporDuan(mentah) {
+  if (typeof mentah !== "string" || !mentah.trim())
+    throw new Error("kosong");
+  if (mentah.includes("\u0000")) throw new Error("bukan-ekspor");
+  const baris = mentah.replace(/^\uFEFF/, "").split(/\r\n|\r|\n/);
+  const kepala = baris[0] || "";
+  if (!(kepala === "Riwayat chat Duan" ||
+        kepala.startsWith("Riwayat chat Duan — tidak terenkripsi — rentang ")))
+    throw new Error("bukan-ekspor");
+  const mZona = /^Diekspor .*\(UTF-8, jam lokal UTC([+-]?\d+(?:\.\d+)?)\)\.$/
+    .exec(baris[1] || "");
+  if (!mZona) throw new Error("bukan-ekspor");
+  const offset = Number(mZona[1]);
+  if (!Number.isFinite(offset) || offset < -12 || offset > 14)
+    throw new Error("bukan-ekspor");
+  let i = 2, adaFoto = false, adaFile = false, kepalaSelesai = false;
+  for (; i < baris.length; i++) {
+    const b = baris[i];
+    if (b === "") { i++; kepalaSelesai = true; break; }
+    if (b.startsWith("Rentang: ")) continue;
+    if (b.startsWith("Foto, stiker, dan suara ditulis sebagai penanda")) {
+      adaFoto = true; continue;
+    }
+    if (b === "File ini teks biasa dan tidak terenkripsi. Simpan baik-baik.") {
+      adaFile = true; continue;
+    }
+    throw new Error("bukan-ekspor");
+  }
+  if (!kepalaSelesai || !adaFoto || !adaFile)
+    throw new Error("bukan-ekspor");
+  const pesan = [];
+  let rusak = 0, kini = null;
+  const pola = /^\[(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})\] (.+?): (.*)$/;
+  const tutup = () => {
+    if (!kini) return;
+    const k = kini; kini = null;
+    if (k.buang) return;
+    const { teks, diedit } = kupasAkhiranEkspor(k.isi);
+    if (!teks || teks.length > IMPOR_MAKS_TEKS) { rusak++; return; }
+    pesan.push({ ts: k.ts, nama: k.nama, teks, diedit });
+    if (pesan.length > IMPOR_MAKS_PESAN)
+      throw new Error("terlalu-banyak");
+  };
+  for (; i < baris.length; i++) {
+    const b = baris[i];
+    if (b === "") continue; // baris kosong penutup berkas
+    if (b.startsWith("    ")) { // lanjutan pesan multi-baris
+      if (kini) kini.isi += "\n" + b.slice(4);
+      else rusak++;
+      continue;
+    }
+    const m = pola.exec(b);
+    if (!m) { tutup(); kini = { buang: true, isi: "" }; rusak++; continue; }
+    tutup();
+    const [th, bl, tg, jm, mn] = m.slice(1, 6).map(Number);
+    const utc = Date.UTC(th, bl - 1, tg, jm, mn);
+    const cek = new Date(utc);
+    const nama = bersihNamaImpor(m[6]);
+    if (th < 2000 || th > 2100 || !nama ||
+        cek.getUTCFullYear() !== th || cek.getUTCMonth() !== bl - 1 ||
+        cek.getUTCDate() !== tg || cek.getUTCHours() !== jm ||
+        cek.getUTCMinutes() !== mn) {
+      kini = { buang: true, isi: "" }; rusak++; continue;
+    }
+    kini = { ts: utc - offset * 3600000, nama, isi: m[7] };
+  }
+  tutup();
+  const pengirim = [];
+  for (const p of pesan)
+    if (!pengirim.includes(p.nama)) pengirim.push(p.nama);
+  return {
+    pesan, rusak, pengirim, offset,
+    mulai: pesan.length ? Math.min(...pesan.map((p) => p.ts)) : null,
+    sampai: pesan.length ? Math.max(...pesan.map((p) => p.ts)) : null,
+  };
+}
+function kunciDedupeImpor(peran, ts, teks) {
+  return peran + "|" + (Math.floor(ts / 60000) * 60000) + "|" +
+    String(teks || "").normalize("NFC").replace(/\r\n?/g, "\n");
+}
+// Hitung kemunculan: berkas punya 3, lokal sudah 2, impor 1.
+// Pesan kembar sah pada menit yang sama tidak ikut terhapus.
+function rencanaImporTxt(kunciAda, pesanBerkas) {
+  const ada = new Map();
+  for (const k of kunciAda) ada.set(k, (ada.get(k) || 0) + 1);
+  const terlihat = new Map(), tambah = [];
+  let duplikat = 0;
+  pesanBerkas.forEach((p, idx) => {
+    const kunci = kunciDedupeImpor(p.peran, p.ts, p.teks);
+    const occ = (terlihat.get(kunci) || 0) + 1;
+    terlihat.set(kunci, occ);
+    if (occ <= (ada.get(kunci) || 0)) duplikat++;
+    else tambah.push({ idx, occ, kunci });
+  });
+  return { tambah, duplikat };
+}
+function hashImpor(teks) { // cyrb53, cukup buat id lokal
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < teks.length; i++) {
+    const c = teks.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^
+    Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^
+    Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (h2 >>> 0).toString(36) + (h1 >>> 0).toString(36);
+}
+function idImpor(kunci, occ) {
+  return "impor-" + hashImpor(kunci) + "-" + occ;
+}
+/* IMPOR-TXT-SELESAI */
+let imporStaging = null, imporRencana = null;
+let imporJalan = false, imporBatal = false;
+function imporTerkunciPin() {
+  try { return !!pinTerkunci; }
+  catch { return document.body.classList.contains("terkunci"); }
+}
+function kunciAdaImpor() {
+  const arr = [];
+  for (const m of messages.values()) {
+    if (!m || m.system) continue;
+    arr.push(kunciDedupeImpor(
+      m.from === clientId ? "saya" : "pasangan", m.ts,
+      kupasAkhiranEkspor(isiEkspor(m)).teks));
+  }
+  return arr;
+}
+function hitungRencanaImpor(peta) {
+  const berkas = imporStaging.parsed.pesan.map((p) =>
+    ({ ...p, peran: peta.get(p.nama) }));
+  const r = rencanaImporTxt(kunciAdaImpor(), berkas);
+  // yang sudah kamu hapus di perangkat ini tidak bangkit lagi
+  const tomb = new Set([...loadHapusLokal(), ...loadHilang(),
+    ...loadTerhapus()]);
+  const tambah = r.tambah.filter((t) => {
+    const id = idImpor(t.kunci, t.occ);
+    return !messages.has(id) && !tomb.has(id);
+  });
+  // riwayat perangkat hanya menyimpan 500 terakhir (persist)
+  const selamatId = new Set([...messages.values()]
+    .map((m) => ({ id: m.id, ts: m.ts }))
+    .concat(tambah.map((t) =>
+      ({ id: idImpor(t.kunci, t.occ), ts: berkas[t.idx].ts })))
+    .sort((a, b) => a.ts - b.ts || String(a.id).localeCompare(String(b.id)))
+    .slice(-500).map((x) => x.id));
+  const selamat = tambah.filter((t) =>
+    selamatId.has(idImpor(t.kunci, t.occ)));
+  return { berkas, tambah: selamat, duplikat: r.duplikat,
+    terhapusLokal: r.tambah.length - tambah.length,
+    terlaluLama: tambah.length - selamat.length };
+}
+function segarkanPratinjauImpor() {
+  if (!imporStaging) return;
+  const { parsed, namaFile } = imporStaging;
+  const peta = new Map();
+  let lengkap = true;
+  for (const sel of $("importPeta").querySelectorAll("select")) {
+    if (!sel.value) lengkap = false;
+    else peta.set(sel.dataset.nama, sel.value);
+  }
+  const tgl = (ts) => new Date(ts).toLocaleDateString("id-ID",
+    { day: "numeric", month: "short", year: "numeric" });
+  let teks = "Berkas " + namaFile + ": " + parsed.pesan.length +
+    " pesan terbaca, " + tgl(parsed.mulai) + " s.d. " +
+    tgl(parsed.sampai) + "." +
+    (parsed.rusak ? " " + parsed.rusak + " baris rusak dilewati." : "") +
+    (parsed.pengirim.length > 2
+      ? " Ada " + parsed.pengirim.length +
+        " nama pengirim, lebih dari dua orang; petakan semuanya sendiri, tidak digabung diam-diam."
+      : "");
+  imporRencana = null;
+  if (!lengkap) {
+    teks += " Petakan tiap nama pengirim dulu: saya atau pasangan. Nama tidak ditebak dari bunyinya.";
+    $("importJalan").disabled = true;
+    $("importJalan").textContent = "Impor";
+  } else {
+    imporRencana = hitungRencanaImpor(peta);
+    const r = imporRencana;
+    teks += " " + r.tambah.length + " pesan baru akan ditambah di perangkat ini, " +
+      r.duplikat + " duplikat dilewati" +
+      (r.terhapusLokal ? ", " + r.terhapusLokal +
+        " sudah pernah kamu hapus di perangkat ini" : "") +
+      (r.terlaluLama ? ", " + r.terlaluLama +
+        " terlalu lama buat 500 pesan terakhir di perangkat ini" : "") +
+      ". Riwayat yang ada tidak dihapus dan pengaturan tidak berubah.";
+    $("importJalan").disabled = !r.tambah.length;
+    $("importJalan").textContent = r.tambah.length
+      ? "Impor " + r.tambah.length + " pesan" : "Tidak ada pesan baru";
+  }
+  $("importRingkasan").textContent = teks;
+}
+function bukaPratinjauImpor(namaFile, parsed) {
+  imporStaging = { namaFile, parsed };
+  imporRencana = null;
+  const wadah = $("importPeta");
+  wadah.replaceChildren();
+  for (const nama of parsed.pengirim) {
+    const baris = document.createElement("label");
+    baris.className = "pilihan";
+    const label = document.createElement("span");
+    label.textContent = "“" + nama + "” itu: ";
+    const sel = document.createElement("select");
+    sel.dataset.nama = nama;
+    sel.style.cssText = "flex:1;min-height:44px";
+    sel.setAttribute("aria-label", "Pengirim " + nama + " itu siapa");
+    for (const [nilai, teks] of [["", "Pilih…"],
+        ["saya", "Saya (" + (myName || "Saya") + ")"],
+        ["pasangan", "Pasangan (" + partnerLabel() + ")"]]) {
+      const o = document.createElement("option");
+      o.value = nilai; o.textContent = teks;
+      sel.append(o);
+    }
+    sel.addEventListener("change", segarkanPratinjauImpor);
+    baris.append(label, sel);
+    wadah.append(baris);
+  }
+  $("importProgres").hidden = true;
+  $("importBatal").textContent = "Batal";
+  segarkanPratinjauImpor();
+  $("importDlg").showModal();
+}
+async function jalanImpor() {
+  if (!imporStaging || !imporRencana || imporJalan) return;
+  if (imporTerkunciPin()) {
+    toast("PIN terkunci, impor tidak bisa dipakai. Buka kunci dulu ya.");
+    return;
+  }
+  if (!roomId || (myRole !== "aku" && myRole !== "pasangan")) {
+    toast("ruangan belum siap, tunggu sebentar ya");
+    return;
+  }
+  imporJalan = true; imporBatal = false;
+  $("importJalan").disabled = true;
+  $("importBatal").textContent = "Batalkan impor";
+  for (const sel of $("importPeta").querySelectorAll("select"))
+    sel.disabled = true;
+  const { berkas, tambah, duplikat, terhapusLokal, terlaluLama } =
+    imporRencana;
+  const dibuat = [], sekarang = Date.now();
+  const berhenti = (pesan) => {
+    imporJalan = false;
+    $("importProgres").hidden = true;
+    $("importBatal").textContent = "Batal";
+    for (const sel of $("importPeta").querySelectorAll("select"))
+      sel.disabled = false;
+    segarkanPratinjauImpor();
+    toast(pesan);
+  };
+  // Bertahap 500 pesan per giliran biar halaman bernapas;
+  // hasil baru ditulis sesudah semua siap, batal/PIN terkunci
+  // di tengah membuang seluruh batch, riwayat lama utuh.
+  for (let s = 0; s < tambah.length; s += 500) {
+    if (imporBatal) return berhenti("impor dibatalkan, riwayat tidak berubah");
+    if (imporTerkunciPin())
+      return berhenti("PIN terkunci, impor dibatalkan, riwayat tidak berubah");
+    for (const t of tambah.slice(s, s + 500)) {
+      const p = berkas[t.idx], saya = p.peran === "saya";
+      dibuat.push({
+        id: idImpor(t.kunci, t.occ),
+        from: saya ? clientId : "impor-lokal",
+        fromRole: saya ? myRole : (myRole === "aku" ? "pasangan" : "aku"),
+        name: p.nama, text: p.teks, ts: p.ts, status: "terkirim",
+        origin: "local_import", importedAt: sekarang,
+        ...(p.diedit ? { editedAt: p.ts } : {}),
+      });
+    }
+    $("importProgres").hidden = false;
+    $("importProgres").textContent = "Mengimpor " +
+      Math.min(s + 500, tambah.length) + " dari " + tambah.length + "…";
+    await new Promise((r) => setTimeout(r, 0));
+  }
+  if (imporBatal) return berhenti("impor dibatalkan, riwayat tidak berubah");
+  if (imporTerkunciPin())
+    return berhenti("PIN terkunci, impor dibatalkan, riwayat tidak berubah");
+  for (const m of dibuat)
+    if (!messages.has(m.id)) messages.set(m.id, m);
+  persist(); render(); // posisi gulir dipertahankan
+  imporJalan = false;
+  imporStaging = null; imporRencana = null;
+  if ($("importDlg").open) $("importDlg").close();
+  toast(dibuat.length + " pesan diimpor ke perangkat ini. " +
+    duplikat + " duplikat" +
+    (terhapusLokal ? ", " + terhapusLokal + " sudah pernah dihapus" : "") +
+    (terlaluLama ? ", " + terlaluLama + " terlalu lama" : "") +
+    " dilewati.");
+}
+$("importChatBtn").addEventListener("click", () => {
+  if (imporTerkunciPin()) {
+    toast("PIN terkunci, impor tidak bisa dipakai. Buka kunci dulu ya.");
+    return;
+  }
+  if (!roomId) { toast("ruangan belum siap, tunggu sebentar ya"); return; }
+  $("importChatInput").click();
+});
+$("importChatInput").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  if (imporTerkunciPin()) {
+    toast("PIN terkunci, impor tidak bisa dipakai. Buka kunci dulu ya.");
+    return;
+  }
+  if (!/\.txt$/i.test(file.name)) {
+    toast("Berkas ini bukan ekspor Duan yang dikenali. Tidak ada pesan yang diimpor.");
+    return;
+  }
+  if (file.size > IMPOR_MAKS_BYTE) {
+    toast("Berkas lebih dari 10 MB, jadi ditolak utuh. Bagi ekspor per rentang tanggal dulu ya. Riwayatmu tidak berubah.");
+    return;
+  }
+  if (!file.size) {
+    toast("Berkas kosong. Tidak ada pesan yang diimpor.");
+    return;
+  }
+  let parsed;
+  try {
+    const teks = new TextDecoder("utf-8", { fatal: true })
+      .decode(await file.arrayBuffer());
+    parsed = parseEksporDuan(teks);
+  } catch (err) {
+    const kode = err && err.message;
+    toast(kode === "kosong" ? "Berkas kosong. Tidak ada pesan yang diimpor."
+      : kode === "terlalu-banyak"
+        ? "Berkas berisi lebih dari 20.000 pesan, jadi ditolak utuh. Bagi ekspor per rentang tanggal dulu ya. Riwayatmu tidak berubah."
+        : "Berkas ini bukan ekspor Duan yang dikenali. Tidak ada pesan yang diimpor.");
+    return;
+  }
+  if (!parsed.pesan.length) {
+    toast(parsed.rusak
+      ? "Tidak ada pesan yang terbaca di berkas ini (" + parsed.rusak +
+        " baris rusak). Tidak ada pesan yang diimpor."
+      : "Ekspor ini tidak berisi pesan. Tidak ada yang diimpor.");
+    return;
+  }
+  bukaPratinjauImpor(file.name, parsed);
+});
+$("importJalan").addEventListener("click", jalanImpor);
+$("importBatal").addEventListener("click", () => {
+  if (imporJalan) { imporBatal = true; return; }
+  imporStaging = null; imporRencana = null;
+  if ($("importDlg").open) $("importDlg").close();
+});
+$("importDlg").addEventListener("close", () => {
+  if (imporJalan) imporBatal = true;
+  else { imporStaging = null; imporRencana = null; }
+});
 $("backupLinkBtn").addEventListener("click", downloadLinkBackup);
 $("restoreLinkBtn").addEventListener("click", () => $("restoreLinkInput").click());
 $("restoreLinkInput").addEventListener("change", (e) => restoreLinkBackup(e.target.files[0]));
@@ -5395,7 +5810,7 @@ function render(keepScroll = true) {
   const oldTop = thread.scrollTop;
   const all = [...messages.values()].sort((a,b) => a.ts-b.ts || a.id.localeCompare(b.id));
   // balasan dia sesudah pesan kita = pesan itu sudah dibaca
-  const balasanTerakhir = Math.max(0, ...all.filter((x) => x.from !== clientId).map((x) => x.ts));
+  const balasanTerakhir = Math.max(0, ...all.filter((x) => x.from !== clientId && x.origin !== "local_import").map((x) => x.ts));
   if (balasanTerakhir) {
     const sendiri = all.filter((x) => x.from === clientId && x.ts <= balasanTerakhir);
     if (sendiri.length) readUpTo = Math.max(readUpTo, ...sendiri.map((x) => x.ts));
@@ -5408,7 +5823,7 @@ function render(keepScroll = true) {
   }
   const bintang = new Set(loadStarred().map((x) => x.id));
   const pengingat = new Map(loadReminders().map((x) => [x.id, x.at]));
-  const sidik = arr.map((m) => m.id + ":" + (m.status || "") + ":" +
+  const sidik = arr.map((m) => m.id + ":" + (m.status || "") + ":" + (m.origin || "") + ":" +
     (m.ts <= readUpTo ? "1" : "0") + ":" + JSON.stringify(m.reactions || []) + JSON.stringify(m.pollVotes || []) +
     ":" + (m.editedAt || 0) + ":" + (m.forwarded || 0) + ":" + (m.text || "").length +
     ":" + JSON.stringify(m.lokasi || "") + JSON.stringify(m.kontak || "") +
@@ -5452,7 +5867,7 @@ function render(keepScroll = true) {
       inner.append(d); prev = null;
     }
     const mine = m.from === clientId;
-    const sig = [m.status || "", m.ts <= readUpTo ? "dibaca" : "",
+    const sig = [m.status || "", m.origin || "", m.ts <= readUpTo ? "dibaca" : "",
       JSON.stringify(m.reactions || []) + JSON.stringify(m.pollVotes || []), bintang.has(m.id) ? "★" : "", pengingat.has(m.id) ? "🔔" + pengingat.get(m.id) : "",
       m.editedAt || 0, m.forwarded || 0, (m.text || "").length,
       m.mediaDibersihkan ? "media-bersih" : (m.imgId || m.sticker || m.voice || m.fileName ? "media" : ""), JSON.stringify(m.lokasi || ""), JSON.stringify(m.kontak || ""), m.sekaliLihat ? (m.sekaliLihatDibuka ? "sl-dibuka" : "sl") : "", m.sekaliDengar ? (m.sekaliDengarDidengar ? "sd-didengar" : "sd") : "",
@@ -6007,8 +6422,9 @@ function render(keepScroll = true) {
       (m.editPending ? " · mengirim edit" : (m.editedAt ? " · diedit" : "")) +
       (m.sementara ? " · sementara " + labelSementara(m.sementara) : "") +
       (m.sekaliLihat ? " · sekali lihat" : "") + (m.sekaliDengar ? " · sekali dengar" : "") + (m.sekaliBaca ? " · sekali lihat" : "") +
-      (pengingat.has(m.id) ? " · 🔔 " + fmtReminder(pengingat.get(m.id)) : "");
-    if (mine) {
+      (pengingat.has(m.id) ? " · 🔔 " + fmtReminder(pengingat.get(m.id)) : "") +
+      (m.origin === "local_import" ? " · impor lokal" : "");
+    if (mine && m.origin !== "local_import") {
       if (m.status === "antre") label += " · menunggu koneksi";
       else if (m.status === "mengirim") label += " · mengirim";
       else if (!sembunyiDibaca && m.ts <= readUpTo) label += ' · <span class="ticks read">✓✓</span> dibaca';
@@ -6135,7 +6551,8 @@ function sendPresence(force = false) {
 function sendRead() {
   if (blokirAktif()) return;
   const arr = [...messages.values()].filter((m) =>
-    m.fromRole ? m.fromRole !== myRole : m.from !== clientId);
+    m.origin !== "local_import" &&
+    (m.fromRole ? m.fromRole !== myRole : m.from !== clientId));
   if (!arr.length) return;
   const upTo = Math.max(...arr.map((m) => m.ts));
   if (upTo === sendRead.terakhir) return;
@@ -7606,7 +8023,8 @@ function editTerimaBoleh(target, obj) {
 }
 /* edit-selesai */
 function canEditMsg(m) {
-  if (m && (lokasiSah(m.lokasi) || kontakSah(m.kontak))) return false;
+  if (!m || m.origin === "local_import") return false;
+  if (lokasiSah(m.lokasi) || kontakSah(m.kontak)) return false;
   return editBoleh(m, clientId, Date.now());
 }
 // Cuplikan bintang/semat mengikuti teks baru; reaksi, bintang,
@@ -7736,7 +8154,7 @@ function simpanTerhapus(id) {
   try { localStorage.setItem(terhapusKey(), JSON.stringify([...tomb].slice(-1000))); } catch {}
 }
 function canDeleteForAll(m) {
-  if (!m || m.from !== clientId || m.deleted) return false;
+  if (!m || m.origin === "local_import" || m.from !== clientId || m.deleted) return false;
   if (m.status === "antre" || m.status === "mengirim") return false;
   return Date.now() - m.ts <= HAPUS_SEMUA_BATAS_MS;
 }
@@ -7889,12 +8307,12 @@ function openActions(m) {
   $("actSelect").hidden = !bisaDipilih(m);
   $("actPin").hidden = !!(m.sekaliLihat || m.sekaliDengar || m.sekaliBaca);
   $("actRemind").hidden = !!(m.sekaliLihat || m.sekaliDengar || m.sekaliBaca);
-  $("actInfo").hidden = m.from !== clientId || !!m.deleted;
+  $("actInfo").hidden = m.from !== clientId || !!m.deleted || m.origin === "local_import";
   $("actStar").textContent = isStarred(m.id) ? "Hapus bintang" : "Beri bintang";
   $("actPin").textContent = loadPinned()?.id === m.id ? "Lepas sematan" : "Sematkan pesan";
   const pengingatAda = reminderFor(m.id);
   $("actRemind").textContent = pengingatAda ? "🔔 Pengingat " + fmtReminder(pengingatAda.at) : "🔔 Ingatkan saya";
-  $("reactRow").hidden = !!(m.sekaliLihat || m.sekaliDengar || m.sekaliBaca);
+  $("reactRow").hidden = !!(m.sekaliLihat || m.sekaliDengar || m.sekaliBaca || m.origin === "local_import");
   const aktif = reaksiSaya(m);
   for (const b of $("reactRow").children) {
     const e = b.dataset.emoji;
@@ -7911,7 +8329,7 @@ for (const e of EMOJI_REAKSI) {
   b.type = "button"; b.textContent = e; b.dataset.emoji = e;
   b.setAttribute("aria-label", "Reaksi " + e);
   b.addEventListener("click", () => {
-    if (!actionMsg || actionMsg.sekaliLihat || actionMsg.sekaliDengar || actionMsg.sekaliBaca || actionMsg.deleted) return;
+    if (!actionMsg || actionMsg.origin === "local_import" || actionMsg.sekaliLihat || actionMsg.sekaliDengar || actionMsg.sekaliBaca || actionMsg.deleted) return;
     // Ketuk emoji sama melepas, emoji lain mengganti.
     // hapus:true supaya pasangan versi lama tidak menerima
     // emoji null; versi lama memang belum bisa melepas.
@@ -10213,6 +10631,9 @@ function pinKunci() {
   // Dialog ekspor ikut tertutup: tidak boleh mengekspor
   // selagi layar terkunci PIN.
   try { if ($("exportDlg").open) $("exportDlg").close(); } catch {}
+  // Dialog impor ikut tertutup: staging dibuang, tidak ada
+  // pratinjau/parsing yang bisa dipakai selagi terkunci PIN.
+  try { if ($("importDlg").open) $("importDlg").close(); } catch {}
   try { if ($("infoDlg").open) $("infoDlg").close(); $("infoIsi").replaceChildren(); } catch {}
   try { if ($("jadwalDlg").open) $("jadwalDlg").close(); if ($("jadwalListDlg").open) $("jadwalListDlg").close(); $("jadwalListDlgIsi").replaceChildren(); $("jadwalList").replaceChildren(); } catch {}
   try { if (typeof keluarPilih === "function") keluarPilih(); } catch {}
