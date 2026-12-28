@@ -1192,6 +1192,8 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn ghost" id="jamTenangLewatiBtn" hidden>Matikan malam ini saja</button>
     <p class="note" id="jamTenangStatus" aria-live="polite"></p>
     <p class="note">Pengaturan ini hanya berlaku di perangkat ini. Selama jam tenang, notifikasi Duan dibisukan. Pesan tetap masuk dan tersimpan; pasanganmu tidak diberi tahu dan tanda dibaca tidak berubah. Panggilan tetap berdering, dan pengingat yang kamu buat sendiri tetap tampil. Jam mengikuti jam lokal perangkat ini dan rentangnya boleh melewati tengah malam. Kalau ruangan ini juga dibisukan sekali, keduanya berjalan sendiri-sendiri dan yang paling diam yang menang: mematikan satu tidak menyalakan yang lain. Nada yang ditekan tidak bunyi susulan sesudah jam tenang selesai. Pengaturan ini tidak dikirim ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus. Kalau aplikasi tertutup total, notifikasi push pesan tetap tampil diam tanpa getar sebisa browser selama jam tenang, sedangkan panggilan tetap berdering. Mode jangan ganggu perangkat juga tetap menang. Tanpa AI.</p>
+    <button class="btn ghost" id="sembunyiNotifBtn" aria-pressed="false">Sembunyikan isi notifikasi: mati</button>
+    <p class="note">Kalau nyala, notifikasi pesan di perangkat ini cuma menampilkan judul "Duan" dan isi "Ada pesan baru buatmu": tanpa nama pengirim, tanpa jenis pesan, dan tanpa isinya, buat semua pesan (teks, foto, kontak, lokasi, jajak pendapat, sekali lihat/dengar, dan diteruskan), termasuk notifikasi push saat halaman tertutup. Yang disembunyikan tampilan notifikasinya di perangkat ini; bunyi, getar, bisu ruangan, dan jam tenang tidak berubah. Panggilan masuk tetap jelas siapa yang menelepon, dan pengingat yang kamu buat sendiri tetap menampilkan isinya. Pilihan ini cuma di perangkat ini, tanpa AI, tidak dikirim ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus. Tab lain di perangkat ini menyusul sendiri. Bawaannya mati, dan nilai tersimpan yang rusak dianggap mati.</p>
     <p class="note">Sesudah diaktifkan, pesan baru dan panggilan masuk tetap berdering walau halaman tertutup. Aktifkan di hp kamu dan hp dia. Di iPhone, tambahkan dulu halaman ini ke layar utama, lalu buka dari ikonnya dan aktifkan di sana.</p>
     <button class="btn ghost" id="belumBtn" aria-label="Tandai ruangan ini belum dibaca">Tandai belum dibaca di perangkat ini saja</button>
     <p class="note">Tanda belum dibaca cuma pengingat di perangkat ini: pasangan tidak tahu, tanda dibaca yang terkirim tidak berubah, dan tetap jalan walau tanda dibaca disembunyikan. Garis "Belum dibaca" menempel di pesan terakhir saat ditandai dan tidak bergeser saat pesan baru masuk. Membuka ruangan tidak menghapus tanda; hapus lewat "Tandai sudah dibaca". Tanda ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
@@ -1759,6 +1761,60 @@ function segarkanUkuranTeks() {
    tidak menampilkan status pasangan yang sama. */
 let sembunyiDibaca = (() => { try { return localStorage.getItem("duan:sembunyiDibaca") === "1"; } catch { return false; } })();
 let sembunyiOnline = (() => { try { return localStorage.getItem("duan:sembunyiOnline") === "1"; } catch { return false; } })();
+/* sembunyikan isi notifikasi (Odin+Saga 28 Des 17.01): pilihan
+   per perangkat, bawaan mati, tanpa AI. Nyala = notifikasi pesan
+   halaman dan push sama-sama generik persis (judul "Duan", isi
+   "Ada pesan baru buatmu"), tanpa nama/jenis/isi buat semua jenis
+   pesan. Bunyi/getar/bisu/jam tenang tidak disentuh; panggilan
+   tetap jelas dan pengingat sendiri tetap tampil isinya, dua
+   jalur itu tidak lewat keputusan ini. Tersimpan terpisah dari
+   riwayat, tidak ke server/pasangan/ekspor/cadangan, tidak ikut
+   terhapus bareng riwayat. Nilai rusak/hilang = mati di halaman
+   dan service worker sekaligus: nilai hilang tidak bisa dibedakan
+   dari belum pernah menyalakan, jadi gagal-aman ke sembunyi akan
+   menyalakan fitur buat yang tidak memilih dan label tombol jadi
+   tidak jujur. Halaman menyinkronkan boolean eksplisit ke
+   IndexedDB duan-sw tiap muat, ganti, dan tab lain berubah,
+   seperti jamTenang, jadi keadaan nyala sampai ke push. */
+/* sembunyi-notif-mulai */
+const SEMBUNYI_NOTIF_KEY = "duan:sembunyiIsiNotifikasi";
+function sembunyiNotifNilai(raw) { return raw === "1"; }
+function teksNotifPesan(o) {
+  if (o.sembunyi) return { title: "Duan", body: "Ada pesan baru buatmu" };
+  if (o.pin) return { title: o.judul, body: "Ada pesan baru buatmu" };
+  return { title: o.judul, body: String(o.isi || "").slice(0, 120) };
+}
+/* sembunyi-notif-selesai */
+let sembunyiIsiNotifikasi = (() => {
+  try { return sembunyiNotifNilai(localStorage.getItem(SEMBUNYI_NOTIF_KEY)); }
+  catch { return false; }
+})();
+function sinkronSembunyiNotifSw() {
+  try {
+    const req = indexedDB.open("duan-sw", 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains("kv")) req.result.createObjectStore("kv");
+    };
+    req.onsuccess = () => {
+      try { req.result.transaction("kv", "readwrite").objectStore("kv")
+        .put(sembunyiIsiNotifikasi === true, "sembunyiIsiNotifikasi"); } catch {}
+    };
+  } catch {}
+}
+function segarkanSembunyiNotif() {
+  const b = document.getElementById("sembunyiNotifBtn");
+  if (b) {
+    b.textContent = "Sembunyikan isi notifikasi: " + (sembunyiIsiNotifikasi ? "nyala" : "mati");
+    b.setAttribute("aria-pressed", String(sembunyiIsiNotifikasi));
+  }
+}
+sinkronSembunyiNotifSw();
+window.addEventListener("storage", (e) => {
+  if (e.key !== SEMBUNYI_NOTIF_KEY) return;
+  sembunyiIsiNotifikasi = sembunyiNotifNilai(e.newValue);
+  segarkanSembunyiNotif();
+  sinkronSembunyiNotifSw();
+});
 /* Seek voice note (Odin/Saga/Freyr/Ve 27 Des 22.01): lokal saja,
    tanpa AI, posisi putar tidak dikirim ke server/pasangan. */
 let vnBunyi = null;
@@ -5914,7 +5970,12 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
       if (document.hidden) {
         unread++; document.title = "(" + unread + ") Duan";
         if (!diam && "Notification" in window && Notification.permission === "granted") {
-          try { new Notification(partnerLabel(), { body: pinAktif() ? "Ada pesan baru buatmu" : (kontakSah(obj.kontak) ? "mengirim kontak" : lokasiSah(obj.lokasi) ? "mengirim lokasi" : obj.poll ? "mengirim jajak pendapat" : obj.sekaliLihat ? "mengirim foto sekali lihat" : obj.sekaliDengar ? "mengirim pesan suara sekali dengar" : Number(obj.forwarded) >= 1 ? "mengirim pesan diteruskan" : (obj.text || (obj.imgId ? "mengirim foto" : "mengirim stiker"))).slice(0,120) }); } catch {}
+          try {
+            const teksNotif = teksNotifPesan({ sembunyi: sembunyiIsiNotifikasi,
+              pin: pinAktif(), judul: partnerLabel(),
+              isi: kontakSah(obj.kontak) ? "mengirim kontak" : lokasiSah(obj.lokasi) ? "mengirim lokasi" : obj.poll ? "mengirim jajak pendapat" : obj.sekaliLihat ? "mengirim foto sekali lihat" : obj.sekaliDengar ? "mengirim pesan suara sekali dengar" : Number(obj.forwarded) >= 1 ? "mengirim pesan diteruskan" : (obj.text || (obj.imgId ? "mengirim foto" : "mengirim stiker")) });
+            new Notification(teksNotif.title, { body: teksNotif.body });
+          } catch {}
         }
       } else sendRead();
     }
@@ -6972,6 +7033,16 @@ $("vnBerurutanBtn").addEventListener("click", () => {
     : "putar pesan suara berurutan mati di perangkat ini");
 });
 segarkanPrivasi();
+segarkanSembunyiNotif();
+$("sembunyiNotifBtn").addEventListener("click", () => {
+  sembunyiIsiNotifikasi = !sembunyiIsiNotifikasi;
+  try { localStorage.setItem(SEMBUNYI_NOTIF_KEY, sembunyiIsiNotifikasi ? "1" : "0"); } catch {}
+  sinkronSembunyiNotifSw();
+  segarkanSembunyiNotif();
+  toast(sembunyiIsiNotifikasi
+    ? "isi notifikasi pesan disembunyikan di perangkat ini, panggilan dan pengingatmu tetap jelas"
+    : "isi notifikasi pesan ditampilkan lagi di perangkat ini");
+});
 $("sembunyiDibacaBtn").addEventListener("click", () => {
   sembunyiDibaca = !sembunyiDibaca;
   try { localStorage.setItem("duan:sembunyiDibaca", sembunyiDibaca ? "1" : "0"); } catch {}
@@ -7157,7 +7228,8 @@ $("clearBtn").addEventListener("click", () => {
   // tema (duan:theme), pengaturan putar suara berurutan (duan:vnBerurutan),
   // kecepatan putar pesan suara (duan:vnKecepatan),
   // pengaturan bisu (bisuKey), nada notifikasi ruangan (nadaKey),
-  // jam tenang berulang (duan:jamTenang), pengingat cadangan
+  // jam tenang berulang (duan:jamTenang), sembunyikan isi
+  // notifikasi (duan:sembunyiIsiNotifikasi), pengingat cadangan
   // (duan:pengingatCadangan), dan balas cepat (duan:balasCepat)
   // sengaja tidak dihapus: bukan isi chat, template perangkat ini
   input.value = ""; autogrow(); render(false);

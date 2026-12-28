@@ -24,6 +24,19 @@ function jamTenangAktifSw(cfg, now) {
   return false;
 }
 /* jam-tenang-sw-selesai */
+/* sembunyi-notif-sw-mulai */
+// Salinan keputusan sembunyikan isi notifikasi halaman: boolean
+// eksplisit di IndexedDB duan-sw kunci "sembunyiIsiNotifikasi".
+// Hanya true yang menyembunyikan; hilang/rusak = mati, sama
+// seperti halaman, karena hilang tidak bisa dibedakan dari
+// belum pernah menyalakan (bawaannya mati). Panggilan tidak
+// pernah digenerikkan.
+function teksPushSw(data, sembunyi) {
+  if (data && data.call) return { title: data.title, body: data.body };
+  if (sembunyi === true) return { title: "Duan", body: "Ada pesan baru buatmu" };
+  return { title: data.title, body: data.body };
+}
+/* sembunyi-notif-sw-selesai */
 // Notifikasi push Duan: pesan baru dan panggilan masuk saat halaman tertutup.
 // Selama jam tenang, push pesan tetap ditampilkan (push memang
 // wajib menampilkan notifikasi) tetapi diam tanpa getar; panggilan
@@ -32,12 +45,14 @@ self.addEventListener("push", (event) => {
   let data = { title: "Duan", body: "Ada pesan baru buatmu" };
   try { data = { ...data, ...event.data.json() }; } catch {}
   event.waitUntil((async () => {
-    let tenang = false;
+    let tenang = false, sembunyi = false;
     if (!data.call) {
       try { tenang = jamTenangAktifSw(await bacaKvSw("jamTenang"), Date.now()); } catch {}
+      try { sembunyi = await bacaKvSw("sembunyiIsiNotifikasi"); } catch {}
     }
-    await self.registration.showNotification(data.title, {
-      body: data.body,
+    const teks = teksPushSw(data, sembunyi);
+    await self.registration.showNotification(teks.title, {
+      body: teks.body,
       icon: "icon-192.png",
       badge: "icon-192.png",
       tag: data.call ? "duan-call" : "duan-chat-" + Date.now(),
