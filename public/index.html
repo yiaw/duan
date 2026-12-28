@@ -125,6 +125,12 @@ body.pratinjau-buram .app{filter:blur(18px)}
 .jadwalstrip{width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit}
 .bisubar .bisuoff{flex:none;min-height:44px;padding:9px 14px;border:1px solid var(--line);
   border-radius:999px;background:var(--surface);color:inherit;font:inherit;font-weight:700;cursor:pointer}
+.cadanganbar{display:none;align-items:center;gap:8px;padding:8px 16px;flex-wrap:wrap;
+  background:var(--accent-soft);color:var(--ink);border-bottom:1px solid var(--line);font-size:.9rem}
+.cadanganbar.show{display:flex}
+.cadanganbar .cadangantext{flex:1;min-width:180px;padding:6px 0;font-weight:650}
+.cadanganbar button{flex:none;min-height:44px;padding:9px 14px;border:1px solid var(--line);
+  border-radius:999px;background:var(--surface);color:inherit;font:inherit;font-weight:700;cursor:pointer}
 
 main.thread{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:20px 16px 12px;scroll-behavior:smooth;
   background-color:var(--surface)}
@@ -917,6 +923,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
       </button>
     </header>
     <div class="banner" id="banner" role="status"></div>
+    <div class="cadanganbar" id="pengingatCadanganBar" aria-label="Pengingat cadangan"><span class="cadangantext" id="pengingatCadanganText" role="status" aria-live="polite"></span><button type="button" id="pengingatCadanganBuat">Buat cadangan sekarang</button><button type="button" id="pengingatCadanganBesok">Ingatkan lagi besok</button><button type="button" id="pengingatCadanganMati">Matikan pengingat</button></div>
     <div class="bisubar" id="arsipBar"><span class="bisutext" id="arsipText"></span><button type="button" class="bisuoff" id="arsipOff">Keluarkan</button></div>
     <div class="bisubar" id="bisuBar"><span class="bisutext" id="bisuText"></span><button type="button" class="bisuoff" id="bisuOff">Nyalakan lagi</button></div>
     <div class="bisubar" id="jamTenangBar" role="status" aria-label="Jam tenang"><span class="bisutext" id="jamTenangText"></span><button type="button" class="bisuoff" id="jamTenangOff">Matikan malam ini saja</button></div>
@@ -1134,6 +1141,15 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn ghost" id="restoreChatBtn">Pulihkan chat dari cadangan terenkripsi</button>
     <input type="file" id="restoreChatInput" accept=".json,application/json" class="sr" aria-label="Pilih file cadangan chat terenkripsi">
     <p class="note">Cadangan terenkripsi dibuat dan dibaca cuma di perangkat ini, tanpa AI, tidak dikirim ke server atau pasangan. Isinya maksimal 500 pesan terakhir: teks, reaksi, bintang, dan sematan ikut; foto, stiker, suara, dan berkas cuma ditulis sebagai penanda, file medianya tidak ikut. Pesan sekali lihat tidak ikut sama sekali. Kata sandi tidak disimpan di mana pun; kalau lupa, cadangan tidak bisa dibuka. Pulihkan menggabung, bukan menimpa: pesan yang belum ada ditambah, yang sudah ada tidak diduplikasi, dan riwayat yang ada tidak dihapus. Cadangan ruangan lain ditolak.</p>
+    <label id="pengingatCadanganLabel">Pengingat cadangan</label>
+    <div id="pengingatCadanganList" role="radiogroup" aria-labelledby="pengingatCadanganLabel" style="display:grid;gap:8px">
+      <button type="button" class="btn ghost" role="radio" aria-checked="false" data-jeda="0"><span>Tidak pernah</span> <span class="pengingat-status"></span></button>
+      <button type="button" class="btn ghost" role="radio" aria-checked="false" data-jeda="7"><span>Setiap 7 hari</span> <span class="pengingat-status"></span></button>
+      <button type="button" class="btn ghost" role="radio" aria-checked="false" data-jeda="30"><span>Setiap 30 hari</span> <span class="pengingat-status"></span></button>
+      <button type="button" class="btn ghost" role="radio" aria-checked="false" data-jeda="90"><span>Setiap 90 hari</span> <span class="pengingat-status"></span></button>
+    </div>
+    <p class="note" id="pengingatCadanganStatus" aria-live="polite"></p>
+    <p class="note">Pengingat ini hanya di perangkat ini. Pasanganmu tidak ikut diingatkan. Tidak ada cadangan yang dibuat atau diunggah otomatis; kamu tetap membuat cadangan manual berkata sandi sendiri. Hitungan berdasarkan cadangan manual terakhir yang tercatat di perangkat ini, cadangan di perangkat lain tidak terhitung. Pengingat tampil di dalam Duan saat aplikasi dibuka sesudah jatuh tempo, bukan notifikasi tepat waktu saat aplikasi tertutup. Pilihan dan catatan ini tidak masuk ekspor chat dan cadangan, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus. Tanpa AI.</p>
     <button class="btn ghost" id="backupLinkBtn">Unduh cadangan link ruangan</button>
     <button class="btn ghost" id="restoreLinkBtn">Pulihkan dari file cadangan</button>
     <input type="file" id="restoreLinkInput" accept=".txt,.json,text/plain,application/json" class="sr" aria-label="Pilih file cadangan link ruangan">
@@ -2995,18 +3011,27 @@ function pesanGalatCadangan(e) {
   if (kode === "kata-sandi-salah-atau-rusak") return "Kata sandi salah atau berkasnya rusak/berubah, jadi ditolak utuh. Riwayatmu tidak berubah.";
   return "Berkas cadangan tidak kebaca atau bukan cadangan chat Duan, jadi ditolak utuh. Riwayatmu tidak berubah.";
 }
-function unduhBerkasCadangan(isiJson, namaFile) {
+/* true hanya sesudah berkas cadangan selesai dibuat dan
+   diserahkan ke unduhan/bagikan; batal bagikan atau browser
+   tidak bisa mengunduh = false, cap pengingat tidak berubah.
+   Jalur unduh <a download>: halaman tidak bisa tahu kalau
+   dialog simpan browser sesudahnya dibatalkan pengguna. */
+async function unduhBerkasCadangan(isiJson, namaFile) {
   const blob = new Blob([isiJson], { type: "application/json" });
   if (!("download" in document.createElement("a"))) {
     const file = new File([blob], namaFile, { type: "application/json" });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      navigator.share({ files: [file] }).then(
-        () => toast("cadangan terenkripsi dibagikan sebagai file"),
-        () => toast("unduh cadangan dibatalkan"));
-    } else {
-      toast("browser ini tidak bisa mengunduh file cadangan");
+      try {
+        await navigator.share({ files: [file] });
+        toast("cadangan terenkripsi dibagikan sebagai file");
+        return true;
+      } catch {
+        toast("unduh cadangan dibatalkan");
+        return false;
+      }
     }
-    return;
+    toast("browser ini tidak bisa mengunduh file cadangan");
+    return false;
   }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -3014,6 +3039,7 @@ function unduhBerkasCadangan(isiJson, namaFile) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   toast("cadangan terenkripsi terunduh, simpan baik-baik ya");
+  return true;
 }
 async function jalanCadangan() {
   if (cadanganSibuk || !cadanganMode) return;
@@ -3051,7 +3077,8 @@ async function jalanCadangan() {
       const d = new Date(), pad = (n) => String(n).padStart(2, "0");
       const namaFile = "duan-cadangan-chat-" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + ".json";
       tutupDialogCadangan();
-      unduhBerkasCadangan(JSON.stringify(berkas), namaFile);
+      const berhasil = await unduhBerkasCadangan(JSON.stringify(berkas), namaFile);
+      if (berhasil) catatCadanganManualBerhasil();
     } else {
       const muatan = await dekripsiCadangan(cadanganBerkas, kataSandi);
       const rencana = gabungCadangan([...messages.keys()], muatan, roomId,
@@ -3103,11 +3130,11 @@ async function jalanCadangan() {
     $("cadanganJalan").disabled = false;
   }
 }
-$("backupChatBtn").addEventListener("click", () => {
-  if (!roomId) { toast("ruangan belum siap, tunggu sebentar ya"); return; }
+function mulaiCadanganManual() {
+  if (!roomId) { toast("ruangan belum siap, tunggu sebentar ya"); return false; }
   const arr = [...messages.values()];
   const layak = arr.filter((m) => pesanUntukCadangan(m)).length;
-  if (!layak) { toast("belum ada riwayat chat yang bisa dicadangkan di perangkat ini"); return; }
+  if (!layak) { toast("belum ada riwayat chat yang bisa dicadangkan di perangkat ini"); return false; }
   const sekaliLihat = arr.filter((m) => m.sekaliLihat).length;
   const dicadangkan = Math.min(layak, CADANGAN_MAKS_PESAN);
   bukaDialogCadangan("ekspor",
@@ -3118,7 +3145,9 @@ $("backupChatBtn").addEventListener("click", () => {
     "Foto, stiker, suara, dan berkas cuma ditulis sebagai penanda, file medianya tidak ikut. " +
     "Kata sandi tidak disimpan di mana pun; kalau lupa, cadangan tidak bisa dibuka.",
     "Unduh cadangan", true);
-});
+  return true;
+}
+$("backupChatBtn").addEventListener("click", mulaiCadanganManual);
 $("restoreChatBtn").addEventListener("click", () => {
   if (!roomId) { toast("ruangan belum siap, tunggu sebentar ya"); return; }
   $("restoreChatInput").click();
@@ -3153,6 +3182,176 @@ $("cadanganDlg").addEventListener("close", () => {
 });
 for (const id of ["cadanganSandi", "cadanganSandiUlang"])
   $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); jalanCadangan(); } });
+
+/* ---------- pengingat cadangan berkala, lokal saja ---------- */
+// Kontrak Fulla+Tyr 28 Des 12.01 (kepala Saga; Odin diam):
+// pilihan Tidak pernah / 7 / 30 / 90 hari, bawaan 30 hari.
+// Cuma di perangkat ini (localStorage duan:pengingatCadangan),
+// tanpa AI, tidak ke server/pasangan, tidak masuk ekspor dan
+// cadangan, dan hapus riwayat perangkat tidak menghapusnya.
+// Jadwal dihitung dari cadangan manual berkata sandi terakhir
+// yang berhasil di perangkat ini, bukan dari terakhir
+// pengingat ditutup; cadangan di perangkat lain tidak
+// terhitung dan tidak ada cadangan/unggahan otomatis. Belum
+// pernah mencadangkan: hitungan mulai dari pertama kali fitur
+// ini jalan di perangkat ini, bukan langsung mengganggu.
+// Pengingat tampil sebagai strip di dalam aplikasi saat Duan
+// dibuka sesudah jatuh tempo, bukan notifikasi push tepat
+// waktu saat aplikasi tertutup. Tidak tampil di layar kunci
+// PIN; tampil sesudah kunci dibuka. Cap terakhir hanya
+// diperbarui sesudah berkas cadangan selesai dibuat;
+// gagal/batal tidak memperbarui dan tidak menagih ulang di
+// sesi yang sama. Tab lain menunda/menyelesaikan/mematikan
+// ikut menutup strip di tab ini lewat storage event (tanpa
+// kunci pemimpin; tab yang sudah menutup pengingat di sesinya
+// tidak ditagih ulang oleh perubahan tab lain). Jam perangkat
+// mundur tidak membuat pengingat tampil terus: basis di masa
+// depan berarti belum jatuh tempo. Nilai rusak jatuh ke
+// bawaan aman per bidang dan ditulis ulang sah.
+/* PENGINGAT-CADANGAN-MULAI */
+const PENGINGAT_CADANGAN_KEY = "duan:pengingatCadangan";
+const PENGINGAT_CADANGAN_PILIHAN = [[0, "Tidak pernah"], [7, "Setiap 7 hari"],
+  [30, "Setiap 30 hari"], [90, "Setiap 90 hari"]];
+const PENGINGAT_CADANGAN_BAWAAN = 30;
+const PENGINGAT_HARI_MS = 86400000;
+function capWaktuPengingatSah(v) {
+  return typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null;
+}
+function parsePengingatCadangan(raw, now) {
+  const bawaan = { jedaHari: PENGINGAT_CADANGAN_BAWAAN, terakhir: null,
+    pertamaKali: now, tundaSampai: null };
+  if (raw === null || raw === undefined)
+    return { cfg: bawaan, tulisUlang: true, baru: true };
+  let v;
+  try { v = JSON.parse(raw); } catch { return { cfg: bawaan, tulisUlang: true, baru: false }; }
+  if (!v || typeof v !== "object" || Array.isArray(v))
+    return { cfg: bawaan, tulisUlang: true, baru: false };
+  const jedaSah = PENGINGAT_CADANGAN_PILIHAN.some(([h]) => h === v.jedaHari);
+  const cfg = {
+    jedaHari: jedaSah ? v.jedaHari : PENGINGAT_CADANGAN_BAWAAN,
+    terakhir: capWaktuPengingatSah(v.terakhir),
+    pertamaKali: capWaktuPengingatSah(v.pertamaKali) || now,
+    tundaSampai: capWaktuPengingatSah(v.tundaSampai),
+  };
+  const bersihSama = jedaSah &&
+    (v.terakhir ?? null) === cfg.terakhir &&
+    v.pertamaKali === cfg.pertamaKali &&
+    (v.tundaSampai ?? null) === cfg.tundaSampai;
+  return { cfg, tulisUlang: !bersihSama, baru: false };
+}
+function keputusanPengingatCadangan(cfg, now) {
+  const belumPernah = !cfg || !cfg.terakhir;
+  if (!cfg || !cfg.jedaHari)
+    return { tampil: false, alasan: "mati", hari: null, belumPernah };
+  const basis = cfg.terakhir || cfg.pertamaKali;
+  if (!basis) return { tampil: false, alasan: "belum", hari: null, belumPernah };
+  if (cfg.tundaSampai && now < cfg.tundaSampai)
+    return { tampil: false, alasan: "tunda", hari: null, belumPernah };
+  const hari = Math.floor((now - basis) / PENGINGAT_HARI_MS);
+  if (hari < cfg.jedaHari)
+    return { tampil: false, alasan: "belum", hari: Math.max(0, hari), belumPernah };
+  return { tampil: true, alasan: "jatuh-tempo", hari, belumPernah };
+}
+function teksPengingatCadangan(keputusan) {
+  return keputusan.belumPernah
+    ? "Kamu belum pernah membuat cadangan manual di perangkat ini."
+    : "Sudah " + keputusan.hari + " hari sejak cadangan manual terakhirmu di perangkat ini.";
+}
+/* PENGINGAT-CADANGAN-SELESAI */
+let pengingatCadanganSesiSembunyi = false;
+function simpanPengingatCadangan(cfg) {
+  try { localStorage.setItem(PENGINGAT_CADANGAN_KEY, JSON.stringify(cfg)); } catch {}
+  return cfg;
+}
+function loadPengingatCadangan(now = Date.now()) {
+  let raw = null;
+  try { raw = localStorage.getItem(PENGINGAT_CADANGAN_KEY); } catch {}
+  const r = parsePengingatCadangan(raw, now);
+  if (r.tulisUlang) simpanPengingatCadangan(r.cfg);
+  return r.cfg;
+}
+function ubahPengingatCadangan(ubah) {
+  const cfg = loadPengingatCadangan();
+  Object.assign(cfg, ubah);
+  simpanPengingatCadangan(cfg);
+  renderPengingatCadangan();
+  return cfg;
+}
+function catatCadanganManualBerhasil(now = Date.now()) {
+  return ubahPengingatCadangan({ terakhir: now, tundaSampai: null });
+}
+function tanggalPengingatCadangan(ts) {
+  return new Date(ts).toLocaleDateString("id-ID",
+    { day: "numeric", month: "long", year: "numeric" });
+}
+function renderPengingatCadangan() {
+  const cfg = loadPengingatCadangan();
+  for (const b of document.querySelectorAll("#pengingatCadanganList [data-jeda]")) {
+    const aktif = Number(b.dataset.jeda) === cfg.jedaHari;
+    b.className = "btn" + (aktif ? "" : " ghost");
+    b.setAttribute("aria-checked", aktif ? "true" : "false");
+    const status = b.querySelector(".pengingat-status");
+    if (status) status.textContent = aktif ? "✓ Aktif" : "";
+  }
+  const statusEl = $("pengingatCadanganStatus");
+  if (statusEl) {
+    if (!cfg.terakhir) {
+      statusEl.textContent = cfg.jedaHari
+        ? "Belum ada cadangan manual yang tercatat di perangkat ini. Pengingat pertama tampil sesudah " +
+          cfg.jedaHari + " hari dari pertama kali fitur ini jalan di perangkat ini, saat Duan dibuka."
+        : "Belum ada cadangan manual yang tercatat di perangkat ini. Pengingat mati.";
+    } else {
+      statusEl.textContent = "Cadangan manual terakhir tercatat di perangkat ini pada " +
+        tanggalPengingatCadangan(cfg.terakhir) + "." +
+        (cfg.jedaHari
+          ? " Pengingat berikutnya jatuh tempo " +
+            tanggalPengingatCadangan(cfg.terakhir + cfg.jedaHari * PENGINGAT_HARI_MS) + "." +
+            (cfg.tundaSampai && cfg.tundaSampai > Date.now()
+              ? " Sedang ditunda sampai " + tanggalPengingatCadangan(cfg.tundaSampai) + "."
+              : "")
+          : " Pengingat mati.");
+    }
+  }
+  const bar = $("pengingatCadanganBar");
+  if (!bar) return cfg;
+  let terkunci = false;
+  try { terkunci = !!pinTerkunci; } catch {}
+  const keputusan = keputusanPengingatCadangan(cfg, Date.now());
+  const tampil = keputusan.tampil && !terkunci && !pengingatCadanganSesiSembunyi;
+  bar.classList.toggle("show", tampil);
+  $("pengingatCadanganText").textContent = tampil ? teksPengingatCadangan(keputusan) : "";
+  return cfg;
+}
+for (const b of document.querySelectorAll("#pengingatCadanganList [data-jeda]"))
+  b.addEventListener("click", () => {
+    pengingatCadanganSesiSembunyi = false;
+    const jedaHari = Number(b.dataset.jeda);
+    ubahPengingatCadangan({ jedaHari });
+    toast("pengingat cadangan: " +
+      PENGINGAT_CADANGAN_PILIHAN.find(([h]) => h === jedaHari)[1] +
+      " (di perangkat ini saja)");
+  });
+$("pengingatCadanganBuat").addEventListener("click", () => {
+  // Gagal/batal sesudah ini tidak menagih ulang di sesi yang sama.
+  pengingatCadanganSesiSembunyi = true;
+  renderPengingatCadangan();
+  mulaiCadanganManual();
+});
+$("pengingatCadanganBesok").addEventListener("click", () => {
+  ubahPengingatCadangan({ tundaSampai: Date.now() + PENGINGAT_HARI_MS });
+  toast("pengingat cadangan ditunda sampai besok, di perangkat ini saja");
+});
+$("pengingatCadanganMati").addEventListener("click", () => {
+  ubahPengingatCadangan({ jedaHari: 0 });
+  toast("pengingat cadangan mati di perangkat ini");
+});
+window.addEventListener("storage", (e) => {
+  if (e.key === PENGINGAT_CADANGAN_KEY) renderPengingatCadangan();
+});
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) renderPengingatCadangan();
+});
+renderPengingatCadangan();
 
 /* ---------- state chat ---------- */
 const messages = new Map();
@@ -6814,7 +7013,8 @@ $("clearBtn").addEventListener("click", () => {
   segarkanNamaPanggilan();
   // tema (duan:theme), pengaturan putar suara berurutan (duan:vnBerurutan),
   // pengaturan bisu (bisuKey), nada notifikasi ruangan (nadaKey),
-  // jam tenang berulang (duan:jamTenang), dan balasan cepat (duan:balasanCepat)
+  // jam tenang berulang (duan:jamTenang), pengingat cadangan
+  // (duan:pengingatCadangan), dan balasan cepat (duan:balasanCepat)
   // sengaja tidak dihapus: bukan isi chat, template perangkat ini
   input.value = ""; autogrow(); render(false);
   toast("riwayat di perangkat ini dihapus. di perangkat dia tetap ada");
@@ -9088,6 +9288,9 @@ function pinKunci() {
   // mengunci, sama seperti dialog lain; chip jam tenang di
   // bawah lapisan kunci tidak tampil.
   try { if ($("settings").open) $("settings").close(); } catch {}
+  // Strip pengingat cadangan ikut disembunyikan dan teksnya
+  // dikosongkan selama terkunci; tampil lagi sesudah dibuka.
+  try { $("pengingatCadanganBar").classList.remove("show"); $("pengingatCadanganText").textContent = ""; } catch {}
   document.body.classList.add("terkunci");
   pinTampil("terkunci", "Masukkan PIN buat membuka chat di perangkat ini.", "Buka", false);
 }
@@ -9101,6 +9304,7 @@ function pinBukaLayar() {
   // diam-diam: sesudah kunci dibuka, minta pilihan pengguna.
   if (tadinyaTerkunci && typeof jadwalSesudahBukaKunci === "function")
     jadwalSesudahBukaKunci();
+  if (typeof renderPengingatCadangan === "function") renderPengingatCadangan();
 }
 function segarkanPinBtn() {
   const nyala = pinAktif();
@@ -9216,6 +9420,7 @@ document.addEventListener("visibilitychange", () => {
 });
 segarkanPinBtn();
 if (pinAktif()) pinKunci();
+renderPengingatCadangan();
 
 (async () => {
   let bytes = keyFromHash();
