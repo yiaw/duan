@@ -72,6 +72,9 @@ test("rentang 7/30/semua memakai ulang saring ekspor, batas tengah malam", () =>
     pesan("gagal", kini, { from: "saya", status: "gagal" }),
   ];
   const r30 = api.rencanaCetak(arr, "30", kini, OPSI);
+  assert.ok(r30.kepala.some((k) =>
+    k.includes("Tidak ikut dicetak: 1 pesan antre belum terkirim")),
+    "antre dikecualikan rentang disebut di kepala (hermes)");
   assert.deepEqual(r30.baris.map((b) => b.id),
     ["tepat-awal30", "hari-ini", "gagal"],
     "30 hari: antre tidak masuk (semantik ekspor), gagal ikut berlabel");

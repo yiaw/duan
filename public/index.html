@@ -3737,11 +3737,19 @@ function rencanaCetak(arr, pilihan, sekarang, opsi) {
     "Dicetak lokal dari perangkat ini. Tidak dikirim ke server, pasangan tidak diberi tahu, tanpa AI. Foto, stiker, pesan suara, dan berkas ditulis sebagai penanda saja; isi pesan sekali-lihat tidak dicetak.",
   ];
   const dikecualikan = [];
+  // Hermes 13.01: antre yang dikecualikan rentang 7/30 hari
+  // wajib dihitung dan disebut, tidak hilang diam-diam.
+  if (hasil.hari) {
+    const jumlahAntre = urut.filter((m) =>
+      m.status === "antre" || m.status === "mengirim").length;
+    if (jumlahAntre > 0)
+      dikecualikan.push(jumlahAntre + " pesan antre belum terkirim");
+  }
   if (o.jumlahTerjadwal > 0)
     dikecualikan.push(o.jumlahTerjadwal + " pesan terjadwal");
   if (o.jumlahDraf > 0) dikecualikan.push(o.jumlahDraf + " draf");
   if (dikecualikan.length)
-    kepala.push("Tidak ikut dicetak: " + dikecualikan.join(" dan ") + ".");
+    kepala.push("Tidak ikut dicetak: " + dikecualikan.join(", ") + ".");
   return {
     kosong: baris.length === 0,
     baris,
