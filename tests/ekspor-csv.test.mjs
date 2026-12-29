@@ -205,7 +205,7 @@ test("PIN terkunci ditahan total, .csv ditolak di impor", () => {
     "Riwayat chat Duan — tidak terenkripsi"), false);
   // kabel UI di halaman asli: urutan .txt, .md, .json, .csv
   assert.ok(html.includes(
-    'id="exportChatBtn">Ekspor riwayat chat (.txt / .md / .json / .csv)<'));
+    'id="exportChatBtn">Ekspor riwayat chat (.txt / .md / .json / .csv / .html)<'));
   const urutan = ["txt", "md", "json", "csv"].map((f) =>
     html.indexOf('name="exportFormat" value="' + f + '"'));
   assert.ok(urutan.every((i) => i >= 0));
@@ -215,7 +215,7 @@ test("PIN terkunci ditahan total, .csv ditolak di impor", () => {
     "bawaan tetap .txt");
   assert.ok(html.includes("CSV — tabel untuk Excel/Sheets"));
   assert.ok(html.includes(
-    "Berkas JSON (.json) dan CSV (.csv) ini juga tidak bisa diimpor balik ke Duan."));
+    "Berkas JSON (.json), CSV (.csv), dan HTML (.html) ini juga tidak bisa diimpor balik ke Duan."));
   assert.ok(html.includes("File .csv ini tidak terenkripsi."));
   assert.ok(html.includes("mengolah isi dan waktu pesan secara massal di spreadsheet"));
   assert.ok(html.includes(

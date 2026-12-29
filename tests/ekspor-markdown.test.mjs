@@ -199,7 +199,7 @@ test("PIN terkunci ditahan total, .md ditolak di impor", () => {
   assert.equal(api.berkasMdDuan("asli.txt",
     "Riwayat chat Duan — tidak terenkripsi"), false);
   // kabel UI di halaman asli
-  assert.ok(html.includes('id="exportChatBtn">Ekspor riwayat chat (.txt / .md / .json / .csv)<'));
+  assert.ok(html.includes('id="exportChatBtn">Ekspor riwayat chat (.txt / .md / .json / .csv / .html)<'));
   assert.ok(html.includes('name="exportFormat" value="txt" checked'),
     "bawaan tetap .txt");
   assert.ok(html.includes('name="exportFormat" value="md"'));
