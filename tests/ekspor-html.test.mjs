@@ -15,7 +15,8 @@ function potong(mulai, selesai) {
   assert.ok(a >= 0 && b > a, "penanda tidak ketemu: " + mulai);
   return html.slice(a, b);
 }
-const kode = potong("/* RENTANG-EKSPOR-MULAI */", "/* RENTANG-EKSPOR-SELESAI */") +
+const kode = potong("/* FORMAT-TEKS-MULAI */", "/* FORMAT-TEKS-SELESAI */") +
+  "\n" + potong("/* RENTANG-EKSPOR-MULAI */", "/* RENTANG-EKSPOR-SELESAI */") +
   "\n" + potong("/* CETAK-RIWAYAT-MULAI */", "/* CETAK-RIWAYAT-SELESAI */") +
   "\n" + potong("/* EKSPOR-MD-MULAI */", "/* EKSPOR-MD-SELESAI */") +
   "\n" + potong("/* EKSPOR-JSON-MULAI */", "/* EKSPOR-JSON-SELESAI */") +
@@ -77,7 +78,7 @@ test("escape suntikan: nama/isi/nama berkas jadi teks, nol skrip/tautan aktif", 
   const tag = [...mentah.matchAll(/<\/?([a-z][a-z0-9]*)\b/gi)]
     .map((m) => m[1].toLowerCase());
   assert.deepEqual([...new Set(tag)].sort(),
-    ["article", "body", "h1", "h2", "head", "header", "html",
+    ["article", "body", "div", "h1", "h2", "head", "header", "html",
      "main", "meta", "p", "strong", "style", "time", "title"]);
   assert.equal(api.escapeHtml(`&<>"'`), "&amp;&lt;&gt;&quot;&#39;");
 });

@@ -470,6 +470,23 @@ button{touch-action:manipulation}
 .quote{border-left:3px solid currentColor;opacity:.82;padding:2px 0 2px 9px;margin-bottom:6px;font-size:calc(.88rem * var(--skalaTeks,1))}
 .quote b{display:block;font-size:.78rem}
 .forwarded{display:block;font-style:italic;font-size:calc(.8rem * var(--skalaTeks,1));opacity:.75;margin-bottom:2px}
+/* format teks pesan: gelembung tidak melebar melewati layar,
+   kode sebaris boleh patah di mana saja, blok monospace
+   menggulir mendatar hanya di dalam bloknya sendiri */
+.row{min-width:0}
+.bubble{min-width:0;max-width:100%}
+.bubble code,.quote code,.pintext code,#starredList code,#formatTeksContoh code{
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:.92em;overflow-wrap:anywhere;word-break:break-word}
+.bubble pre,.quote pre,#starredList pre{
+  white-space:pre-wrap;overflow-x:auto;max-width:100%;
+  margin:.35em 0;padding:8px 10px;border-radius:8px;
+  background:rgba(127,127,127,.16)}
+.bubble pre code,.quote pre code,#starredList pre code{overflow-wrap:normal;word-break:normal}
+@media (forced-colors:active){
+  .bubble code,.quote code{border:1px solid CanvasText}
+  .bubble pre,.quote pre{border:1px solid CanvasText}
+}
 .pollbubble{min-width:min(74vw,340px);white-space:normal}
 .pollhead{font-size:.8rem;font-weight:700;opacity:.8}
 .pollq{font-weight:750;margin:2px 0 10px;overflow-wrap:anywhere}
@@ -1138,6 +1155,9 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn ghost" id="copyMineBtn">Salin link saya</button>
     <button class="btn ghost" id="ukuranTeksBtn">Ukuran teks chat: Normal</button>
     <p class="note">Ukuran teks cuma mengubah tampilan di perangkat ini, tidak terkirim ke dia dan tidak ke server. Foto, stiker, dan tombol tidak ikut membesar.</p>
+    <button class="btn ghost" id="formatTeksBtn" aria-pressed="true">Tampilkan format teks: nyala</button>
+    <p class="note" id="formatTeksContoh"></p>
+    <p class="note">Tulis *tebal*, _miring_, ~coret~, atau ```kode``` di pesan. Format hanya mengubah tampilan di perangkat ini. Pesan terkirim tetap teks biasa dengan penanda format, jadi penerima mungkin melihat penandanya apa adanya. Penanda harus menempel kata dan tidak berpasangan tampil apa adanya; tautan tetap teks biasa, tidak berubah jadi tautan aktif. Kutipan, pesan berbintang, sematan, ekspor HTML, dan cetak mengikuti tampilan format ini, sedangkan pencarian dan ekspor .txt/.md menampilkan teks mentah dengan penandanya. Matikan sakelar ini buat melihat teks mentah persis seperti terkirim. Pilihan ini cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <label id="temaLabel">Tema</label>
     <div id="temaList" role="radiogroup" aria-labelledby="temaLabel" style="display:grid;gap:8px">
       <button type="button" class="btn ghost" role="radio" aria-checked="false" data-tema="system"><span class="tema-nama">Ikut sistem</span> <span class="tema-status"></span><small>Mengikuti tema perangkat ini.</small></button>
@@ -2224,6 +2244,201 @@ function segarkanUkuranTeks() {
   const b = document.getElementById("ukuranTeksBtn");
   if (b) b.textContent = "Ukuran teks chat: " + label;
 }
+/* format teks pesan (Odin+Saga 29 Des 18.01): *tebal* dan
+   **tebal**, _miring_, ~coret~, monospace tiga backtick.
+   Murni tampilan di perangkat ini, tanpa AI, tidak ke
+   server: isi terkirim dan tersimpan tetap teks mentah
+   dengan penandanya, jadi pasangan versi lama melihat
+   penanda apa adanya. Render hanya simpul teks dan
+   elemen semantik strong/em/s/code (pre+code buat blok),
+   tidak pernah innerHTML dari isi pesan; tautan tetap
+   teks biasa, tidak dijadikan elemen tautan. Aturan
+   menempel kata (Tyr): penanda pembuka hanya di awal
+   pesan, sesudah spasi/baris baru, atau menempel penanda
+   format lain; penanda penutup hanya sebelum spasi,
+   baris baru, tanda baca, atau akhir pesan, dan tepi
+   dalam penanda tidak boleh spasi. Jadi 2*3*4,
+   nama_file_saya, dan garis bawah di URL tetap teks
+   biasa. Boleh bersarang beda jenis, jenis sama tidak
+   bersarang dan penanda berikutnya menutup yang pertama.
+   Tebal/miring/coret tidak melewati baris baru; monospace
+   boleh multi-baris dan isinya harfiah. Penanda tak
+   berpasangan/kosong tampil apa adanya. Satu jalan O(n)
+   dengan tumpukan (Ebisu): maksimum 500 pasangan format
+   dirender, selebihnya literal, teks tidak dipotong.
+   Sakelar lokal "Tampilkan format teks" bawaan nyala,
+   nilai rusak jatuh ke nyala; mati berarti semua
+   permukaan format menampilkan teks mentah persis. */
+/* FORMAT-TEKS-MULAI */
+const FORMAT_TEKS_MAKS_PASANGAN = 500;
+const FORMAT_TEKS_CONTOH =
+  "Contoh: *tebal*, _miring_, ~coret~, ```kode```";
+function formatTeksNilai(raw) { return raw !== "0"; }
+function parseFormatTeks(teksMentah) {
+  const teks = String(teksMentah == null ? "" : teksMentah);
+  const akar = { jenis: "akar", penanda: "", anak: [] };
+  const tumpuk = [akar];
+  let pasangan = 0, batasPenanda = -1;
+  const atas = () => tumpuk[tumpuk.length - 1];
+  const tambahTeks = (s) => {
+    if (!s) return;
+    const anak = atas().anak, akhir = anak[anak.length - 1];
+    if (akhir && akhir.jenis === "teks") akhir.teks += s;
+    else anak.push({ jenis: "teks", teks: s });
+  };
+  const lepasSatu = () => {
+    const f = tumpuk.pop();
+    tambahTeks(f.penanda);
+    for (const n of f.anak) {
+      if (n.jenis === "teks") tambahTeks(n.teks);
+      else atas().anak.push(n);
+    }
+  };
+  const lepasSemua = () => { while (tumpuk.length > 1) lepasSatu(); };
+  const batasBuka = (i) => i === 0 || /\s/.test(teks[i - 1]) ||
+    batasPenanda === i;
+  const batasTutup = (j) => j >= teks.length || /\s/.test(teks[j]) ||
+    !/[\p{L}\p{N}]/u.test(teks[j]);
+  const jatahHabis = () =>
+    pasangan + (tumpuk.length - 1) >= FORMAT_TEKS_MAKS_PASANGAN;
+  let i = 0;
+  while (i < teks.length) {
+    const f = atas();
+    if (f.jenis === "kode") {
+      if (teks.startsWith("```", i) && batasTutup(i + 3)) {
+        tumpuk.pop();
+        if (!f.teks) tambahTeks("``````");
+        else {
+          pasangan++;
+          let isi = f.teks;
+          const blok = isi.includes("\n");
+          if (isi.startsWith("\n")) isi = isi.slice(1);
+          if (isi.endsWith("\n")) isi = isi.slice(0, -1);
+          atas().anak.push({ jenis: "kode", teks: isi, blok });
+        }
+        batasPenanda = i + 3; i += 3;
+      } else { f.teks += teks[i]; i++; }
+      continue;
+    }
+    if (teks[i] === "\n") {
+      lepasSemua(); tambahTeks("\n"); i++; continue;
+    }
+    if (teks.startsWith("```", i) && tumpuk.length === 1 &&
+        batasBuka(i) && !jatahHabis()) {
+      tumpuk.push({ jenis: "kode", penanda: "```", anak: [], teks: "" });
+      batasPenanda = i + 3; i += 3; continue;
+    }
+    let penanda = "", jenis = "";
+    if (teks.startsWith("**", i) &&
+        !(f.jenis === "tebal" && f.penanda === "*")) {
+      penanda = "**"; jenis = "tebal";
+    } else if (teks[i] === "*") { penanda = "*"; jenis = "tebal"; }
+    else if (teks[i] === "_") { penanda = "_"; jenis = "miring"; }
+    else if (teks[i] === "~") { penanda = "~"; jenis = "coret"; }
+    if (!penanda) { tambahTeks(teks[i]); i++; continue; }
+    const sesudah = i + penanda.length;
+    if (f.jenis === jenis && f.penanda === penanda &&
+        !/\s/.test(teks[i - 1] || " ") && batasTutup(sesudah)) {
+      tumpuk.pop(); pasangan++;
+      atas().anak.push({ jenis, anak: f.anak });
+      batasPenanda = sesudah; i = sesudah; continue;
+    }
+    const berikut = teks[sesudah];
+    if (batasBuka(i) && berikut && !/\s/.test(berikut) &&
+        berikut !== penanda[0] && !jatahHabis() &&
+        !tumpuk.some((x) => x.jenis === jenis)) {
+      tumpuk.push({ jenis, penanda, anak: [] });
+      batasPenanda = sesudah; i = sesudah; continue;
+    }
+    tambahTeks(penanda); i = sesudah;
+  }
+  lepasSemua();
+  return akar.anak;
+}
+// Tambahkan isi pesan ke elemen sebagai simpul teks dan
+// elemen semantik saja; isi pesan tidak pernah jadi HTML.
+function tambahFormatKe(el, teksMentah, dokumen, aktif) {
+  const dok = dokumen || document;
+  if (aktif === false) {
+    el.appendChild(dok.createTextNode(String(teksMentah ?? "")));
+    return el;
+  }
+  const bangun = (simpul, induk) => {
+    for (const n of simpul) {
+      if (n.jenis === "teks") {
+        induk.appendChild(dok.createTextNode(n.teks));
+      } else if (n.jenis === "kode") {
+        const kode = dok.createElement("code");
+        kode.textContent = n.teks;
+        if (n.blok) {
+          const pre = dok.createElement("pre");
+          pre.appendChild(kode); induk.appendChild(pre);
+        } else induk.appendChild(kode);
+      } else {
+        const tag = n.jenis === "tebal" ? "strong"
+          : n.jenis === "miring" ? "em" : "s";
+        const e = dok.createElement(tag);
+        bangun(n.anak, e); induk.appendChild(e);
+      }
+    }
+  };
+  bangun(parseFormatTeks(teksMentah), el);
+  return el;
+}
+// Versi berkas HTML: teks selalu lewat escape pemanggil,
+// satu-satunya markup dari format adalah strong/em/s/
+// code/pre yang dibuat di sini.
+function formatKeHtml(teksMentah, escape, aktif) {
+  if (aktif === false) return escape(String(teksMentah ?? ""));
+  const tulis = (simpul) => simpul.map((n) => {
+    if (n.jenis === "teks") return escape(n.teks);
+    if (n.jenis === "kode")
+      return n.blok
+        ? "<pre><code>" + escape(n.teks) + "</code></pre>"
+        : "<code>" + escape(n.teks) + "</code>";
+    const tag = n.jenis === "tebal" ? "strong"
+      : n.jenis === "miring" ? "em" : "s";
+    return "<" + tag + ">" + tulis(n.anak) + "</" + tag + ">";
+  }).join("");
+  return tulis(parseFormatTeks(teksMentah));
+}
+/* FORMAT-TEKS-SELESAI */
+let formatTeksAktif = (() => {
+  try { return formatTeksNilai(localStorage.getItem("duan:formatTeks")); }
+  catch { return true; }
+})();
+function segarkanFormatTeks() {
+  const b = document.getElementById("formatTeksBtn");
+  if (b) {
+    b.textContent = "Tampilkan format teks: " +
+      (formatTeksAktif ? "nyala" : "mati");
+    b.setAttribute("aria-pressed", String(formatTeksAktif));
+  }
+  const contoh = document.getElementById("formatTeksContoh");
+  if (contoh) {
+    contoh.replaceChildren();
+    tambahFormatKe(contoh, FORMAT_TEKS_CONTOH, document, formatTeksAktif);
+  }
+}
+segarkanFormatTeks();
+document.getElementById("formatTeksBtn")?.addEventListener("click", () => {
+  formatTeksAktif = !formatTeksAktif;
+  try {
+    localStorage.setItem("duan:formatTeks", formatTeksAktif ? "1" : "0");
+  } catch {}
+  segarkanFormatTeks();
+  if (typeof render === "function") render();
+  if (typeof renderPinned === "function") renderPinned();
+  if (typeof renderStarred === "function" &&
+      document.getElementById("starredDlg")?.open) renderStarred();
+});
+window.addEventListener("storage", (e) => {
+  if (e.key !== "duan:formatTeks") return;
+  formatTeksAktif = formatTeksNilai(e.newValue);
+  segarkanFormatTeks();
+  if (typeof render === "function") render();
+  if (typeof renderPinned === "function") renderPinned();
+});
 /* privasi status: dua sakelar per perangkat (Odin/Fulla),
    lokal saja, tidak pernah masuk data bersama server (Tyr).
    Sembunyi = berhenti mengirim sinyalnya dan timbal balik
@@ -2252,6 +2467,8 @@ let sembunyiOnline = (() => { try { return localStorage.getItem("duan:sembunyiOn
 const SEMBUNYI_NOTIF_KEY = "duan:sembunyiIsiNotifikasi";
 function sembunyiNotifNilai(raw) { return raw === "1"; }
 function teksNotifPesan(o) {
+  if (o.sekali && (o.sembunyi || o.pin))
+    return { title: "Duan", body: "Pesan sekali-lihat" };
   if (o.sembunyi) return { title: "Duan", body: "Ada pesan baru buatmu" };
   if (o.pin) return { title: o.judul, body: "Ada pesan baru buatmu" };
   return { title: o.judul, body: String(o.isi || "").slice(0, 120) };
@@ -3776,7 +3993,7 @@ function rencanaCetak(arr, pilihan, sekarang, opsi) {
       (urut.length >= CETAK_MAKS
         ? " Perangkat ini menyimpan tepat 500 pesan, jadi riwayat yang lebih lama dari itu tidak ikut." : ""),
     "Hasil cetak/PDF tidak terenkripsi. Simpan di tempat aman.",
-    "Dicetak lokal dari perangkat ini. Tidak dikirim ke server, pasangan tidak diberi tahu, tanpa AI. Foto, stiker, pesan suara, dan berkas ditulis sebagai penanda saja; isi pesan sekali-lihat tidak dicetak.",
+    "Dicetak lokal dari perangkat ini. Tidak dikirim ke server, pasangan tidak diberi tahu, tanpa AI. Foto, stiker, pesan suara, dan berkas ditulis sebagai penanda saja; isi pesan sekali-lihat tidak dicetak. Format teks ditampilkan seperti di chat bila sakelar format menyala di perangkat ini.",
   ];
   const dikecualikan = [];
   // Hermes 13.01: antre yang dikecualikan rentang 7/30 hari
@@ -3815,7 +4032,7 @@ function keputusanCetak(terkunci, rencana) {
 // Bangun DOM transkrip hanya createElement + textContent:
 // nama dan isi pesan tidak tepercaya, tidak boleh jadi
 // elemen/tautan/gambar di hasil cetak.
-function buatTranskripCetak(rencana, dokumen) {
+function buatTranskripCetak(rencana, dokumen, formatAktif) {
   const akar = dokumen.createElement("section");
   akar.id = "cetakTranskrip";
   akar.setAttribute("aria-hidden", "true");
@@ -3846,7 +4063,7 @@ function buatTranskripCetak(rencana, dokumen) {
     kotak.appendChild(meta);
     const isi = dokumen.createElement("div");
     isi.className = "cetak-isi";
-    isi.textContent = b.isi;
+    tambahFormatKe(isi, b.isi, dokumen, formatAktif);
     kotak.appendChild(isi);
     if (b.reaksi) {
       const r = dokumen.createElement("div");
@@ -4423,6 +4640,12 @@ const EKSPOR_HTML_CSS = [
   ".meta{font-size:.9rem;color:#444;margin:0}",
   ".isi{white-space:pre-wrap;overflow-wrap:anywhere;" +
     "margin:.15rem 0 0}",
+  "code{font-family:ui-monospace,Menlo,Consolas,monospace;" +
+    "font-size:.92em;overflow-wrap:anywhere}",
+  "pre{white-space:pre-wrap;overflow-x:auto;max-width:100%;" +
+    "margin:.35rem 0;padding:.5rem .65rem;border-radius:.4rem;" +
+    "background:rgba(127,127,127,.16)}",
+  "pre code{overflow-wrap:normal}",
   ".reaksi{font-size:.9rem;color:#444;margin:.15rem 0 0}",
   "@media (prefers-color-scheme:dark){" +
     "body{background:#111;color:#f5f5f5}" +
@@ -4473,7 +4696,10 @@ function buatDokumenHtml(rencana, opsi) {
       "ditulis [Kontak] tanpa nomor dan email.",
     "Ekspor HTML (.html) hanya untuk dibaca/dicetak dan " +
       "tidak bisa diimpor balik. Untuk memulihkan riwayat " +
-      "di Duan, gunakan berkas ekspor .txt.",
+      "di Duan, gunakan berkas ekspor .txt. Format teks " +
+      "ditampilkan seperti di chat bila sakelar format " +
+      "menyala di perangkat ini; penanda aslinya tetap " +
+      "tertulis di ekspor .txt dan .md.",
   ];
   if (rencana.dikecualikan && rencana.dikecualikan.length)
     kepala.push("Tidak ikut diekspor: " +
@@ -4520,7 +4746,8 @@ function buatDokumenHtml(rencana, opsi) {
         (b.meta.length
           ? " · " + escapeHtml(b.meta.join(" · ")) : "") +
         "</p>",
-      '<p class="isi">' + escapeHtml(b.isi) + "</p>");
+      '<div class="isi">' +
+        formatKeHtml(b.isi, escapeHtml, o.formatTeks) + "</div>");
     if (b.reaksi)
       keluar.push('<p class="reaksi">Reaksi: ' +
         escapeHtml(b.reaksi) + "</p>");
@@ -4669,6 +4896,7 @@ function jalanEksporHtml(pilihan, sekarang) {
       sekarang,
       zonaWaktu: opsi.zonaWaktu,
       namaPasangan: opsi.namaPasangan,
+      formatTeks: formatTeksAktif,
     });
   } catch {
     toast("ekspor .html gagal dibuat, riwayatmu tidak berubah. Coba rentang lebih sempit atau format .txt/.md ya.");
@@ -4743,7 +4971,7 @@ function jalanCetak() {
   }
   if (keputusan !== "jalan") return;
   $("cetakDlg").close();
-  const transkrip = buatTranskripCetak(rencana, document);
+  const transkrip = buatTranskripCetak(rencana, document, formatTeksAktif);
   document.body.appendChild(transkrip);
   const judulAsli = document.title;
   document.title = CETAK_JUDUL;
@@ -6361,8 +6589,23 @@ function saveStarred(arr) {
   try { localStorage.setItem(starredKey(), JSON.stringify(arr.slice(-200))); } catch {}
 }
 function isStarred(id) { return loadStarred().some((x) => x.id === id); }
+// Cuplikan satu baris buat bintang/semat/kutipan: pesan
+// sekali-lihat/dengar/baca hanya penanda generik, isinya
+// tidak pernah masuk cuplikan (Freyr/Amun).
+function labelCuplikanPesan(m) {
+  if (m.mediaDibersihkan) return m.text || "Media dibersihkan";
+  if (m.sekaliBaca) return "Pesan sekali-lihat";
+  if (m.sekaliDengar) return "Pesan suara sekali dengar";
+  if (m.sekaliLihat) return "Foto sekali lihat";
+  if (kontakSah(m.kontak)) return "Kontak";
+  if (lokasiSah(m.lokasi)) return "Lokasi";
+  if (m.fileName && !dokumenVideo(m))
+    return penandaDokumen(m.fileName, m.fileSize);
+  return m.text || (m.voice ? "voice note"
+    : m.imgId ? "foto" : m.sticker ? "stiker" : "pesan");
+}
 function starLabel(m) {
-  const isi = m.mediaDibersihkan ? (m.text || "Media dibersihkan") : (m.sekaliLihat ? "Foto sekali lihat" : (kontakSah(m.kontak) ? "Kontak" : (lokasiSah(m.lokasi) ? "Lokasi" : (m.fileName && !dokumenVideo(m) ? penandaDokumen(m.fileName, m.fileSize) : (m.text || (m.voice ? "voice note" : m.imgId ? "foto" : m.sticker ? "stiker" : "pesan"))))));
+  const isi = labelCuplikanPesan(m);
   return ((labelTeruskan(m) && m.text && !lokasiSah(m.lokasi) && !kontakSah(m.kontak) ? labelTeruskan(m) + ": " : "") + isi).slice(0, 160);
 }
 function toggleStar(m) {
@@ -7918,7 +8161,12 @@ function renderPinned() {
     localStorage.removeItem(pinnedKey()); p = null;
   }
   $("pinBar").classList.toggle("show", !!p);
-  if (p) $("pinText").textContent = "📌 Disematkan di perangkat ini: " + (p.text || "");
+  if (p) {
+    const elPin = $("pinText"); elPin.replaceChildren();
+    elPin.append(document.createTextNode(
+      "📌 Disematkan di perangkat ini: "));
+    tambahFormatKe(elPin, p.text || "", document, formatTeksAktif);
+  }
 }
 function unpin() {
   localStorage.removeItem(pinnedKey());
@@ -8117,7 +8365,8 @@ function render(keepScroll = true) {
       row.append(b);
       if (m.text) {
         const cap = document.createElement("div");
-        cap.className = "bubble caption"; cap.textContent = m.text;
+        cap.className = "bubble caption";
+        tambahFormatKe(cap, m.text, document, formatTeksAktif);
         row.append(cap);
       }
     } else if (m.sticker && (m.sticker.startsWith("twemoji:") || m.sticker.startsWith("preset:"))) {
@@ -8442,7 +8691,8 @@ function render(keepScroll = true) {
       }
       if (m.text) {
         const cap = document.createElement("div");
-        cap.className = "bubble caption"; cap.textContent = m.text;
+        cap.className = "bubble caption";
+        tambahFormatKe(cap, m.text, document, formatTeksAktif);
         row.append(cap);
       }
     } else if (m.sekaliBaca) {
@@ -8454,7 +8704,8 @@ function render(keepScroll = true) {
         row.append(b);
       } else if (mine) {
         const b = document.createElement("div");
-        b.className = "bubble"; b.textContent = m.text;
+        b.className = "bubble";
+        tambahFormatKe(b, m.text, document, formatTeksAktif);
         row.append(b);
         const cap = document.createElement("div");
         cap.className = "bubble caption"; cap.textContent = "sekali lihat";
@@ -8471,7 +8722,8 @@ function render(keepScroll = true) {
           tandaiSekaliBacaDibuka(m.id);
           m.sekaliBacaDibuka = true;
           const b = document.createElement("div");
-          b.className = "bubble"; b.textContent = m.text;
+          b.className = "bubble";
+          tambahFormatKe(b, m.text, document, formatTeksAktif);
           pb.replaceWith(b);
           m.text = ""; persist();
         });
@@ -8520,7 +8772,8 @@ function render(keepScroll = true) {
       }
       if (m.text) {
         const cap = document.createElement("div");
-        cap.className = "bubble caption"; cap.textContent = m.text;
+        cap.className = "bubble caption";
+        tambahFormatKe(cap, m.text, document, formatTeksAktif);
         row.append(cap);
       }
     } else if (m.imgId) {
@@ -8579,9 +8832,10 @@ function render(keepScroll = true) {
       if (fwd) {
         const sp = document.createElement("span"); sp.className = "forwarded";
         sp.textContent = "↪ " + fwd;
-        b.append(sp, document.createTextNode(m.text));
+        b.append(sp);
+        tambahFormatKe(b, m.text, document, formatTeksAktif);
         b.setAttribute("aria-label", "Pesan " + fwd.toLowerCase() + ": " + m.text + " · " + fmtTime(m.ts));
-      } else b.textContent = m.text;
+      } else tambahFormatKe(b, m.text, document, formatTeksAktif);
       row.append(b);
     }
     if (!m.deleted && m.quote && m.quote.text) {
@@ -8594,7 +8848,13 @@ function render(keepScroll = true) {
       qb.textContent = dikutip
         ? (dikutip.from === clientId ? myName : partnerLabel())
         : (m.quote.name || "");
-      q.append(qb, document.createTextNode(String(m.quote.text).slice(0, 160)));
+      q.append(qb);
+      if (dikutip && (dikutip.sekaliLihat || dikutip.sekaliDengar ||
+          dikutip.sekaliBaca))
+        q.append(document.createTextNode("pesan tidak tersedia"));
+      else
+        tambahFormatKe(q, String(m.quote.text).slice(0, 160),
+          document, formatTeksAktif);
       row.insertBefore(q, row.children[row.querySelector(".sender") ? 1 : 0] || null);
     }
     if (!m.deleted && reaksiTampil(m).length) {
@@ -8862,6 +9122,7 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
           try {
             const teksNotif = teksNotifPesan({ sembunyi: sembunyiIsiNotifikasi,
               pin: pinAktif(), judul: partnerLabel(),
+              sekali: !!(obj.sekaliLihat || obj.sekaliDengar || sbSah),
               isi: kontakSah(obj.kontak) ? "mengirim kontak" : lokasiSah(obj.lokasi) ? "mengirim lokasi" : obj.poll ? "mengirim jajak pendapat" : obj.fileName ? "mengirim dokumen" : obj.sekaliLihat ? "mengirim foto sekali lihat" : obj.sekaliDengar ? "mengirim pesan suara sekali dengar" : sbSah ? "mengirim pesan teks sekali lihat" : Number(obj.forwarded) >= 1 ? "mengirim pesan diteruskan" : (obj.text || (obj.imgId ? "mengirim foto" : "mengirim stiker")) });
             // Tag stabil sama dengan push berdering (Dongyue):
             // notifikasi halaman dan push saling menggantikan,
@@ -11286,6 +11547,7 @@ function openActions(m) {
   $("actForward").hidden = !bisaTeruskan(m);
   $("actEdit").hidden = !canEditMsg(m);
   $("actDeleteAll").hidden = !canDeleteForAll(m);
+  $("actReply").hidden = !!(m.sekaliLihat || m.sekaliDengar || m.sekaliBaca);
   $("actStar").hidden = !!(m.sekaliLihat || m.sekaliDengar || m.sekaliBaca);
   $("actSelect").hidden = !bisaDipilih(m);
   $("actPin").hidden = !!(m.sekaliLihat || m.sekaliDengar || m.sekaliBaca);
@@ -11332,10 +11594,12 @@ $("actReply").addEventListener("click", () => {
     // kutipan ikut terkirim ke pasangan: nama di muatan harus
     // nama asli, nama panggilan lokal tidak boleh bocor
     name: actionMsg.from === clientId ? myName : namaAsliPasangan(),
-    text: (actionMsg.mediaDibersihkan ? (actionMsg.text || "Media dibersihkan") : (actionMsg.sekaliLihat ? "Foto sekali lihat" : (kontakSah(actionMsg.kontak) ? "Kontak" : (lokasiSah(actionMsg.lokasi) ? "Lokasi" : (actionMsg.fileName && !dokumenVideo(actionMsg) ? penandaDokumen(actionMsg.fileName, actionMsg.fileSize) : (actionMsg.text || (actionMsg.voice ? "voice note" : actionMsg.imgId ? "foto" : "stiker"))))))).slice(0, 120),
+    text: labelCuplikanPesan(actionMsg).slice(0, 120),
   };
-  $("replyText").textContent = "balas " +
-    (actionMsg.from === clientId ? myName : partnerLabel()) + ": " + replyingTo.text;
+  const elBalas = $("replyText"); elBalas.replaceChildren();
+  elBalas.append(document.createTextNode("balas " +
+    (actionMsg.from === clientId ? myName : partnerLabel()) + ": "));
+  tambahFormatKe(elBalas, replyingTo.text, document, formatTeksAktif);
   $("replyBar").classList.add("show");
   $("msgActions").close();
   input.focus();
@@ -12231,7 +12495,8 @@ function renderStarred() {
     b.type = "button"; b.className = "menuitem";
     b.style.cssText = "flex:1;text-align:left";
     const tx = document.createElement("span");
-    tx.textContent = "★ " + x.text;
+    tx.append(document.createTextNode("★ "));
+    tambahFormatKe(tx, x.text, document, formatTeksAktif);
     const sm = document.createElement("small");
     sm.textContent = (x.from === clientId ? myName : partnerLabel()) + " · " +
       fmtDay(x.ts) + " " + fmtTime(x.ts) +

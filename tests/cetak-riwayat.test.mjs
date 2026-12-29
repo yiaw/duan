@@ -17,10 +17,11 @@ function potong(mulai, selesai) {
 }
 const kodeRentang = potong("/* RENTANG-EKSPOR-MULAI */", "/* RENTANG-EKSPOR-SELESAI */");
 const kodeCetak = potong("/* CETAK-RIWAYAT-MULAI */", "/* CETAK-RIWAYAT-SELESAI */");
+const kodeFormat = potong("/* FORMAT-TEKS-MULAI */", "/* FORMAT-TEKS-SELESAI */");
 const api = new Function(
   "kontakSah", "lokasiSah", "labelTeruskan", "pollSah", "hitungSuara",
   "sanitasiNamaBerkas", "formatUkuranDokumen", "reaksiTampil",
-  kodeRentang + "\n" + kodeCetak + `
+  kodeFormat + "\n" + kodeRentang + "\n" + kodeCetak + `
   return { CETAK_MAKS, CETAK_JUDUL, CETAK_UMUR_MAKS_MS, cetakSekali,
     cetakIsiPesan, rencanaCetak, keputusanCetak, buatTranskripCetak,
     pembersihTranskripCetak, saringRentangEkspor };`)(
@@ -59,7 +60,13 @@ class El {
     return [this.tagName, ...this.children.flatMap((c) => c.semuaTag())];
   }
 }
-const dokumenPalsu = () => ({ createElement: (t) => new El(t), title: "asli" });
+class Teks {
+  constructor(teks) { this.tagName = "#text"; this._teks = String(teks); }
+  get textContent() { return this._teks; }
+  semuaTag() { return []; }
+}
+const dokumenPalsu = () => ({ createElement: (t) => new El(t),
+  createTextNode: (t) => new Teks(t), title: "asli" });
 
 test("rentang 7/30/semua memakai ulang saring ekspor, batas tengah malam", () => {
   const kini = new Date(2026, 11, 29, 13, 1).getTime();
