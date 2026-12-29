@@ -3749,7 +3749,10 @@ function rencanaCetak(arr, pilihan, sekarang, opsi) {
     dikecualikan.push(o.jumlahTerjadwal + " pesan terjadwal");
   if (o.jumlahDraf > 0) dikecualikan.push(o.jumlahDraf + " draf");
   if (dikecualikan.length)
-    kepala.push("Tidak ikut dicetak: " + dikecualikan.join(", ") + ".");
+    kepala.push("Tidak ikut dicetak: " + (dikecualikan.length > 1
+      ? dikecualikan.slice(0, -1).join(", ") + " dan " +
+        dikecualikan[dikecualikan.length - 1]
+      : dikecualikan[0]) + ".");
   return {
     kosong: baris.length === 0,
     baris,
