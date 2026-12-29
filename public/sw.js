@@ -87,6 +87,11 @@ function rencanaNotifSw(jenis, tenang, bisu, gagalBaca, blokir) {
 function tagChatLamaSw(tag) {
   return /^duan-chat-\d+$/.test(typeof tag === "string" ? tag : "");
 }
+// Tag chat stabil yang dibersihkan saat ruangan terlihat;
+// panggilan dan tes tidak pernah ikut tertutup.
+function tagChatBersihSw(tag) {
+  return tag === "duan-chat-alert" || tag === "duan-chat-silent";
+}
 /* tag-notif-sw-selesai */
 // Notifikasi push Duan: pesan baru dan panggilan masuk saat halaman tertutup.
 // Selama jam tenang, push pesan tetap ditampilkan (push memang
@@ -173,7 +178,25 @@ self.addEventListener("notificationclick", (event) => {
 
 // Aplikasi terpasang (PWA): halaman selalu ambil versi terbaru dari jaringan,
 // aset statis dari cache biar buka cepat. API dan websocket tidak disentuh.
-const CACHE = "duan-shell-v7";
+// Halaman meminta pembersihan notifikasi chat saat ruangan
+// terlihat (Magni): jalur cadangan bila halaman tidak bisa
+// membaca daftar notifikasi sendiri. Hanya tag chat stabil
+// yang ditutup; panggilan dan tes utuh. PIN terkunci dicek
+// ulang di sini, jadi permintaan dari layar kunci tidak
+// membersihkan apa pun.
+self.addEventListener("message", (event) => {
+  if (!event.data || event.data.type !== "bersihkan-notif-chat") return;
+  event.waitUntil((async () => {
+    const pin = await bacaKvSw("pinTerkunci").catch(() => null);
+    if (pin === true) return;
+    try {
+      const semua = await self.registration.getNotifications();
+      for (const n of semua) if (tagChatBersihSw(n.tag)) n.close();
+    } catch {}
+  })());
+});
+
+const CACHE = "duan-shell-v8";
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) =>
     c.addAll(["index.html", "auth-ed25519.js", "icon-192.png", "icon-512.png", "icon-192.png", "manifest.webmanifest"])));

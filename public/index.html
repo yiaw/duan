@@ -1184,7 +1184,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn" id="notifBtn">Aktifkan notifikasi dan nada dering</button>
     <p class="note" id="pushStatus" role="status" aria-live="polite"></p>
     <button class="btn ghost" id="periksaPushBtn">Periksa notifikasi</button>
-    <p class="note">Kadang alamat kirim notifikasi di perangkat ini kedaluwarsa atau berubah, jadi pesan baru tidak selalu bunyi. Saat Duan dibuka, difokuskan, kembali online, atau izin notifikasi berubah, alamat itu diperiksa dan didaftarkan ulang otomatis tanpa meminta izin lagi, selama izinnya memang sudah kamu berikan dan layar tidak terkunci PIN. Izin notifikasi yang mati, mode senyap/Jangan ganggu, pembatasan baterai, atau perangkat offline tetap bisa membuat notifikasi terlambat atau tidak bunyi, jadi status aktif berarti langganan terdaftar, bukan janji notifikasi pasti sampai. Bisu ruangan dan jam tenang tetap dihormati sesudah daftar ulang. Tanpa AI.</p>
+    <p class="note">Kadang alamat kirim notifikasi di perangkat ini kedaluwarsa atau berubah, jadi pesan baru tidak selalu bunyi. Saat Duan dibuka, difokuskan, kembali online, atau izin notifikasi berubah, alamat itu diperiksa dan didaftarkan ulang otomatis tanpa meminta izin lagi, selama izinnya memang sudah kamu berikan dan layar tidak terkunci PIN. Izin notifikasi yang mati, mode senyap/Jangan ganggu, pembatasan baterai, atau perangkat offline tetap bisa membuat notifikasi terlambat atau tidak bunyi, jadi status aktif berarti langganan terdaftar, bukan janji notifikasi pasti sampai. Bisu ruangan dan jam tenang tetap dihormati sesudah daftar ulang. Saat ruangan dibuka atau kembali terlihat dan layar tidak terkunci PIN, notifikasi chat yang masih tampil dibersihkan sendiri; notifikasi panggilan dan tes tidak disentuh, dan pesan berikutnya tetap bunyi lagi seperti biasa. Tanpa AI.</p>
     <button class="btn ghost" id="arsipBtn">Arsipkan ruangan ini di perangkat ini saja</button>
     <p class="note">Arsip cuma penanda di perangkat ini: pasangan tidak melihatnya, pesan tetap masuk, panggilan tetap berdering, pengingatmu tetap tampil, dan ruangan tidak keluar arsip sendiri saat pesan baru masuk; mengirim pesan dari ruangan ini mengeluarkannya dari arsip. Arsip tidak membisukan notifikasi; itu pengaturan bisu di bawah. Arsip tidak ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <button class="btn ghost" id="bisuBtn">Bisukan notifikasi ruangan ini di perangkat ini saja</button>
@@ -8927,6 +8927,71 @@ async function enablePush() {
   if (!ok) toast("notifikasi gagal diaktifkan, coba lagi ya");
   return ok;
 }
+/* Notifikasi chat dibersihkan saat ruangan terlihat
+   (Odin+Saga 29 Des 09.01): membuka aplikasi, kembali fokus,
+   atau kembali terlihat membersihkan notifikasi chat yang
+   masih tampil, hanya tag stabil duan-chat-alert dan
+   duan-chat-silent; panggilan (duan-call) dan tes (duan-test)
+   tidak disentuh. Satu fungsi pembersih yang sama buat semua
+   pemicu, anti-berulang buat pemicu bersamaan (fokus +
+   terlihat sekaligus) dan penanda direset saat halaman ke
+   latar/kehilangan fokus, jadi pesan baru sesudah bersih
+   tetap tampil dan bunyi lagi seperti biasa. Layar PIN
+   terkunci tidak membersihkan apa pun; pembersihan jalan
+   sesudah kunci dibuka. Bisu ruangan dan sembunyi isi tidak
+   menghalangi: yang senyap ikut dibersihkan. Notifikasi
+   generik memang tanpa ID ruangan, jadi yang dijaga adalah
+   ruangan sesi ini sedang tampil; tanpa ruangan tidak ada
+   yang dibersihkan. Bila halaman tidak bisa membaca daftar
+   notifikasi, halaman meminta service worker menutup tag
+   chat yang sama. Tanpa AI, tidak ada yang dikirim ke server. */
+/* bersih-notif-mulai */
+const TAG_CHAT_BERSIH = ["duan-chat-alert", "duan-chat-silent"];
+function notifChatBolehBersih(o) {
+  return !!o && o.ruangan === true && o.terlihat === true &&
+    o.fokus === true && o.pinTerkunci !== true;
+}
+function bersihNotifPerlu(terakhir, now, berjalan) {
+  if (berjalan) return false;
+  if (!terakhir || now < terakhir) return true;
+  return now - terakhir >= 1000;
+}
+/* bersih-notif-selesai */
+let bersihNotifTerakhir = 0, bersihNotifJanji = null;
+async function bersihNotifChatInti() {
+  let reg = null;
+  try { reg = await navigator.serviceWorker.getRegistration(); } catch {}
+  if (reg && typeof reg.getNotifications === "function") {
+    for (const tag of TAG_CHAT_BERSIH) {
+      const daftar = await reg.getNotifications({ tag }).catch(() => []);
+      for (const n of daftar) if (n.tag === tag) n.close();
+    }
+    return true;
+  }
+  const sw = (reg && (reg.active || reg.waiting || reg.installing)) ||
+    navigator.serviceWorker.controller;
+  if (sw) { sw.postMessage({ type: "bersihkan-notif-chat" }); return true; }
+  return false;
+}
+function bersihkanNotifChat() {
+  if (!("serviceWorker" in navigator)) return Promise.resolve(false);
+  if (!notifChatBolehBersih({ ruangan: !!roomId, terlihat: !document.hidden,
+      fokus: document.hasFocus ? document.hasFocus() : true,
+      pinTerkunci: pushPinTerkunci() }))
+    return Promise.resolve(false);
+  if (!bersihNotifPerlu(bersihNotifTerakhir, Date.now(), !!bersihNotifJanji))
+    return bersihNotifJanji || Promise.resolve(false);
+  bersihNotifTerakhir = Date.now();
+  bersihNotifJanji = bersihNotifChatInti().catch(() => false)
+    .finally(() => { bersihNotifJanji = null; });
+  return bersihNotifJanji;
+}
+window.addEventListener("focus", () => bersihkanNotifChat());
+window.addEventListener("blur", () => { bersihNotifTerakhir = 0; });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) bersihNotifTerakhir = 0;
+  else bersihkanNotifChat();
+});
 window.addEventListener("focus", () => sembuhkanPush({}));
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) sembuhkanPush({});
@@ -11820,6 +11885,8 @@ function pinBukaLayar() {
   if (typeof sinkronPinSw === "function") sinkronPinSw();
   if (tadinyaTerkunci && typeof sembuhkanPush === "function")
     sembuhkanPush({ paksa: true, sumber: "pin-dibuka" });
+  if (tadinyaTerkunci && typeof bersihkanNotifChat === "function")
+    bersihkanNotifChat();
 }
 function segarkanPinBtn() {
   const nyala = pinAktif();
@@ -11982,6 +12049,7 @@ renderPengingatCadangan();
   loadShared();
   syncCallLog();
   sinkronBisuSw(); sinkronPinSw();
+  bersihkanNotifChat();
   if ("Notification" in window && Notification.permission === "granted")
     sembuhkanPush({ paksa: true, sumber: "buka" });
   else renderPushStatus();
