@@ -7069,7 +7069,13 @@ async function handleSealed(data, isHistory = false, onlyEdit = false) {
             const teksNotif = teksNotifPesan({ sembunyi: sembunyiIsiNotifikasi,
               pin: pinAktif(), judul: partnerLabel(),
               isi: kontakSah(obj.kontak) ? "mengirim kontak" : lokasiSah(obj.lokasi) ? "mengirim lokasi" : obj.poll ? "mengirim jajak pendapat" : obj.fileName ? "mengirim dokumen" : obj.sekaliLihat ? "mengirim foto sekali lihat" : obj.sekaliDengar ? "mengirim pesan suara sekali dengar" : sbSah ? "mengirim pesan teks sekali lihat" : Number(obj.forwarded) >= 1 ? "mengirim pesan diteruskan" : (obj.text || (obj.imgId ? "mengirim foto" : "mengirim stiker")) });
-            new Notification(teksNotif.title, { body: teksNotif.body });
+            // Tag stabil sama dengan push berdering (Dongyue):
+            // notifikasi halaman dan push saling menggantikan,
+            // bukan bertumpuk; jalur ini hanya jalan saat tidak
+            // diam, jadi kelasnya selalu alert. Pengingat
+            // terjadwal di checkReminders sengaja tanpa tag ini.
+            new Notification(teksNotif.title, { body: teksNotif.body,
+              tag: "duan-chat-alert", renotify: false });
           } catch {}
         }
       } else sendRead();

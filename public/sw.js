@@ -56,6 +56,38 @@ function bisuPushAktifSw(bisu, now) {
     (typeof bisu.until === "number" && bisu.until > now);
 }
 /* sembunyi-notif-sw-selesai */
+/* tag-notif-sw-mulai */
+// Tag notifikasi stabil tanpa timestamp (Odin+Saga 29 Des
+// 08.01): chat berdering dan chat senyap kelas tag terpisah
+// supaya yang senyap tidak menimpa yang berdering dan
+// sebaliknya; panggilan dan tes tag sendiri, tidak saling
+// menimpa chat. Senyap mengikuti logika diam yang sudah ada:
+// jam tenang, bisu ruangan, gagal baca pengaturan, atau
+// pasangan diblokir. PIN dan sembunyi isi hanya mengubah
+// teks/aksi, bukan bunyi, jadi tetap kelas berdering dengan
+// teks generik. Renotify chat mati (Hermes): pesan pertama
+// berdering, pengganti bertag sama diam sampai notifikasi
+// dibuka/disingkirkan, jadi ledakan pesan tidak menggetar
+// berulang; panggilan dan tes tetap renotify karena mendesak
+// / memang buat membuktikan bunyi. Chat berdering berikutnya
+// menutup chat senyap lama yang basi (Ve); chat senyap tidak
+// pernah menyentuh yang berdering.
+function rencanaNotifSw(jenis, tenang, bisu, gagalBaca, blokir) {
+  const panggilan = jenis === "call";
+  const diam = !panggilan && (tenang === true || bisu === true || gagalBaca === true);
+  const senyap = diam || blokir === true;
+  const tag = panggilan ? "duan-call" : jenis === "test" ? "duan-test"
+    : senyap ? "duan-chat-silent" : "duan-chat-alert";
+  return { tag, diam, senyap, silent: senyap,
+    renotify: jenis === "message" ? false : !senyap,
+    tutupTag: jenis === "message" && !senyap ? "duan-chat-silent" : null };
+}
+// Sisa tag chat lama bertimestamp ("duan-chat-<angka>") dari
+// versi sebelum tag stabil; tag baru tidak ikut tertutup.
+function tagChatLamaSw(tag) {
+  return /^duan-chat-\d+$/.test(typeof tag === "string" ? tag : "");
+}
+/* tag-notif-sw-selesai */
 // Notifikasi push Duan: pesan baru dan panggilan masuk saat halaman tertutup.
 // Selama jam tenang, push pesan tetap ditampilkan (push memang
 // wajib menampilkan notifikasi) tetapi diam tanpa getar; panggilan
@@ -79,15 +111,15 @@ self.addEventListener("push", (event) => {
       catch { gagalBaca = true; }
     }
     const teks = teksPushSw(data, sembunyi, blokir, pin, bisu, gagalBaca);
-    const diam = !panggilan && (tenang || bisu || gagalBaca);
+    const rencana = rencanaNotifSw(jenis, tenang, bisu, gagalBaca, blokir);
+    const diam = rencana.diam;
     await self.registration.showNotification(teks.title, {
       body: teks.body,
       icon: "icon-192.png",
       badge: "icon-192.png",
-      tag: panggilan ? "duan-call" : jenis === "test" ? "duan-test"
-        : "duan-chat-" + Date.now(),
-      renotify: !diam && blokir !== true,
-      silent: diam || blokir === true,
+      tag: rencana.tag,
+      renotify: rencana.renotify,
+      silent: rencana.silent,
       requireInteraction: panggilan && blokir !== true,
       vibrate: blokir === true ? undefined : panggilan ? [600, 200, 600, 200, 600, 200, 600] : diam ? undefined : [250, 100, 250],
       actions: blokir === true || jenis === "test" ||
@@ -96,17 +128,34 @@ self.addEventListener("push", (event) => {
         ? [{ action: "jawab", title: "Jawab" }, { action: "tolak", title: "Tolak" }]
         : [{ action: "balas", title: "Balas" }, { action: "cepat-love", title: "❤️" },
            { action: "cepat-iya", title: "iya" }],
+      // Data notifikasi sengaja tanpa ID pesan/ruangan (Syn):
+      // tag stabil menimpa notifikasi lama, jadi aksi balas/
+      // cepat tidak boleh terikat pesan lama. Balas membuka
+      // aplikasi ke kolom ketik, cepat mengirim pesan baru di
+      // ruangan sesi saat klik, bukan kutipan pesan tertentu.
       data: { url: self.registration.scope, call: panggilan },
     });
+    if (rencana.tutupTag) {
+      try {
+        const basi = await self.registration.getNotifications({ tag: rencana.tutupTag });
+        for (const n of basi) n.close();
+      } catch {}
+    }
   })());
 });
+let balasCepatJalan = false;
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url = (event.notification.data && event.notification.data.url) || self.registration.scope;
   const aksi = event.action || "buka";
   if (aksi.startsWith("cepat-")) {
+    // Ketuk dobel selagi kirim pertama jalan tidak mengirim dua
+    // kali; notifikasi chat kini cuma satu bertag stabil.
+    if (balasCepatJalan) return;
+    balasCepatJalan = true;
     const teks = aksi === "cepat-love" ? "❤️" : "iya";
-    event.waitUntil(kirimBalasCepat(teks));
+    event.waitUntil(kirimBalasCepat(teks)
+      .catch(() => {}).finally(() => { balasCepatJalan = false; }));
     return;
   }
   event.waitUntil((async () => {
@@ -124,16 +173,25 @@ self.addEventListener("notificationclick", (event) => {
 
 // Aplikasi terpasang (PWA): halaman selalu ambil versi terbaru dari jaringan,
 // aset statis dari cache biar buka cepat. API dan websocket tidak disentuh.
-const CACHE = "duan-shell-v6";
+const CACHE = "duan-shell-v7";
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) =>
     c.addAll(["index.html", "auth-ed25519.js", "icon-192.png", "icon-512.png", "icon-192.png", "manifest.webmanifest"])));
   self.skipWaiting();
 });
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((ks) =>
-    Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))));
-  self.clients.claim();
+  e.waitUntil((async () => {
+    const ks = await caches.keys();
+    await Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)));
+    // Bersihkan sisa notifikasi chat bertag timestamp dari
+    // versi lama (Lodurr); tag stabil baru, panggilan, dan
+    // tes tidak disentuh.
+    try {
+      const semua = await self.registration.getNotifications();
+      for (const n of semua) if (tagChatLamaSw(n.tag)) n.close();
+    } catch {}
+    await self.clients.claim();
+  })());
 });
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
