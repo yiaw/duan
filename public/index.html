@@ -11147,12 +11147,149 @@ $("menuGaleri").addEventListener("click", () => {
    sudah dibersihkan, stiker, dan pesan suara tidak ikut.
    Maks 200 berkas dan 512 MiB per ZIP, lebih dari itu jadi
    ZIP berurutan per bagian, tidak dipotong diam-diam.
+   Run 29 Des 12.01 (Odin+Saga): pembuatan ZIP dikunci
+   global antar-tab browser+perangkat yang sama (bukan per
+   ruangan) supaya dua tab tidak membangun ZIP bersamaan
+   dan menumpuk RAM/penyimpanan. Kunci utama Web Locks
+   eksklusif ifAvailable: tab kedua ditolak eksplisit,
+   bukan antre, dan kunci lepas sendiri bila tab pemilik
+   ditutup/crash. Bila Web Locks tidak ada, fallback lease
+   localStorage heartbeat 2 detik/kedaluwarsa 10 detik
+   bertoken pemilik (lebih lemah, dilabeli jujur); pemilik
+   lama yang tokennya sudah diganti wajib batal. Batal/PIN
+   membatalkan job, kunci dilepas sesudah pembersihan di
+   finally, ZIP setengah tidak pernah diserahkan. Batas
+   entri eksplisit 200 berkas per bagian, jauh di bawah
+   batas format ZIP64 65.535 entri, ditegakkan di
+   buatZipBlob sendiri, bukan cuma di rencana bagian.
    Metode store tanpa library, nama entri dibuat ulang
    berurutan waktu, hasil parsial selalu dilabeli parsial,
    PIN terkunci menahan total dan membatalkan yang jalan. */
 /* GALERIZIP-MULAI */
 const ZIP_MAKS_BERKAS = 200;
 const ZIP_MAKS_BYTE = 512 * 1024 * 1024;
+// Batas entri eksplisit per bagian ZIP: 200 berkas, jauh di
+// bawah batas format ZIP64 65.535 entri, jadi penghitung
+// entri tidak pernah mendekati ZIP64. Ditegakkan di
+// rencanaBagianZip dan di buatZipBlob sebelum entri ditulis.
+const ZIP_BATAS_ENTRI_FORMAT = 65535;
+const KUNCI_ZIP_NAMA = "duan:zip-media-global";
+const KUNCI_ZIP_LEASE_MS = 10000;
+const KUNCI_ZIP_HEARTBEAT_MS = 2000;
+const PESAN_ZIP_TAB_LAIN = "Unduhan ZIP sedang berjalan di tab lain " +
+  "di perangkat ini. Tunggu sampai selesai, lalu coba lagi dari tab ini.";
+function zipJumlahEntriSah(jumlah) {
+  return Number.isInteger(jumlah) && jumlah >= 0 &&
+    jumlah <= ZIP_MAKS_BERKAS && jumlah < ZIP_BATAS_ENTRI_FORMAT;
+}
+function parseLeaseZip(raw) {
+  try {
+    const v = JSON.parse(raw || "null");
+    if (!v || typeof v.token !== "string" || !v.token ||
+        !Number.isFinite(v.sampai)) return null;
+    return { token: v.token, sampai: v.sampai };
+  } catch { return null; }
+}
+function leaseZipAktif(lease, sekarang) {
+  return !!lease && sekarang < lease.sampai;
+}
+function buatTokenKunciZip() {
+  try {
+    if (globalThis.crypto && crypto.randomUUID) return crypto.randomUUID();
+  } catch {}
+  return "t" + Date.now().toString(36) +
+    Math.random().toString(36).slice(2, 12);
+}
+// Kunci global per browser+perangkat yang sama, bukan per
+// ruangan, dan tidak berlaku antar-perangkat/browser/profil.
+// Tab kedua ditolak eksplisit (ifAvailable), tidak antre.
+// env hanya buat harness tes: {locks, storage, sekarang,
+// token, heartbeatMs, onKehilangan}.
+async function ambilKunciZipGlobal(env) {
+  env = env || {};
+  const locks = "locks" in env ? env.locks
+    : (typeof navigator !== "undefined" ? navigator.locks : null);
+  if (locks && typeof locks.request === "function") {
+    try {
+      let lepasTahan;
+      const tahan = new Promise((r) => { lepasTahan = r; });
+      let tandaiSiap;
+      const siap = new Promise((r) => { tandaiSiap = r; });
+      let dapat = false;
+      const selesai = locks.request(KUNCI_ZIP_NAMA,
+        { mode: "exclusive", ifAvailable: true }, async (lock) => {
+          dapat = !!lock; tandaiSiap();
+          if (lock) await tahan;
+        });
+      await Promise.race([siap, selesai]);
+      if (!dapat) return { ok: false, alasan: "sibuk",
+        pesan: PESAN_ZIP_TAB_LAIN };
+      let dilepas = false;
+      return { ok: true, cara: "web-locks", terjamin: true,
+        lepas: async () => {
+          if (dilepas) return;
+          dilepas = true; lepasTahan();
+          try { await selesai; } catch {}
+        } };
+    } catch { /* Web Locks gagal: jatuh ke lease lokal */ }
+  }
+  let storage = "storage" in env ? env.storage : null;
+  if (!("storage" in env)) {
+    try { storage = localStorage; } catch { storage = null; }
+  }
+  if (!storage) return { ok: false, alasan: "tidak-tersedia",
+    pesan: "Browser ini tidak bisa mengunci pembuatan ZIP " +
+      "antar-tab, jadi ZIP tidak dibuat. Coba browser lain " +
+      "di perangkat ini." };
+  const sekarangFn = env.sekarang || (() => Date.now());
+  const token = env.token || buatTokenKunciZip();
+  const tulis = () => {
+    storage.setItem(KUNCI_ZIP_NAMA, JSON.stringify(
+      { token, sampai: sekarangFn() + KUNCI_ZIP_LEASE_MS }));
+    const balik = parseLeaseZip(storage.getItem(KUNCI_ZIP_NAMA));
+    return !!balik && balik.token === token;
+  };
+  try {
+    const ada = parseLeaseZip(storage.getItem(KUNCI_ZIP_NAMA));
+    if (leaseZipAktif(ada, sekarangFn()) && ada.token !== token)
+      return { ok: false, alasan: "sibuk", pesan: PESAN_ZIP_TAB_LAIN };
+    if (!tulis())
+      return { ok: false, alasan: "sibuk", pesan: PESAN_ZIP_TAB_LAIN };
+  } catch {
+    return { ok: false, alasan: "tidak-tersedia",
+      pesan: "Browser ini tidak bisa mengunci pembuatan ZIP " +
+        "antar-tab, jadi ZIP tidak dibuat. Coba browser lain " +
+        "di perangkat ini." };
+  }
+  let hilang = false;
+  const detak = setInterval(() => {
+    try {
+      const kini = parseLeaseZip(storage.getItem(KUNCI_ZIP_NAMA));
+      if (!kini || kini.token !== token) {
+        // Lease kedaluwarsa lalu diambil tab lain saat tab ini
+        // beku/lambat: pemilik lama wajib batal, bukan lanjut.
+        if (!hilang) {
+          hilang = true; clearInterval(detak);
+          if (env.onKehilangan) env.onKehilangan();
+        }
+        return;
+      }
+      tulis();
+    } catch {}
+  }, env.heartbeatMs || KUNCI_ZIP_HEARTBEAT_MS);
+  if (detak && typeof detak.unref === "function") detak.unref();
+  let dilepas = false;
+  return { ok: true, cara: "lease", terjamin: false, token,
+    lepas: async () => {
+      if (dilepas) return;
+      dilepas = true; clearInterval(detak);
+      try {
+        const kini = parseLeaseZip(storage.getItem(KUNCI_ZIP_NAMA));
+        if (kini && kini.token === token)
+          storage.removeItem(KUNCI_ZIP_NAMA);
+      } catch {}
+    } };
+}
 let tabelCrc32 = null;
 function crc32Zip(bytes) {
   if (!tabelCrc32) {
@@ -11220,10 +11357,18 @@ function waktuDosZip(ts) {
   };
 }
 async function buatZipBlob(entri, onProgress, cekBatal) {
+  if (!zipJumlahEntriSah(entri.length))
+    throw new Error("bagian ZIP ini " + entri.length +
+      " berkas, melewati batas entri eksplisit " + ZIP_MAKS_BERKAS +
+      " berkas per ZIP (jauh di bawah batas format ZIP64 " +
+      ZIP_BATAS_ENTRI_FORMAT + " entri); ZIP tidak dibuat");
   const enc = new TextEncoder();
   const potongan = [], tengah = [];
   let geser = 0, byteDiproses = 0;
   for (let i = 0; i < entri.length; i++) {
+    if (i >= ZIP_MAKS_BERKAS)
+      throw new Error("batas entri eksplisit " + ZIP_MAKS_BERKAS +
+        " berkas per ZIP terlampaui; ZIP tidak dibuat");
     if (cekBatal && cekBatal()) throw new Error("batal");
     const e = entri[i];
     const namaByte = enc.encode(e.nama);
@@ -11316,7 +11461,13 @@ function galeriZipBatalkanPin() {
   } catch {}
 }
 function bukaDialogGaleriZip() {
-  if (pinTerkunci || galeriZipJob) return;
+  if (pinTerkunci) {
+    const status = $("galeriZipStatus");
+    status.textContent = "Duan terkunci. Buka kunci dulu untuk mengunduh.";
+    status.hidden = false;
+    return;
+  }
+  if (galeriZipJob) return;
   const kandidat = kandidatMediaZip();
   const sudah = kandidat.filter((x) => x.diPerangkat).length;
   const belum = kandidat.length - sudah;
@@ -11351,6 +11502,16 @@ function bukaDialogGaleriZip() {
   baris.push("ZIP dibuat lokal di perangkat ini; tidak ada yang " +
     "diunggah. Media sekali lihat, pesan terhapus, stiker, dan " +
     "pesan suara tidak ikut.");
+  baris.push("Satu ZIP maksimal " + ZIP_MAKS_BERKAS + " berkas: " +
+    "batas entri eksplisit yang jauh di bawah batas format ZIP64 " +
+    ZIP_BATAS_ENTRI_FORMAT + " entri, ditegakkan saat ZIP dibuat. " +
+    "Pembuatan ZIP dikunci antar-tab pada browser dan perangkat " +
+    "yang sama saja, jadi tab kedua di sini ditolak sampai yang " +
+    "pertama selesai; kunci ini tidak berlaku antar-perangkat, " +
+    "antar-browser, atau antar-profil." +
+    (navigator.locks ? "" : " Browser ini tidak punya Web Locks, " +
+      "jadi dipakai kunci cadangan lokal dengan heartbeat; kunci " +
+      "cadangan itu tidak sekuat Web Locks."));
   baris.push("⚠ ZIP ini tidak terenkripsi. Siapa pun yang memperoleh " +
     "berkasnya dapat membuka semua media di dalamnya, termasuk " +
     "metadata aslinya. Simpan dan bagikan dengan hati-hati.");
@@ -11391,7 +11552,8 @@ async function jalankanGaleriZip(mode) {
   if (galeriZipJob || pinTerkunci) return;
   const kandidat = kandidatMediaZip();
   if (!kandidat.length) return;
-  const job = { batal: false, abort: new AbortController(), putuskan: null };
+  const job = { batal: false, abort: new AbortController(),
+    putuskan: null, kunci: null };
   galeriZipJob = job;
   const progres = $("galeriZipProgres");
   $("galeriZipLewati").hidden = true;
@@ -11405,6 +11567,16 @@ async function jalankanGaleriZip(mode) {
   let masuk = 0, dilewatiTotal = 0, gagalTotal = 0, zipSelesai = 0;
   let urut = 0, pesanAkhir = "";
   try {
+    progres.textContent = "Memeriksa tab lain di perangkat ini…";
+    const kunci = await ambilKunciZipGlobal({
+      onKehilangan: () => {
+        job.batal = true;
+        try { job.abort.abort(); } catch {}
+        if (job.putuskan) job.putuskan(false);
+      } });
+    if (!kunci.ok) { pesanAkhir = kunci.pesan; return; }
+    job.kunci = kunci;
+    if (job.batal || pinTerkunci) throw new Error("batal");
     for (let b = 0; b < bagianList.length; b++) {
       const bagian = bagianList[b];
       const entri = [];
@@ -11478,14 +11650,21 @@ async function jalankanGaleriZip(mode) {
         (zipSelesai ? "; " + zipSelesai +
           " bagian sebelumnya tetap tersimpan." : ".");
   } finally {
-    galeriZipJob = null;
+    // Pembersihan dulu, kunci dilepas sesudahnya: tab lain
+    // hanya boleh mulai setelah job ini benar-benar berhenti,
+    // termasuk saat batal/PIN mengunci di tengah jalan.
     try { if ($("galeriZipDlg").open) $("galeriZipDlg").close(); } catch {}
-    if (!pinTerkunci) {
+    if (!pinTerkunci && pesanAkhir) {
       const status = $("galeriZipStatus");
       status.textContent = pesanAkhir;
       status.hidden = false;
       toast(pesanAkhir);
     }
+    if (job.kunci) {
+      try { await job.kunci.lepas(); } catch {}
+      job.kunci = null;
+    }
+    galeriZipJob = null;
   }
 }
 $("galeriZipBtn").addEventListener("click", bukaDialogGaleriZip);
