@@ -50,7 +50,7 @@ const dokumen = (arr, pilihan, kini, opsi = OPSI) =>
     { sekarang: kini, zonaWaktu: opsi.zonaWaktu,
       namaPasangan: opsi.namaPasangan });
 
-test("escape suntikan: nama/isi/nama berkas jadi teks, nol skrip/tautan aktif", () => {
+test("escape suntikan: nama/isi/nama berkas jadi teks, nol skrip, tautan hanya https aman buatan sendiri", () => {
   const kini = new Date(2026, 11, 29, 17, 1).getTime();
   const jahat = '</title><script>alert(1)</script>' +
     '<svg onload=alert(2)><img src=x onerror=alert(3)>' +
@@ -65,12 +65,19 @@ test("escape suntikan: nama/isi/nama berkas jadi teks, nol skrip/tautan aktif", 
   assert.ok(mentah.includes("&lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;"));
   assert.ok(mentah.includes("&lt;svg onload=alert(2)&gt;"));
   assert.ok(mentah.includes("&quot;&gt;&lt;a href=&quot;javascript:alert(4)&quot;&gt;"));
-  assert.ok(mentah.includes("https://jahat.invalid/?a=1&amp;b=2 &#39;kutip&#39;"),
-    "tautan tampil sebagai teks biasa");
+  // alamat https eksplisit jadi tautan aman buatan
+  // formatKeHtml sendiri; kutip sesudahnya tetap teks
+  assert.ok(mentah.includes(
+    '<a class="tautan-pesan" href="https://jahat.invalid/?a=1&amp;b=2" ' +
+    'target="_blank" rel="noopener noreferrer" ' +
+    'referrerpolicy="no-referrer"'),
+    "tautan https eksplisit aman, href ter-escape");
+  assert.ok(mentah.includes(">https://jahat.invalid/?a=1&amp;b=2</a> &#39;kutip&#39;"),
+    "teks tautan tampil penuh, kutip di luar tautan");
   assert.ok(mentah.includes("a&amp;b&#39;c.pdf"), "nama berkas di-escape");
   // tidak ada yang bisa jalan / dimuat dari luar
-  for (const dilarang of ["<script", "<svg", "<img", "<a ",
-    'href="', "src=\"", "@import", "url("])
+  for (const dilarang of ["<script", "<svg", "<img",
+    'href="javascript:', "src=\"", "@import", "url("])
     assert.ok(!mentah.toLowerCase().includes(dilarang),
       "dilarang muncul mentah: " + dilarang);
   // hanya tag dokumen yang dikenal yang boleh ada; markup
@@ -78,8 +85,9 @@ test("escape suntikan: nama/isi/nama berkas jadi teks, nol skrip/tautan aktif", 
   const tag = [...mentah.matchAll(/<\/?([a-z][a-z0-9]*)\b/gi)]
     .map((m) => m[1].toLowerCase());
   assert.deepEqual([...new Set(tag)].sort(),
-    ["article", "body", "div", "h1", "h2", "head", "header", "html",
-     "main", "meta", "p", "strong", "style", "time", "title"]);
+    ["a", "article", "body", "div", "h1", "h2", "head", "header",
+     "html", "main", "meta", "p", "strong", "style", "time",
+     "title"]);
   assert.equal(api.escapeHtml(`&<>"'`), "&amp;&lt;&gt;&quot;&#39;");
 });
 

@@ -131,6 +131,8 @@ body.pratinjau-buram .app{filter:blur(18px)}
   text-align:left;background:none;border:0;color:inherit;font:inherit;padding:12px 0;cursor:pointer}
 .pinbar .pinx{flex:none;width:44px;height:44px;min-width:44px;min-height:44px;background:none;
   border:0;color:inherit;font-size:1.1rem;cursor:pointer}
+.pinbar .pinlihat{flex:none;min-height:44px;background:none;border:0;
+  color:inherit;font:inherit;font-weight:700;cursor:pointer;padding:0 6px}
 .bisubar{display:none;align-items:center;gap:8px;padding:4px 8px 4px 16px;
   background:var(--surface2);color:var(--ink);border-bottom:1px solid var(--line);font-size:.9rem}
 .bisubar.show{display:flex}
@@ -483,7 +485,23 @@ button{touch-action:manipulation}
   margin:.35em 0;padding:8px 10px;border-radius:8px;
   background:rgba(127,127,127,.16)}
 .bubble pre code,.quote pre code,#starredList pre code{overflow-wrap:normal;word-break:normal}
+/* tautan eksplisit http/https di pesan: alamat penuh
+   tampil, warna beda + garis bawah selalu (bukan warna
+   saja), tanpa beda sudah-dikunjungi, alamat panjang
+   patah di dalam gelembung tanpa melebar */
+.tautan-pesan{color:var(--sage);text-decoration:underline;
+  text-decoration-thickness:1.5px;text-underline-offset:2px;
+  overflow-wrap:anywhere;word-break:break-word}
+.tautan-pesan:visited{color:var(--sage)}
+.me .tautan-pesan,.me .tautan-pesan:visited{color:var(--accent-ink);
+  font-weight:700;text-decoration-thickness:2px}
+.tautan-pesan::after{content:"↗";font-size:.78em;margin-left:.12em;
+  display:inline-block;text-decoration:none}
+.tautan-pesan:focus-visible{outline:3px solid var(--sage);
+  outline-offset:2px;border-radius:4px}
+.tautan-tujuan{font-weight:750;overflow-wrap:anywhere}
 @media (forced-colors:active){
+  .tautan-pesan{color:LinkText}
   .bubble code,.quote code{border:1px solid CanvasText}
   .bubble pre,.quote pre{border:1px solid CanvasText}
   .pratinjau-format{border:1px solid CanvasText}
@@ -1022,7 +1040,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <div class="bisubar" id="belumBar" role="status" aria-label="Ruangan ditandai belum dibaca"><span class="bisutext" id="belumText"></span><button type="button" class="bisuoff" id="belumOff" aria-label="Tandai ruangan ini sudah dibaca">Sudah dibaca</button></div>
     <div class="pilihbar" id="pilihBar" role="toolbar" aria-label="Pilih banyak pesan"><span class="pilihtext" id="pilihText" role="status">Belum ada pesan dipilih</span><button type="button" id="pilihStar" disabled>☆ Beri bintang</button><button type="button" id="pilihDelete" disabled>Hapus dari perangkat ini</button><button type="button" id="pilihCancel" aria-label="Batal memilih pesan">✕ Batal</button></div>
     <div class="antrebar" id="antreUnggahBar" aria-label="Antre unggah lampiran"></div>
-    <div class="pinbar" id="pinBar"><button type="button" class="pintext" id="pinText"></button><button type="button" class="pinx" id="pinX" aria-label="Lepas sematan">×</button></div>
+    <div class="pinbar" id="pinBar"><div class="pintext" id="pinText"></div><button type="button" class="pinlihat" id="pinLihat" aria-label="Lihat pesan disematkan">Lihat</button><button type="button" class="pinx" id="pinX" aria-label="Lepas sematan">×</button></div>
 
     <main class="thread" id="thread" aria-live="polite" aria-label="Pesan">
       <div class="thread-inner" id="threadInner">
@@ -1210,7 +1228,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <p class="note">Ukuran teks cuma mengubah tampilan di perangkat ini, tidak terkirim ke dia dan tidak ke server. Foto, stiker, dan tombol tidak ikut membesar.</p>
     <button class="btn ghost" id="formatTeksBtn" aria-pressed="true">Format teks &amp; pratinjau: nyala</button>
     <p class="note" id="formatTeksContoh"></p>
-    <p class="note">Tulis *tebal*, _miring_, ~coret~, atau ```kode``` di pesan. Tampilkan teks tebal, miring, coret, dan monospace, beserta pratinjau saat mengetik di atas kolom ketik. Tombol format kecil (tebal, miring, coret, monospace) di atas kolom ketik membungkus teks terpilih atau kata di kursor dengan penanda yang sama, dan menekan tombol yang sama lagi melepasnya; tombol hanya tampil bila sakelar ini nyala dan PIN tidak terkunci, termasuk saat mengedit pesan. Petunjuk sekali pakai sesudah tombol format pertama dipakai tersimpan hanya di perangkat ini. Format, pratinjau, dan tombol format hanya mengubah tampilan dan teks di kolom ketik perangkat ini. Isi terkirim tetap teks mentah dengan penanda format; tampilan pasangan bisa berbeda bila sakelar formatnya mati atau versinya lama, jadi penerima mungkin melihat penandanya apa adanya. Penanda harus menempel kata dan tidak berpasangan tampil apa adanya; tautan tetap teks biasa, tidak berubah jadi tautan aktif. Pratinjau hanya dari teks yang sedang kamu ketik, tidak menyimpan salinan, tidak mengirim sinyal apa pun, dan hilang saat pesan terkirim atau PIN terkunci. Kutipan, pesan berbintang, sematan, ekspor HTML, dan cetak mengikuti tampilan format ini, sedangkan pencarian dan ekspor .txt/.md menampilkan teks mentah dengan penandanya. Matikan sakelar ini buat melihat teks mentah persis seperti terkirim dan menyembunyikan pratinjau serta tombol format. Pilihan ini cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
+    <p class="note">Tulis *tebal*, _miring_, ~coret~, atau ```kode``` di pesan. Tampilkan teks tebal, miring, coret, dan monospace, beserta pratinjau saat mengetik di atas kolom ketik. Tombol format kecil (tebal, miring, coret, monospace) di atas kolom ketik membungkus teks terpilih atau kata di kursor dengan penanda yang sama, dan menekan tombol yang sama lagi melepasnya; tombol hanya tampil bila sakelar ini nyala dan PIN tidak terkunci, termasuk saat mengedit pesan. Petunjuk sekali pakai sesudah tombol format pertama dipakai tersimpan hanya di perangkat ini. Format, pratinjau, dan tombol format hanya mengubah tampilan dan teks di kolom ketik perangkat ini. Isi terkirim tetap teks mentah dengan penanda format; tampilan pasangan bisa berbeda bila sakelar formatnya mati atau versinya lama, jadi penerima mungkin melihat penandanya apa adanya. Penanda harus menempel kata dan tidak berpasangan tampil apa adanya. Alamat yang diawali http:// atau https:// jadi tautan yang bisa diketuk di gelembung pesan, pesan berbintang, sematan, dan ekspor HTML, termasuk di dalam teks tebal/miring dan walau sakelar format ini mati; www., alamat tanpa http/https, email, dan skema lain tetap teks biasa, dan alamat di dalam monospace, kutipan, hasil pencarian, pratinjau mengetik, pesan sekali-lihat, dan cetak tidak bisa diketuk. Tautan hanya dibuat bisa diketuk di perangkat ini. Duan tidak mengambil pratinjau atau ikon situs dan tidak menghubungi situs tujuan sebelum kamu mengetuknya. Setelah diketuk, situs tujuan dapat melihat alamat IP dan informasi browser seperti saat membuka tautan biasa. Tautan dibuka di tab baru; kalau alamatnya berisi bagian sebelum tanda @, tujuan sebenarnya ditampilkan di samping tautan karena bagian sebelum @ bukan alamat tujuan. Pratinjau hanya dari teks yang sedang kamu ketik, tidak menyimpan salinan, tidak mengirim sinyal apa pun, dan hilang saat pesan terkirim atau PIN terkunci. Kutipan, pesan berbintang, sematan, ekspor HTML, dan cetak mengikuti tampilan format ini, sedangkan pencarian dan ekspor .txt/.md menampilkan teks mentah dengan penandanya. Matikan sakelar ini buat melihat teks mentah persis seperti terkirim dan menyembunyikan pratinjau serta tombol format. Pilihan ini cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <label id="temaLabel">Tema</label>
     <div id="temaList" role="radiogroup" aria-labelledby="temaLabel" style="display:grid;gap:8px">
       <button type="button" class="btn ghost" role="radio" aria-checked="false" data-tema="system"><span class="tema-nama">Ikut sistem</span> <span class="tema-status"></span><small>Mengikuti tema perangkat ini.</small></button>
@@ -2304,8 +2322,10 @@ function segarkanUkuranTeks() {
    dengan penandanya, jadi pasangan versi lama melihat
    penanda apa adanya. Render hanya simpul teks dan
    elemen semantik strong/em/s/code (pre+code buat blok),
-   tidak pernah innerHTML dari isi pesan; tautan tetap
-   teks biasa, tidak dijadikan elemen tautan. Aturan
+   tidak pernah innerHTML dari isi pesan. Alamat
+   http/https eksplisit jadi tautan aman hanya di
+   permukaan yang memintanya (pecahTautanTeks di bawah);
+   permukaan lain tetap teks biasa. Aturan
    menempel kata (Tyr): penanda pembuka hanya di awal
    pesan, sesudah spasi/baris baru, atau menempel penanda
    format lain; penanda penutup hanya sebelum spasi,
@@ -2409,14 +2429,139 @@ function parseFormatTeks(teksMentah) {
   lepasSemua();
   return akar.anak;
 }
+// Tautan eksplisit di pesan (Hermes/Magni/Modi/Vidar/
+// Lodurr/Syn/Var/Vili 29 Des 21.01): hanya alamat yang
+// diawali http:// atau https:// (huruf besar/kecil) yang
+// jadi tautan bisa diketuk, dibuat lokal dari teks pesan
+// di perangkat ini. www., domain telanjang, email, dan
+// skema lain (javascript:, data:, file:, intent:, ...)
+// tetap teks biasa; Duan tidak menebak skema. Tanpa
+// pratinjau, judul, ikon situs, fetch, prefetch, atau
+// DNS ke tujuan sebelum ketukan eksplisit; isi terkirim
+// tetap teks mentah, tanpa AI. Awal tautan harus di awal
+// teks atau sesudah spasi/tanda buka/penanda format;
+// akhir berhenti di spasi, <, >, kutip pembungkus,
+// backtick, atau karakter kontrol/bidi/zero-width.
+// Tanda baca kalimat dan penanda format di ujung
+// dikeluarkan berulang, kurung tutup hanya bila tidak
+// berpasangan di dalam alamat. Alamat di dalam monospace
+// tidak pernah jadi tautan (teks literal); di dalam
+// tebal/miring/coret boleh. Sakelar format mati tidak
+// mematikan tautan: tautan bukan format. Permukaan yang
+// boleh menautkan meminta eksplisit lewat argumen
+// tautan=true (gelembung, berbintang, sematan, ekspor
+// HTML); bawaan mati, jadi kutipan, pratinjau mengetik,
+// cetak, dan permukaan baru tetap teks sampai diputuskan.
+function pecahTautanTeks(teksMentah) {
+  const teks = String(teksMentah == null ? "" : teksMentah);
+  const segmen = [];
+  const pola = /https?:\/\//gi;
+  let posisi = 0, cocok;
+  const dorongTeks = (t) => {
+    if (t) segmen.push({ jenis: "teks", teks: t });
+  };
+  while ((cocok = pola.exec(teks)) !== null) {
+    const mulai = cocok.index;
+    const sebelum = mulai > 0 ? teks[mulai - 1] : "";
+    if (sebelum && !/[\s([{<\"'«*_~]/.test(sebelum)) continue;
+    // host kosong tidak ditambal parser URL: sesudah
+    // skema tidak boleh langsung / ? # (https:///jalur
+    // bukan tautan ke host "jalur")
+    const sesudahSkema = teks[mulai + cocok[0].length];
+    if (!sesudahSkema || "/?#".includes(sesudahSkema)) continue;
+    let akhir = mulai + cocok[0].length;
+    while (akhir < teks.length &&
+        !/[\s<>\"'`\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060\ufeff]/
+          .test(teks[akhir])) akhir++;
+    let kandidat = teks.slice(mulai, akhir);
+    for (;;) {
+      const c = kandidat[kandidat.length - 1];
+      if (".,;:!?…*_~".includes(c)) {
+        kandidat = kandidat.slice(0, -1); continue;
+      }
+      const pasangan = { ")": "(", "]": "[", "}": "{" }[c];
+      if (pasangan &&
+          kandidat.split(c).length > kandidat.split(pasangan).length) {
+        kandidat = kandidat.slice(0, -1); continue;
+      }
+      break;
+    }
+    let url = null;
+    try { url = new URL(kandidat); } catch {}
+    if (!url || (url.protocol !== "http:" &&
+        url.protocol !== "https:") || !url.hostname) continue;
+    dorongTeks(teks.slice(posisi, mulai));
+    segmen.push({ jenis: "tautan", teks: kandidat,
+      href: url.href, host: url.host,
+      userinfo: !!(url.username || url.password) });
+    posisi = mulai + kandidat.length;
+    pola.lastIndex = posisi;
+  }
+  dorongTeks(teks.slice(posisi));
+  return segmen;
+}
+// Nama aksesibel menyebut tujuan lengkap; alamat
+// ber-userinfo (bagian sebelum @ meniru nama situs)
+// menyebut host sebenarnya, karena bagian sebelum @
+// bukan alamat tujuan (Magni/Vili).
+function labelTautanPesan(seg) {
+  return "Tautan eksternal, membuka tab baru: " + seg.teks +
+    (seg.userinfo
+      ? ". Perhatian: tujuan sebenarnya " + seg.host +
+        ", bagian sebelum @ bukan alamat tujuan."
+      : "");
+}
+function catatanTujuanTautan(seg) {
+  return "Tujuan sebenarnya: " + seg.host +
+    " — bagian sebelum @ bukan alamat tujuan";
+}
+// Tambahkan teks polos ke elemen; bila tautan diminta,
+// alamat http/https eksplisit jadi elemen a aman yang
+// dibangun sebagai simpul DOM (bukan HTML dari isi
+// pesan): tab baru, noopener noreferrer, no-referrer.
+// Ketukan tautan tidak merambat ke permukaan di
+// sekitarnya (sematan/berbintang tetap lompat lewat
+// tombol Lihat-nya sendiri). Alamat ber-userinfo
+// ditemani catatan host sebenarnya yang terlihat.
+function tambahTeksKe(el, teks, dokumen, tautan) {
+  const dok = dokumen || document;
+  if (!tautan) {
+    if (teks) el.appendChild(dok.createTextNode(teks));
+    return el;
+  }
+  for (const seg of pecahTautanTeks(teks)) {
+    if (seg.jenis === "teks") {
+      el.appendChild(dok.createTextNode(seg.teks));
+      continue;
+    }
+    const a = dok.createElement("a");
+    a.href = seg.href; a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.setAttribute("referrerpolicy", "no-referrer");
+    a.className = "tautan-pesan";
+    a.textContent = seg.teks;
+    a.setAttribute("aria-label", labelTautanPesan(seg));
+    if (seg.userinfo) a.title = catatanTujuanTautan(seg);
+    if (a.addEventListener)
+      a.addEventListener("click", (e) => e.stopPropagation());
+    el.appendChild(a);
+    if (seg.userinfo) {
+      const catatan = dok.createElement("span");
+      catatan.className = "tautan-tujuan";
+      catatan.textContent = " ⚠ tujuan: " + seg.host;
+      el.appendChild(catatan);
+    }
+  }
+  return el;
+}
 // Tambahkan simpul hasil parser ke elemen sebagai simpul
 // teks dan elemen semantik saja; isi pesan tidak pernah
-// jadi HTML, tautan tetap teks biasa.
-function tambahSimpulKe(el, simpul, dokumen) {
+// jadi HTML. Isi monospace harfiah, tidak ditautkan.
+function tambahSimpulKe(el, simpul, dokumen, tautan) {
   const dok = dokumen || document;
   for (const n of simpul) {
     if (n.jenis === "teks") {
-      el.appendChild(dok.createTextNode(n.teks));
+      tambahTeksKe(el, n.teks, dok, tautan);
     } else if (n.jenis === "kode") {
       const kode = dok.createElement("code");
       kode.textContent = n.teks;
@@ -2428,18 +2573,16 @@ function tambahSimpulKe(el, simpul, dokumen) {
       const tag = n.jenis === "tebal" ? "strong"
         : n.jenis === "miring" ? "em" : "s";
       const e = dok.createElement(tag);
-      tambahSimpulKe(e, n.anak, dok); el.appendChild(e);
+      tambahSimpulKe(e, n.anak, dok, tautan); el.appendChild(e);
     }
   }
   return el;
 }
-function tambahFormatKe(el, teksMentah, dokumen, aktif) {
+function tambahFormatKe(el, teksMentah, dokumen, aktif, tautan) {
   const dok = dokumen || document;
-  if (aktif === false) {
-    el.appendChild(dok.createTextNode(String(teksMentah ?? "")));
-    return el;
-  }
-  return tambahSimpulKe(el, parseFormatTeks(teksMentah), dok);
+  if (aktif === false)
+    return tambahTeksKe(el, String(teksMentah ?? ""), dok, tautan);
+  return tambahSimpulKe(el, parseFormatTeks(teksMentah), dok, tautan);
 }
 // Pratinjau format saat mengetik (Hermes/Magni/Modi/
 // Lodurr/Syn/Var/Vili/Vidar 29 Des 19.01): parser yang
@@ -2521,13 +2664,35 @@ function rencanaPratinjauFormat(teksMentah, aktif, terkunci) {
   return { simpul: irisSimpulFormat(simpul, mulai, selesai),
     terpotongAwal: mulai > 0, terpotongAkhir: selesai < total };
 }
-// Versi berkas HTML: teks selalu lewat escape pemanggil,
-// satu-satunya markup dari format adalah strong/em/s/
-// code/pre yang dibuat di sini.
-function formatKeHtml(teksMentah, escape, aktif) {
-  if (aktif === false) return escape(String(teksMentah ?? ""));
+// Versi berkas HTML: teks selalu lewat escape pemanggil;
+// markup hanya strong/em/s/code/pre dari format dan,
+// bila tautan diminta (ekspor HTML), elemen a buat
+// alamat http/https eksplisit dengan href/label
+// ter-escape penuh dan rel noopener noreferrer (Vidar).
+// Isi monospace tidak ditautkan, sakelar format mati
+// tidak mematikan tautan.
+function formatKeHtml(teksMentah, escape, aktif, tautan) {
+  const tulisTeks = (t) => {
+    if (!tautan) return escape(t);
+    return pecahTautanTeks(t).map((seg) => {
+      if (seg.jenis === "teks") return escape(seg.teks);
+      const attr = (v) => escape(v).replace(/"/g, "&quot;");
+      return '<a class="tautan-pesan" href="' + attr(seg.href) +
+        '" target="_blank" rel="noopener noreferrer"' +
+        ' referrerpolicy="no-referrer" aria-label="' +
+        attr(labelTautanPesan(seg)) + '"' +
+        (seg.userinfo
+          ? ' title="' + attr(catatanTujuanTautan(seg)) + '"' : "") +
+        ">" + escape(seg.teks) + "</a>" +
+        (seg.userinfo
+          ? '<span class="tautan-tujuan"> ⚠ tujuan: ' +
+            escape(seg.host) + "</span>"
+          : "");
+    }).join("");
+  };
+  if (aktif === false) return tulisTeks(String(teksMentah ?? ""));
   const tulis = (simpul) => simpul.map((n) => {
-    if (n.jenis === "teks") return escape(n.teks);
+    if (n.jenis === "teks") return tulisTeks(n.teks);
     if (n.jenis === "kode")
       return n.blok
         ? "<pre><code>" + escape(n.teks) + "</code></pre>"
@@ -5174,7 +5339,9 @@ const EKSPOR_HTML_PERINGATAN = "Ekspor HTML tidak terenkripsi. " +
   "isinya. Kirim hanya ke orang yang kamu percaya.";
 // Escape teks buat HTML: & dulu, lalu < > " '. Semua teks
 // pengguna hanya masuk dokumen lewat sini, tidak pernah
-// sebagai markup, atribut, atau tautan.
+// sebagai markup atau atribut mentah; satu-satunya
+// tautan di dokumen adalah alamat http/https eksplisit
+// yang dibuat formatKeHtml dengan href ter-escape.
 function escapeHtml(teks) {
   return bersihSurrogateJson(teks == null ? "" : teks)
     .replace(/&/g, "&amp;")
@@ -5233,9 +5400,15 @@ const EKSPOR_HTML_CSS = [
     "background:rgba(127,127,127,.16)}",
   "pre code{overflow-wrap:normal}",
   ".reaksi{font-size:.9rem;color:#444;margin:.15rem 0 0}",
+  "a.tautan-pesan{color:#166534;text-decoration:underline;" +
+    "text-underline-offset:2px;overflow-wrap:anywhere}",
+  "a.tautan-pesan::after{content:\"↗\";font-size:.78em;" +
+    "margin-left:.12em;display:inline-block;text-decoration:none}",
+  ".tautan-tujuan{font-weight:700;overflow-wrap:anywhere}",
   "@media (prefers-color-scheme:dark){" +
     "body{background:#111;color:#f5f5f5}" +
     ".meta,.reaksi{color:#c9c9c9}" +
+    "a.tautan-pesan{color:#86efac}" +
     ".peringatan{background:#2a2100;border-color:#d9a400}}",
   "@page{margin:14mm}",
   "@media print{body{background:#fff!important;" +
@@ -5285,7 +5458,10 @@ function buatDokumenHtml(rencana, opsi) {
       "di Duan, gunakan berkas ekspor .txt. Format teks " +
       "ditampilkan seperti di chat bila sakelar format " +
       "menyala di perangkat ini; penanda aslinya tetap " +
-      "tertulis di ekspor .txt dan .md.",
+      "tertulis di ekspor .txt dan .md. Alamat http/https " +
+      "di pesan bisa diketuk di berkas ini dan membuka " +
+      "tab baru; berkas ini tidak menghubungi alamat itu " +
+      "sebelum diketuk.",
   ];
   if (rencana.dikecualikan && rencana.dikecualikan.length)
     kepala.push("Tidak ikut diekspor: " +
@@ -5333,7 +5509,7 @@ function buatDokumenHtml(rencana, opsi) {
           ? " · " + escapeHtml(b.meta.join(" · ")) : "") +
         "</p>",
       '<div class="isi">' +
-        formatKeHtml(b.isi, escapeHtml, o.formatTeks) + "</div>");
+        formatKeHtml(b.isi, escapeHtml, o.formatTeks, true) + "</div>");
     if (b.reaksi)
       keluar.push('<p class="reaksi">Reaksi: ' +
         escapeHtml(b.reaksi) + "</p>");
@@ -8751,7 +8927,7 @@ function renderPinned() {
     const elPin = $("pinText"); elPin.replaceChildren();
     elPin.append(document.createTextNode(
       "📌 Disematkan di perangkat ini: "));
-    tambahFormatKe(elPin, p.text || "", document, formatTeksAktif);
+    tambahFormatKe(elPin, p.text || "", document, formatTeksAktif, true);
   }
 }
 function unpin() {
@@ -8952,7 +9128,7 @@ function render(keepScroll = true) {
       if (m.text) {
         const cap = document.createElement("div");
         cap.className = "bubble caption";
-        tambahFormatKe(cap, m.text, document, formatTeksAktif);
+        tambahFormatKe(cap, m.text, document, formatTeksAktif, true);
         row.append(cap);
       }
     } else if (m.sticker && (m.sticker.startsWith("twemoji:") || m.sticker.startsWith("preset:"))) {
@@ -9278,7 +9454,7 @@ function render(keepScroll = true) {
       if (m.text) {
         const cap = document.createElement("div");
         cap.className = "bubble caption";
-        tambahFormatKe(cap, m.text, document, formatTeksAktif);
+        tambahFormatKe(cap, m.text, document, formatTeksAktif, true);
         row.append(cap);
       }
     } else if (m.sekaliBaca) {
@@ -9359,7 +9535,7 @@ function render(keepScroll = true) {
       if (m.text) {
         const cap = document.createElement("div");
         cap.className = "bubble caption";
-        tambahFormatKe(cap, m.text, document, formatTeksAktif);
+        tambahFormatKe(cap, m.text, document, formatTeksAktif, true);
         row.append(cap);
       }
     } else if (m.imgId) {
@@ -9403,7 +9579,8 @@ function render(keepScroll = true) {
       }
       if (m.text) {
         const cap = document.createElement("div");
-        cap.className = "bubble caption"; cap.textContent = m.text;
+        cap.className = "bubble caption";
+        tambahFormatKe(cap, m.text, document, formatTeksAktif, true);
         row.append(cap);
       }
     } else if (kontakSah(m.kontak)) {
@@ -9419,9 +9596,9 @@ function render(keepScroll = true) {
         const sp = document.createElement("span"); sp.className = "forwarded";
         sp.textContent = "↪ " + fwd;
         b.append(sp);
-        tambahFormatKe(b, m.text, document, formatTeksAktif);
+        tambahFormatKe(b, m.text, document, formatTeksAktif, true);
         b.setAttribute("aria-label", "Pesan " + fwd.toLowerCase() + ": " + m.text + " · " + fmtTime(m.ts));
-      } else tambahFormatKe(b, m.text, document, formatTeksAktif);
+      } else tambahFormatKe(b, m.text, document, formatTeksAktif, true);
       row.append(b);
     }
     if (!m.deleted && m.quote && m.quote.text) {
@@ -13085,18 +13262,22 @@ function renderStarred() {
   for (const x of arr) {
     const row = document.createElement("div");
     row.style.cssText = "display:flex;gap:6px;align-items:stretch";
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "menuitem";
-    b.style.cssText = "flex:1;text-align:left";
+    const b = document.createElement("div");
+    b.className = "menuitem";
+    b.style.cssText = "flex:1;text-align:left;min-width:0;overflow-wrap:anywhere";
     const tx = document.createElement("span");
     tx.append(document.createTextNode("★ "));
-    tambahFormatKe(tx, x.text, document, formatTeksAktif);
+    tambahFormatKe(tx, x.text, document, formatTeksAktif, true);
     const sm = document.createElement("small");
     sm.textContent = (x.from === clientId ? myName : partnerLabel()) + " · " +
       fmtDay(x.ts) + " " + fmtTime(x.ts) +
       (messages.has(x.id) ? "" : " · pesan asli sudah tidak ada di riwayat perangkat ini");
     tx.append(sm); b.append(tx);
-    b.addEventListener("click", () => {
+    const lihat = document.createElement("button");
+    lihat.type = "button"; lihat.className = "btn ghost";
+    lihat.textContent = "Lihat";
+    lihat.setAttribute("aria-label", "Lihat pesan berbintang ini");
+    lihat.addEventListener("click", () => {
       if (!messages.has(x.id)) { toast("pesan aslinya sudah tidak ada di riwayat perangkat ini"); return; }
       $("starredDlg").close();
       const all = [...messages.values()].sort((a, c) => a.ts - c.ts);
@@ -13119,7 +13300,7 @@ function renderStarred() {
       saveStarred(loadStarred().filter((y) => y.id !== x.id));
       renderStarred(); render();
     });
-    row.append(b, del);
+    row.append(b, lihat, del);
     box.append(row);
   }
 }

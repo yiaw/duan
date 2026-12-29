@@ -1,0 +1,320 @@
+// Harness tautan eksplisit http/https di pesan.
+// Menjalankan potongan asli public/index.html di antara
+// penanda FORMAT-TEKS, bukan salinan logikanya. Permukaan
+// (gelembung/berbintang/sematan/ekspor HTML bisa diketuk;
+// kutipan/pencarian/pratinjau/cetak/sekali-lihat teks)
+// dicek dari teks halaman.
+// Jalan: node --test tests/tautan-pesan.test.mjs
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+function potong(mulai, selesai) {
+  const a = html.indexOf(mulai), b = html.indexOf(selesai);
+  assert.ok(a >= 0 && b > a, "penanda tidak ketemu: " + mulai);
+  return html.slice(a, b);
+}
+const kode = potong("/* FORMAT-TEKS-MULAI */", "/* FORMAT-TEKS-SELESAI */");
+const api = new Function(kode + `
+  return { parseFormatTeks, tambahFormatKe, tambahSimpulKe,
+    tambahTeksKe, pecahTautanTeks, labelTautanPesan,
+    formatKeHtml, rencanaPratinjauFormat };`)();
+
+class El {
+  constructor(tag) {
+    this.tagName = tag.toUpperCase(); this.children = [];
+    this._teks = ""; this.atribut = {}; this.pendengar = {};
+  }
+  set textContent(v) { this._teks = String(v); this.children = []; }
+  get textContent() {
+    return this._teks + this.children.map((c) => c.textContent).join("");
+  }
+  appendChild(c) { this.children.push(c); return c; }
+  setAttribute(nama, nilai) { this.atribut[nama] = String(nilai); }
+  addEventListener(jenis, fn) { this.pendengar[jenis] = fn; }
+  semuaTag() {
+    return [this.tagName, ...this.children.flatMap((c) => c.semuaTag())];
+  }
+  cari(tag) {
+    return this.children.flatMap((c) =>
+      [...(c.tagName === tag ? [c] : []), ...c.cari(tag)]);
+  }
+}
+class Teks {
+  constructor(teks) { this.tagName = "#text"; this._teks = String(teks); this.children = []; }
+  get textContent() { return this._teks; }
+  semuaTag() { return []; }
+  cari() { return []; }
+}
+const dokumenPalsu = () => ({ createElement: (t) => new El(t),
+  createTextNode: (t) => new Teks(t) });
+const render = (teks, aktif = true, tautan = true) => {
+  const el = new El("div");
+  api.tambahFormatKe(el, teks, dokumenPalsu(), aktif, tautan);
+  return el;
+};
+const tautanDari = (teks) =>
+  api.pecahTautanTeks(teks).filter((s) => s.jenis === "tautan");
+const gabungSegmen = (teks) =>
+  api.pecahTautanTeks(teks).map((s) => s.teks).join("");
+
+test("hanya http/https eksplisit yang jadi tautan", () => {
+  assert.deepEqual(tautanDari("lihat https://contoh.id/a ya")
+    .map((s) => s.teks), ["https://contoh.id/a"]);
+  assert.deepEqual(tautanDari("http://contoh.id").map((s) => s.href),
+    ["http://contoh.id/"]);
+  for (const teks of [
+    "www.contoh.id", "contoh.id/jalur", "halo@contoh.id",
+    "javascript:alert(1)", "data:text/html,halo", "file:///etc/passwd",
+    "intent://contoh.id#Intent;end", "ftp://contoh.id",
+    "//contoh.id/jalur", "https:contoh.id", "https//contoh.id",
+    "xhttps://contoh.id", "lihat:https://contoh.id",
+    "https://", "https:///jalur", "https://?q=1", "https://.",
+  ]) assert.deepEqual(tautanDari(teks), [],
+    "harus teks biasa: " + JSON.stringify(teks));
+  // huruf besar pada skema/host: tampilan apa adanya,
+  // href ternormalisasi
+  const besar = tautanDari("HTTPS://CONTOH.ID/Jalur")[0];
+  assert.equal(besar.teks, "HTTPS://CONTOH.ID/Jalur");
+  assert.equal(besar.href, "https://contoh.id/Jalur");
+});
+
+test("ujung tautan: tanda baca, kurung, kutip, query/fragment", () => {
+  const kasus = [
+    ["(lihat https://contoh.id/a_(b)).", "https://contoh.id/a_(b)"],
+    ["buka https://contoh.id/a, lalu pergi", "https://contoh.id/a"],
+    ["https://contoh.id/a?x=1&y=2#frag!", "https://contoh.id/a?x=1&y=2#frag"],
+    ["https://contoh.id/a...", "https://contoh.id/a"],
+    ["https://contoh.id/a?!;", "https://contoh.id/a"],
+    ["'https://contoh.id/a'", "https://contoh.id/a"],
+    ['"https://contoh.id/a"', "https://contoh.id/a"],
+    ["<https://contoh.id/a>", "https://contoh.id/a"],
+    ["[https://contoh.id/a]", "https://contoh.id/a"],
+    ["https://contoh.id/a_(b)_(c)", "https://contoh.id/a_(b)_(c)"],
+    ["https://[::1]:8443/a", "https://[::1]:8443/a"],
+  ];
+  for (const [teks, harap] of kasus) {
+    assert.deepEqual(tautanDari(teks).map((s) => s.teks), [harap], teks);
+    assert.equal(gabungSegmen(teks), teks, "teks utuh: " + teks);
+  }
+  // beberapa tautan, urutan dan teks di antaranya utuh
+  const banyak = "a https://satu.id b http://dua.id/c d";
+  assert.deepEqual(tautanDari(banyak).map((s) => s.teks),
+    ["https://satu.id", "http://dua.id/c"]);
+  assert.equal(gabungSegmen(banyak), banyak);
+});
+
+test("host Unicode tampil apa adanya, href punycode; bidi berhenti", () => {
+  const uni = tautanDari("https://münchen.de/jalur")[0];
+  assert.equal(uni.teks, "https://münchen.de/jalur");
+  assert.equal(uni.href, "https://xn--mnchen-3ya.de/jalur");
+  const bidi = "https://contoh.id\u202ejahat";
+  assert.deepEqual(tautanDari(bidi).map((s) => s.teks),
+    ["https://contoh.id"]);
+  assert.equal(gabungSegmen(bidi), bidi);
+  const zw = "https://contoh.id\u200b/jahat";
+  assert.deepEqual(tautanDari(zw).map((s) => s.teks),
+    ["https://contoh.id"]);
+});
+
+test("userinfo: host sebenarnya ditampilkan, bukan bagian sebelum @", () => {
+  const seg = tautanDari("https://situs-asli@jahat.id/masuk")[0];
+  assert.equal(seg.userinfo, true);
+  assert.equal(seg.host, "jahat.id");
+  assert.ok(api.labelTautanPesan(seg).includes(
+    "Perhatian: tujuan sebenarnya jahat.id, " +
+    "bagian sebelum @ bukan alamat tujuan."));
+  const sandi = tautanDari("https://pengguna:sandi@contoh.id/")[0];
+  assert.equal(sandi.userinfo, true);
+  assert.equal(sandi.host, "contoh.id");
+  const el = render("https://situs-asli@jahat.id/masuk");
+  const a = el.cari("A")[0];
+  assert.equal(a.title,
+    "Tujuan sebenarnya: jahat.id — bagian sebelum @ bukan alamat tujuan");
+  const catatan = el.cari("SPAN")[0];
+  assert.equal(catatan.className, "tautan-tujuan");
+  assert.equal(catatan.textContent, " ⚠ tujuan: jahat.id");
+  // tanpa userinfo tidak ada catatan/title
+  const biasa = render("https://contoh.id/");
+  assert.equal(biasa.cari("A")[0].title, undefined);
+  assert.deepEqual(biasa.cari("SPAN"), []);
+});
+
+test("DOM aman: atribut tautan persis, markup lain tetap teks", () => {
+  const jahat = '<img src=x onerror="alert(1)"> *tebal* ' +
+    "javascript:alert(2) https://contoh.id/a_b " +
+    'https://contoh.id/"onclick="alert(3)';
+  const el = render(jahat);
+  assert.deepEqual([...new Set(el.semuaTag())].sort(),
+    ["A", "DIV", "STRONG"], "tidak ada IMG/SCRIPT dari isi pesan");
+  const [a, b] = el.cari("A");
+  assert.equal(a.href, "https://contoh.id/a_b");
+  assert.equal(a.target, "_blank");
+  assert.equal(a.rel, "noopener noreferrer");
+  assert.equal(a.atribut.referrerpolicy, "no-referrer");
+  assert.equal(a.className, "tautan-pesan");
+  assert.equal(a.textContent, "https://contoh.id/a_b");
+  assert.equal(a.atribut["aria-label"],
+    "Tautan eksternal, membuka tab baru: https://contoh.id/a_b");
+  // kutip memutus kandidat: tidak ada suntikan atribut
+  assert.equal(b.href, "https://contoh.id/");
+  assert.equal(b.atribut.onclick, undefined);
+  assert.ok(el.textContent.includes("javascript:alert(2)"));
+  // ketukan tautan tidak merambat ke permukaan sekitarnya
+  let merambat = true;
+  a.pendengar.click({ stopPropagation: () => { merambat = false; } });
+  assert.equal(merambat, false);
+});
+
+test("format: dalam tebal/miring bisa diketuk, monospace tidak", () => {
+  const tebal = render("*https://contoh.id/a*");
+  assert.deepEqual(tebal.semuaTag(), ["DIV", "STRONG", "A"]);
+  assert.equal(tebal.cari("A")[0].href, "https://contoh.id/a");
+  const miring = render("_lihat https://contoh.id/a._");
+  assert.deepEqual(miring.semuaTag(), ["DIV", "EM", "A"]);
+  assert.equal(miring.cari("A")[0].textContent, "https://contoh.id/a");
+  assert.equal(miring.textContent, "lihat https://contoh.id/a.");
+  for (const teks of [
+    "```https://contoh.id/a```",
+    "```\nhttps://contoh.id/a\n```",
+  ]) {
+    const el = render(teks);
+    assert.deepEqual(el.cari("A"), [], "monospace literal: " + teks);
+    assert.ok(el.textContent.includes("https://contoh.id/a"));
+  }
+});
+
+test("sakelar format mati: penanda mentah, tautan tetap bisa diketuk", () => {
+  const el = render("*tebal* https://contoh.id/a", false, true);
+  assert.deepEqual(el.semuaTag(), ["DIV", "A"]);
+  assert.equal(el.textContent, "*tebal* https://contoh.id/a");
+  const terbungkus = render("*https://contoh.id/a*", false, true);
+  assert.equal(terbungkus.cari("A")[0].textContent,
+    "https://contoh.id/a");
+  assert.equal(terbungkus.textContent, "*https://contoh.id/a*");
+  // tanpa izin permukaan tetap teks walau format mati/nyala
+  assert.deepEqual(render("https://contoh.id/a", true, false).cari("A"), []);
+  assert.deepEqual(render("https://contoh.id/a", false, false).cari("A"), []);
+});
+
+test("pratinjau mengetik: tautan saja tidak memicu, tidak bisa diketuk", () => {
+  assert.equal(api.rencanaPratinjauFormat(
+    "https://contoh.id/a", true, false), null);
+  const rencana = api.rencanaPratinjauFormat(
+    "*tebal* https://contoh.id/a", true, false);
+  const el = new El("span");
+  api.tambahSimpulKe(el, rencana.simpul, dokumenPalsu());
+  assert.deepEqual(el.cari("A"), [], "pratinjau tanpa tautan hidup");
+  assert.ok(el.textContent.includes("https://contoh.id/a"));
+});
+
+test("HTML ekspor: href ter-escape, format mati tetap tautan, monospace tidak", () => {
+  const escape = (t) => String(t).replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  assert.equal(
+    api.formatKeHtml("lihat https://contoh.id/?a=1&b=2 ya",
+      escape, true, true),
+    'lihat <a class="tautan-pesan" ' +
+    'href="https://contoh.id/?a=1&amp;b=2" target="_blank" ' +
+    'rel="noopener noreferrer" referrerpolicy="no-referrer" ' +
+    'aria-label="Tautan eksternal, membuka tab baru: ' +
+    'https://contoh.id/?a=1&amp;b=2">' +
+    "https://contoh.id/?a=1&amp;b=2</a> ya");
+  // suntikan kutip tidak bisa keluar dari atribut
+  const suntik = api.formatKeHtml(
+    'https://contoh.id/" onclick="alert(1)', escape, true, true);
+  assert.ok(!suntik.includes('onclick="alert'));
+  assert.ok(suntik.includes("&quot; onclick=&quot;alert(1)"));
+  // sakelar format mati: penanda mentah, tautan hidup
+  const mati = api.formatKeHtml("*https://contoh.id/a*",
+    escape, false, true);
+  assert.ok(mati.startsWith("*<a "));
+  assert.ok(mati.endsWith("</a>*"));
+  // monospace dan tanpa izin: teks biasa
+  assert.ok(!api.formatKeHtml("```https://contoh.id/a```",
+    escape, true, true).includes("<a "));
+  assert.equal(api.formatKeHtml("https://contoh.id/a", escape, true),
+    "https://contoh.id/a");
+  // userinfo di ekspor ditemani catatan host sebenarnya
+  const ui = api.formatKeHtml("https://situs-asli@jahat.id/",
+    escape, true, true);
+  assert.ok(ui.includes(
+    '<span class="tautan-tujuan"> ⚠ tujuan: jahat.id</span>'));
+  assert.ok(ui.includes('title="Tujuan sebenarnya: jahat.id'));
+});
+
+test("alamat sangat panjang utuh, banyak skema rusak tidak menggantung", () => {
+  const panjang = "https://contoh.id/" + "a".repeat(500);
+  assert.deepEqual(tautanDari(panjang).map((s) => s.teks), [panjang]);
+  const mulai = Date.now();
+  assert.deepEqual(tautanDari("https:// ".repeat(5000)), []);
+  assert.ok(Date.now() - mulai < 2000, "pemecah tautan terlalu lambat");
+});
+
+test("permukaan: yang bisa diketuk dan yang tetap teks", () => {
+  // gelembung, keterangan, sematan, berbintang, ekspor HTML
+  assert.ok(html.includes(
+    "tambahFormatKe(b, m.text, document, formatTeksAktif, true)"));
+  assert.ok(html.includes(
+    "tambahFormatKe(cap, m.text, document, formatTeksAktif, true)"));
+  assert.ok(html.includes(
+    "tambahFormatKe(elPin, p.text || \"\", document, formatTeksAktif, true)"));
+  assert.ok(html.includes(
+    "tambahFormatKe(tx, x.text, document, formatTeksAktif, true)"));
+  assert.ok(html.includes(
+    "formatKeHtml(b.isi, escapeHtml, o.formatTeks, true)"));
+  // kutipan, cetak, balas, contoh pengaturan: tanpa izin
+  assert.ok(html.includes(
+    "tambahFormatKe(q, String(m.quote.text).slice(0, 160),\n" +
+    "          document, formatTeksAktif);"),
+    "kutipan tetap teks, ketukan untuk lompat");
+  assert.ok(html.includes(
+    "tambahFormatKe(isi, b.isi, dokumen, formatAktif);"),
+    "cetak tetap teks");
+  assert.ok(html.includes(
+    "tambahFormatKe(elBalas, replyingTo.text, document, formatTeksAktif);"));
+  // sekali-baca (milik sendiri + sesudah dibuka) tanpa tautan
+  assert.equal(html.split(
+    "tambahFormatKe(b, m.text, document, formatTeksAktif);").length - 1, 2);
+  // pencarian tetap teks mentah untuk lompat ke pesan
+  assert.ok(html.includes("tx.textContent = (start > 0"));
+  // pratinjau render tanpa argumen tautan
+  assert.ok(html.includes("tambahSimpulKe(isi, rencana.simpul, document)"));
+  // PIN terkunci menyembunyikan seluruh aplikasi
+  assert.ok(html.includes("body.terkunci .app{visibility:hidden}"));
+  // sematan/berbintang: tautan tidak di dalam tombol,
+  // lompat lewat tombol Lihat terpisah
+  assert.ok(html.includes('<div class="pintext" id="pinText"></div>'));
+  assert.ok(html.includes('id="pinLihat"'));
+  assert.ok(html.includes('lihat.textContent = "Lihat";'));
+  assert.ok(html.includes("row.append(b, lihat, del);"));
+});
+
+test("keterangan jujur dan CSS tautan", () => {
+  assert.ok(html.includes(
+    "Tautan hanya dibuat bisa diketuk di perangkat ini. " +
+    "Duan tidak mengambil pratinjau atau ikon situs dan " +
+    "tidak menghubungi situs tujuan sebelum kamu mengetuknya. " +
+    "Setelah diketuk, situs tujuan dapat melihat alamat IP " +
+    "dan informasi browser seperti saat membuka tautan biasa."),
+    "kalimat Lodurr persis di pengaturan");
+  assert.ok(html.includes("www., alamat tanpa http/https, email, " +
+    "dan skema lain tetap teks biasa"));
+  assert.ok(html.includes(
+    "tujuan sebenarnya ditampilkan di samping tautan"));
+  // garis bawah selalu + warna, tanpa beda dikunjungi,
+  // patah alamat panjang, fokus terlihat, forced-colors
+  assert.ok(/\.tautan-pesan\{color:var\(--sage\);text-decoration:underline;/
+    .test(html));
+  assert.ok(html.includes(".tautan-pesan:visited{color:var(--sage)}"));
+  assert.ok(html.includes(".me .tautan-pesan"));
+  assert.ok(/\.tautan-pesan\{[^}]*overflow-wrap:anywhere/.test(html));
+  assert.ok(html.includes(".tautan-pesan:focus-visible"));
+  assert.ok(html.includes(".tautan-pesan{color:LinkText}"));
+  assert.ok(html.includes('.tautan-pesan::after{content:"↗"'));
+  // tidak ada pratinjau/prefetch/preconnect buat tautan pesan
+  assert.ok(!html.includes('rel="prefetch"'));
+  assert.ok(!html.includes('rel="preconnect"'));
+});

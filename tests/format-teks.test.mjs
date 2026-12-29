@@ -109,7 +109,7 @@ test("emoji utuh di dalam format", () => {
     "👨‍👩‍👧‍👦 keluarga");
 });
 
-test("DOM aman: markup pasangan jadi teks, tautan tetap teks biasa", () => {
+test("DOM aman: markup pasangan jadi teks, tanpa izin permukaan tautan tetap teks", () => {
   const jahat = '<img src=x onerror="alert(1)"> *tebal* ' +
     "<script>alert(2)</script> javascript:alert(3) " +
     "https://contoh.invalid/a_b";
@@ -254,7 +254,7 @@ test("permukaan: pengaturan, keterangan persis, CSS, kutipan sekali-lihat", () =
   assert.ok(html.includes("tambahFormatKe(tx, x.text"));
   assert.ok(html.includes("tambahFormatKe(elPin, p.text"));
   assert.ok(html.includes("tambahFormatKe(isi, b.isi, dokumen, formatAktif)"));
-  assert.ok(html.includes("formatKeHtml(b.isi, escapeHtml, o.formatTeks)"));
+  assert.ok(html.includes("formatKeHtml(b.isi, escapeHtml, o.formatTeks, true)"));
   // kutipan pesan sekali-* tidak bocor, balas disembunyikan
   assert.ok(html.includes('"pesan tidak tersedia"'));
   assert.ok(html.includes(
