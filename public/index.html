@@ -1047,7 +1047,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <h2 id="galeriTitle">galeri media ruangan ini</h2>
   </div>
   <div class="pagebody">
-    <p class="note">Foto, video, berkas, dan tautan dari 500 pesan terakhir yang tersimpan di perangkat ini. Media dari pesan yang lebih lama, sudah terhapus, atau sekali lihat tidak tampil di sini. Ketuk baris buat lompat ke pesan aslinya; galeri ini tidak mengunduh apa pun dan tidak ke server.</p>
+    <p class="note">Foto, video, berkas, dan tautan dari 500 pesan terakhir yang tersimpan di perangkat ini. Media dari pesan yang lebih lama, sudah terhapus, atau sekali lihat tidak tampil di sini. Ketuk baris buat lompat ke pesan aslinya; daftar ini tidak mengunduh apa pun dan tidak ke server. Tombol ZIP di bawah membuat arsip media lokal di perangkat ini, sesudah kamu konfirmasi.</p>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px" role="tablist" aria-label="Filter galeri media">
       <button type="button" class="btn ghost" data-galeri="semua" aria-selected="true">Semua</button>
       <button type="button" class="btn ghost" data-galeri="foto" aria-selected="false" aria-label="Tampilkan foto saja">Foto</button>
@@ -1055,7 +1055,21 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
       <button type="button" class="btn ghost" data-galeri="berkas" aria-selected="false" aria-label="Tampilkan berkas saja">Berkas</button>
       <button type="button" class="btn ghost" data-galeri="tautan" aria-selected="false" aria-label="Tampilkan tautan saja">Tautan</button>
     </div>
+    <button type="button" class="btn ghost" id="galeriZipBtn" style="margin-bottom:10px" aria-label="Unduh media ruangan ini sebagai berkas ZIP lokal">Unduh media (.zip)</button>
+    <p class="note" id="galeriZipStatus" role="status" aria-live="polite" hidden></p>
     <div id="galeriList" style="display:grid;gap:6px"></div>
+  </div>
+</dialog>
+
+<dialog id="galeriZipDlg" aria-labelledby="galeriZipTitle">
+  <h2 id="galeriZipTitle">Buat ZIP media ruangan?</h2>
+  <div class="stack" style="margin-top:14px">
+    <p class="note" id="galeriZipRingkasan" style="white-space:pre-line"></p>
+    <p class="note" id="galeriZipProgres" role="status" aria-live="polite" hidden></p>
+    <button type="button" class="btn" id="galeriZipLewati">Hanya yang sudah di perangkat</button>
+    <button type="button" class="btn ghost" id="galeriZipUnduhDulu">Unduh dulu lalu buat ZIP</button>
+    <button type="button" class="btn" id="galeriZipParsial" hidden>Buat ZIP tanpa berkas yang gagal</button>
+    <button type="button" class="btn ghost" id="galeriZipBatal">Batal</button>
   </div>
 </dialog>
 
@@ -11119,6 +11133,384 @@ $("menuGaleri").addEventListener("click", () => {
   renderGaleri();
   $("galeriDlg").showModal();
 });
+/* ---------- unduh media galeri sebagai ZIP lokal ----------
+   Kontrak Odin+Saga 29 Des 11.01 (Magni/Ebisu/Kvasir/Vili/
+   Sobek/Zhurong/Audumla/Amun): ZIP dibuat lokal di perangkat
+   ini dari media galeri ruangan (foto, video, berkas dari
+   500 pesan terakhir), tanpa AI, tanpa server/payload baru,
+   tidak ada yang diunggah. Audit kode: media terdekripsi
+   hanya hidup di cache memori photoCache, jadi yang belum
+   ada di perangkat harus diambil lewat jalur unduh yang
+   sudah ada (loadPhoto/unduhBlobDokumen) dan itu pilihan
+   eksplisit terpisah, tidak pernah diam-diam. Media sekali
+   lihat/dengar/baca, pesan terhapus/sistem, media yang
+   sudah dibersihkan, stiker, dan pesan suara tidak ikut.
+   Maks 200 berkas dan 512 MiB per ZIP, lebih dari itu jadi
+   ZIP berurutan per bagian, tidak dipotong diam-diam.
+   Metode store tanpa library, nama entri dibuat ulang
+   berurutan waktu, hasil parsial selalu dilabeli parsial,
+   PIN terkunci menahan total dan membatalkan yang jalan. */
+/* GALERIZIP-MULAI */
+const ZIP_MAKS_BERKAS = 200;
+const ZIP_MAKS_BYTE = 512 * 1024 * 1024;
+let tabelCrc32 = null;
+function crc32Zip(bytes) {
+  if (!tabelCrc32) {
+    tabelCrc32 = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      tabelCrc32[n] = c >>> 0;
+    }
+  }
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++)
+    crc = tabelCrc32[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function ekstensiFotoZip(imgType) {
+  const peta = { "image/jpeg": "jpg", "image/png": "png",
+    "image/webp": "webp", "image/gif": "gif", "image/avif": "avif",
+    "image/heic": "heic", "image/heif": "heif", "image/bmp": "bmp" };
+  const t = String(imgType || "").toLowerCase().split(";")[0].trim();
+  if (!t) return "jpg"; // loadPhotoBlob menganggap jpeg kalau kosong
+  return peta[t] || "bin";
+}
+function namaEntriZip(m, urut) {
+  const d = new Date(m && m.ts);
+  const pad = (n) => String(n).padStart(2, "0");
+  const cap = Number.isFinite(d.getTime())
+    ? d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "-" +
+      pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds())
+    : "tanpa-tanggal";
+  let dasar = m && m.fileName
+    ? sanitasiNamaBerkas(m.fileName)
+    : "foto." + ekstensiFotoZip(m && m.imgType);
+  // Pertahanan kedua sesudah sanitasi: tidak ada pemisah path,
+  // karakter kontrol, atau titik/spasi di awal yang lolos.
+  dasar = dasar.normalize("NFC")
+    .replace(/[\\/\u0000-\u001f\u007f]/g, "_")
+    .replace(/^[. ]+/, "") || "berkas";
+  return String(urut).padStart(4, "0") + "_" + cap + "_" + dasar;
+}
+function rencanaBagianZip(items) {
+  const bagian = [];
+  let kini = [], byteKini = 0;
+  for (const it of items) {
+    const ukuran = Math.max(0, Number(it && it.ukuran) || 0);
+    if (kini.length && (kini.length >= ZIP_MAKS_BERKAS ||
+        byteKini + ukuran > ZIP_MAKS_BYTE)) {
+      bagian.push(kini); kini = []; byteKini = 0;
+    }
+    kini.push(it); byteKini += ukuran;
+  }
+  if (kini.length) bagian.push(kini);
+  return bagian;
+}
+function waktuDosZip(ts) {
+  let d = new Date(ts);
+  if (!Number.isFinite(d.getTime()) || d.getFullYear() < 1980)
+    d = new Date(1980, 0, 1);
+  if (d.getFullYear() > 2107) d = new Date(2107, 11, 31, 23, 59, 58);
+  return {
+    jam: (d.getHours() << 11) | (d.getMinutes() << 5) |
+      Math.floor(d.getSeconds() / 2),
+    tanggal: ((d.getFullYear() - 1980) << 9) |
+      ((d.getMonth() + 1) << 5) | d.getDate(),
+  };
+}
+async function buatZipBlob(entri, onProgress, cekBatal) {
+  const enc = new TextEncoder();
+  const potongan = [], tengah = [];
+  let geser = 0, byteDiproses = 0;
+  for (let i = 0; i < entri.length; i++) {
+    if (cekBatal && cekBatal()) throw new Error("batal");
+    const e = entri[i];
+    const namaByte = enc.encode(e.nama);
+    const isi = new Uint8Array(await e.blob.arrayBuffer());
+    if (isi.length >= 0xffffffff) throw new Error("berkas kegedean buat ZIP");
+    const crc = crc32Zip(isi);
+    const dos = waktuDosZip(e.ts);
+    const kepala = new DataView(new ArrayBuffer(30));
+    kepala.setUint32(0, 0x04034b50, true);
+    kepala.setUint16(4, 20, true);
+    kepala.setUint16(6, 0x0800, true); // nama UTF-8
+    kepala.setUint16(8, 0, true); // store, tanpa kompresi ulang
+    kepala.setUint16(10, dos.jam, true);
+    kepala.setUint16(12, dos.tanggal, true);
+    kepala.setUint32(14, crc, true);
+    kepala.setUint32(18, isi.length, true);
+    kepala.setUint32(22, isi.length, true);
+    kepala.setUint16(26, namaByte.length, true);
+    potongan.push(new Uint8Array(kepala.buffer), namaByte, e.blob);
+    const pusat = new DataView(new ArrayBuffer(46));
+    pusat.setUint32(0, 0x02014b50, true);
+    pusat.setUint16(4, 20, true);
+    pusat.setUint16(6, 20, true);
+    pusat.setUint16(8, 0x0800, true);
+    pusat.setUint16(10, 0, true);
+    pusat.setUint16(12, dos.jam, true);
+    pusat.setUint16(14, dos.tanggal, true);
+    pusat.setUint32(16, crc, true);
+    pusat.setUint32(20, isi.length, true);
+    pusat.setUint32(24, isi.length, true);
+    pusat.setUint16(28, namaByte.length, true);
+    pusat.setUint32(42, geser, true);
+    tengah.push(new Uint8Array(pusat.buffer), namaByte);
+    geser += 30 + namaByte.length + isi.length;
+    byteDiproses += isi.length;
+    if (onProgress) onProgress(i + 1, entri.length, byteDiproses);
+  }
+  const awalTengah = geser;
+  let ukuranTengah = 0;
+  for (const p of tengah) ukuranTengah += p.length;
+  const akhir = new DataView(new ArrayBuffer(22));
+  akhir.setUint32(0, 0x06054b50, true);
+  akhir.setUint16(8, entri.length, true);
+  akhir.setUint16(10, entri.length, true);
+  akhir.setUint32(12, ukuranTengah, true);
+  akhir.setUint32(16, awalTengah, true);
+  return new Blob([...potongan, ...tengah, new Uint8Array(akhir.buffer)],
+    { type: "application/zip" });
+}
+/* GALERIZIP-SELESAI */
+function kandidatMediaZip() {
+  const out = [], terlihat = new Set();
+  const semua = [...messages.values()].sort((a, b) => a.ts - b.ts);
+  for (const m of semua) {
+    if (!m || m.deleted || m.system || m.mediaDibersihkan ||
+        m.sekaliLihat || m.sekaliDengar || m.sekaliBaca) continue;
+    if (!m.imgId || m.sticker || m.stickerPhoto || m.voice) continue;
+    if (terlihat.has(m.imgId)) continue;
+    terlihat.add(m.imgId);
+    out.push({ m,
+      ukuran: Number.isFinite(m.fileSize) && m.fileSize >= 0
+        ? Math.floor(m.fileSize) : null,
+      diPerangkat: photoCache.has(m.imgId) });
+  }
+  return out;
+}
+async function ambilBlobUntukZip(m, signal) {
+  if (photoCache.has(m.imgId)) {
+    try { return await (await fetch(photoCache.get(m.imgId))).blob(); }
+    catch { return null; }
+  }
+  if (m.fileName) return unduhBlobDokumen(m, null, signal);
+  const url = await loadPhoto(m.imgId, m.imgType);
+  if (!url) return null;
+  return (await fetch(url)).blob();
+}
+let galeriZipJob = null;
+function galeriZipBatalkanPin() {
+  if (galeriZipJob) {
+    galeriZipJob.batal = true;
+    try { galeriZipJob.abort.abort(); } catch {}
+    if (galeriZipJob.putuskan) galeriZipJob.putuskan(false);
+  }
+  try {
+    if ($("galeriZipDlg").open) $("galeriZipDlg").close();
+    $("galeriZipRingkasan").textContent = "";
+    $("galeriZipProgres").textContent = "";
+    $("galeriZipStatus").hidden = true;
+    $("galeriZipStatus").textContent = "";
+  } catch {}
+}
+function bukaDialogGaleriZip() {
+  if (pinTerkunci || galeriZipJob) return;
+  const kandidat = kandidatMediaZip();
+  const sudah = kandidat.filter((x) => x.diPerangkat).length;
+  const belum = kandidat.length - sudah;
+  const totalByte = kandidat.reduce((s, x) => s + (x.ukuran || 0), 0);
+  const takDiketahui = kandidat.filter((x) => x.ukuran === null).length;
+  const bagian = rencanaBagianZip(
+    kandidat.map((x) => ({ ukuran: x.ukuran || 0 }))).length;
+  const berbahaya = kandidat.filter((x) => x.m.fileName &&
+    nilaiBerkasBerbahaya(x.m.fileName, x.m.imgType, []).berbahaya).length;
+  const baris = [];
+  if (!kandidat.length) {
+    baris.push("Belum ada foto, video, atau berkas yang bisa di-ZIP " +
+      "dari 500 pesan terakhir di perangkat ini.");
+  } else {
+    baris.push(kandidat.length + " media (foto, video, berkas) dari " +
+      "500 pesan terakhir di perangkat ini, sekitar " +
+      formatUkuranDokumen(totalByte) + ". " + sudah +
+      " sudah terunduh di perangkat ini, " + belum + " belum.");
+    if (takDiketahui) baris.push("Ukuran " + takDiketahui +
+      " media tidak diketahui, jadi perkiraan ukurannya bisa meleset.");
+    if (bagian > 1) baris.push("Batas per ZIP " + ZIP_MAKS_BERKAS +
+      " berkas / 512 MB, jadi hasilnya " + bagian +
+      " berkas ZIP berurutan. Browser mungkin meminta izin " +
+      "mengunduh banyak berkas.");
+    if (belum) baris.push("Pilihan unduh dulu memakai kuota buat " +
+      "mengambil media yang belum ada di perangkat ini lewat " +
+      "jalur unduhan biasa, lalu mendekripsinya di perangkat ini.");
+    if (berbahaya) baris.push("⚠ " + berbahaya + " berkas berjenis " +
+      "bisa menjalankan program ikut apa adanya; Duan tidak " +
+      "memeriksa isi ZIP.");
+  }
+  baris.push("ZIP dibuat lokal di perangkat ini; tidak ada yang " +
+    "diunggah. Media sekali lihat, pesan terhapus, stiker, dan " +
+    "pesan suara tidak ikut.");
+  baris.push("⚠ ZIP ini tidak terenkripsi. Siapa pun yang memperoleh " +
+    "berkasnya dapat membuka semua media di dalamnya, termasuk " +
+    "metadata aslinya. Simpan dan bagikan dengan hati-hati.");
+  $("galeriZipRingkasan").textContent = baris.join("\n\n");
+  $("galeriZipProgres").hidden = true;
+  $("galeriZipProgres").textContent = "";
+  const btnLewati = $("galeriZipLewati"), btnUnduh = $("galeriZipUnduhDulu");
+  btnLewati.hidden = false; btnUnduh.hidden = false;
+  $("galeriZipParsial").hidden = true;
+  btnLewati.disabled = !sudah;
+  btnLewati.textContent = belum
+    ? "Hanya yang sudah di perangkat (" + sudah + ")"
+    : "Buat ZIP (" + kandidat.length + " berkas)";
+  btnUnduh.disabled = !belum;
+  btnUnduh.hidden = !belum;
+  btnUnduh.textContent = "Unduh dulu lalu buat ZIP (" +
+    kandidat.length + ")";
+  $("galeriZipBatal").textContent = "Batal";
+  $("galeriZipDlg").showModal();
+}
+function simpanBlobZip(blob, namaFile) {
+  if (!("download" in document.createElement("a"))) {
+    const file = new File([blob], namaFile, { type: "application/zip" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file] }).catch(() => {});
+      return true;
+    }
+    return false;
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = namaFile;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  return true;
+}
+async function jalankanGaleriZip(mode) {
+  if (galeriZipJob || pinTerkunci) return;
+  const kandidat = kandidatMediaZip();
+  if (!kandidat.length) return;
+  const job = { batal: false, abort: new AbortController(), putuskan: null };
+  galeriZipJob = job;
+  const progres = $("galeriZipProgres");
+  $("galeriZipLewati").hidden = true;
+  $("galeriZipUnduhDulu").hidden = true;
+  $("galeriZipParsial").hidden = true;
+  $("galeriZipBatal").textContent = "Batalkan";
+  progres.hidden = false;
+  const bagianList = rencanaBagianZip(kandidat.map(
+    (x) => ({ ...x, ukuran: x.ukuran || 0 })));
+  const cap = namaEntriZip({ ts: Date.now() }, 0).slice(5, 20);
+  let masuk = 0, dilewatiTotal = 0, gagalTotal = 0, zipSelesai = 0;
+  let urut = 0, pesanAkhir = "";
+  try {
+    for (let b = 0; b < bagianList.length; b++) {
+      const bagian = bagianList[b];
+      const entri = [];
+      let dilewati = 0, gagal = 0;
+      for (let i = 0; i < bagian.length; i++) {
+        if (job.batal || pinTerkunci) throw new Error("batal");
+        const x = bagian[i];
+        progres.textContent = "Bagian " + (b + 1) + " dari " +
+          bagianList.length + ": menyiapkan berkas " + (i + 1) +
+          " dari " + bagian.length + "…";
+        if (mode === "perangkat" && !photoCache.has(x.m.imgId)) {
+          dilewati++; urut++; continue;
+        }
+        try {
+          const blob = await ambilBlobUntukZip(x.m, job.abort.signal);
+          if (!blob) throw new Error("media tidak bisa diambil");
+          entri.push({ nama: namaEntriZip(x.m, ++urut),
+            blob, ts: x.m.ts });
+        } catch (e) {
+          if (job.batal || pinTerkunci) throw new Error("batal");
+          gagal++; urut++;
+        }
+      }
+      dilewatiTotal += dilewati; gagalTotal += gagal;
+      if (gagal && entri.length) {
+        progres.textContent = gagal + " berkas gagal diambil atau " +
+          "didekripsi di bagian ini. ZIP tanpa berkas itu akan " +
+          "dilabeli parsial, bukan lengkap.";
+        $("galeriZipParsial").hidden = false;
+        const lanjut = await new Promise((resolve) => {
+          job.putuskan = resolve;
+        });
+        job.putuskan = null;
+        $("galeriZipParsial").hidden = true;
+        if (!lanjut || job.batal || pinTerkunci) throw new Error("batal");
+      }
+      if (!entri.length) continue;
+      const zip = await buatZipBlob(entri, (ke, total, byte) => {
+        progres.textContent = "Bagian " + (b + 1) + " dari " +
+          bagianList.length + ": membuat ZIP, berkas " + ke +
+          " dari " + total + " (" + formatUkuranDokumen(byte) + ")…";
+      }, () => job.batal || pinTerkunci);
+      const parsial = dilewati + gagal > 0;
+      const namaFile = "duan-media-" + cap +
+        (bagianList.length > 1
+          ? "-bagian-" + (b + 1) + "-dari-" + bagianList.length : "") +
+        (parsial ? "-parsial" : "") + ".zip";
+      if (!simpanBlobZip(zip, namaFile))
+        throw new Error("browser ini tidak bisa mengunduh ZIP");
+      zipSelesai++; masuk += entri.length;
+    }
+    pesanAkhir = "ZIP selesai: " + masuk + " dari " + kandidat.length +
+      " media masuk" +
+      (dilewatiTotal ? ", " + dilewatiTotal +
+        " dilewati karena belum terunduh" : "") +
+      (gagalTotal ? ", " + gagalTotal + " gagal diambil" : "") +
+      (zipSelesai > 1 ? ", dalam " + zipSelesai + " berkas ZIP" : "") +
+      ". Cek folder unduhan ya.";
+    if (!zipSelesai) pesanAkhir = "Tidak ada ZIP yang dibuat: " +
+      masuk + " dari " + kandidat.length + " media masuk" +
+      (dilewatiTotal ? ", " + dilewatiTotal +
+        " dilewati karena belum terunduh" : "") +
+      (gagalTotal ? ", " + gagalTotal + " gagal diambil" : "") + ".";
+  } catch (e) {
+    pesanAkhir = e && e.message === "batal"
+      ? "Pembuatan ZIP dibatalkan. Tidak ada ZIP setengah jadi" +
+        (zipSelesai ? "; " + zipSelesai +
+          " bagian yang sudah selesai tetap tersimpan." : ".")
+      : "Pembuatan ZIP gagal: " + (e && e.message || "tidak diketahui") +
+        ". Tidak ada ZIP setengah jadi yang disimpan" +
+        (zipSelesai ? "; " + zipSelesai +
+          " bagian sebelumnya tetap tersimpan." : ".");
+  } finally {
+    galeriZipJob = null;
+    try { if ($("galeriZipDlg").open) $("galeriZipDlg").close(); } catch {}
+    if (!pinTerkunci) {
+      const status = $("galeriZipStatus");
+      status.textContent = pesanAkhir;
+      status.hidden = false;
+      toast(pesanAkhir);
+    }
+  }
+}
+$("galeriZipBtn").addEventListener("click", bukaDialogGaleriZip);
+$("galeriZipLewati").addEventListener("click",
+  () => jalankanGaleriZip("perangkat"));
+$("galeriZipUnduhDulu").addEventListener("click",
+  () => jalankanGaleriZip("unduh"));
+$("galeriZipParsial").addEventListener("click", () => {
+  if (galeriZipJob && galeriZipJob.putuskan) galeriZipJob.putuskan(true);
+});
+$("galeriZipBatal").addEventListener("click", () => {
+  if (galeriZipJob) {
+    galeriZipJob.batal = true;
+    try { galeriZipJob.abort.abort(); } catch {}
+    if (galeriZipJob.putuskan) galeriZipJob.putuskan(false);
+  } else if ($("galeriZipDlg").open) $("galeriZipDlg").close();
+});
+$("galeriZipDlg").addEventListener("cancel", (e) => {
+  if (galeriZipJob) {
+    e.preventDefault();
+    galeriZipJob.batal = true;
+    try { galeriZipJob.abort.abort(); } catch {}
+    if (galeriZipJob.putuskan) galeriZipJob.putuskan(false);
+  }
+});
 /* ---------- balas cepat, lokal di perangkat ini saja ----------
    Kontrak Saga + Ullr/Maat 28 Des 13.01: template pesan
    tersimpan lokal saja, tanpa AI, tidak ke server,
@@ -12383,6 +12775,10 @@ function pinKunci() {
   // Galeri media ikut tertutup total saat PIN mengunci
   // (Hermes): daftar dikosongkan, tidak ada nama berkas bocor.
   try { if ($("galeriDlg").open) $("galeriDlg").close(); $("galeriList").replaceChildren(); } catch {}
+  // Pembuatan ZIP media ikut berhenti total saat PIN mengunci:
+  // proses dibatalkan, dialog dan hitungan media dibersihkan,
+  // tidak ada ZIP setengah jadi (Amun).
+  try { galeriZipBatalkanPin(); } catch {}
   // Pencarian chat ikut tertutup total saat PIN mengunci:
   // kata kunci, hasil, dan filter dibersihkan, tidak ada
   // cuplikan lama tampil di layar kunci.
