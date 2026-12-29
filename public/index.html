@@ -1171,6 +1171,10 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     </div>
     <p class="note" id="pengingatCadanganStatus" aria-live="polite"></p>
     <p class="note">Pengingat ini hanya di perangkat ini. Pasanganmu tidak ikut diingatkan. Tidak ada cadangan yang dibuat atau diunggah otomatis; kamu tetap membuat cadangan manual berkata sandi sendiri. Hitungan berdasarkan cadangan manual terakhir yang tercatat di perangkat ini, cadangan di perangkat lain tidak terhitung. Pengingat tampil di dalam Duan saat aplikasi dibuka sesudah jatuh tempo, bukan notifikasi tepat waktu saat aplikasi tertutup. Pilihan dan catatan ini tidak masuk ekspor chat dan cadangan, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus. Tanpa AI.</p>
+    <button class="btn ghost" id="exportPengaturanBtn">Ekspor pengaturan lokal (.json)</button>
+    <button class="btn ghost" id="importPengaturanBtn">Impor pengaturan lokal (.json)</button>
+    <input type="file" id="importPengaturanInput" accept=".json,application/json" class="sr" aria-label="Pilih file pengaturan lokal Duan">
+    <p class="note">Buat pindah perangkat: file ini cuma berisi pengaturan dari daftar tetap — tema, wallpaper, ukuran teks, hemat data, pola getar, dan jam tenang (global di perangkat ini), plus nada notifikasi dan bisu ruangan ini (per ruangan). PIN dan hash PIN, sidik jari, kunci/link ruangan, riwayat dan pesan, antre unggah, dan token notifikasi tidak pernah ikut. File ini tidak terenkripsi dan berisi pengaturan saja, jadi simpan baik-baik dan jangan bagikan sembarangan. Wallpaper itu bersama: mengimpor wallpaper mengubahnya juga di hp pasangan, dan foto wallpaper sendiri diekspor sebagai salinan kecil yang dibuat ulang di perangkat ini tanpa metadata/EXIF. Jam tenang yang dimatikan malam ini saja tidak ikut; jadwal berulangnya yang ikut. Ruangan di file dikenali lewat sidik hash, bukan kunci atau link ruangan; pengaturan ruangan yang tidak ada di perangkat ini dilewati dan dilaporkan, tidak membuat ruangan baru. Impor maksimal 64 KB, tidak menimpa diam-diam: kamu lihat pratinjau yang berubah dulu, nilai yang tidak dikenal atau di luar rentang ditolak per kunci dan dilaporkan, dan batal tidak mengubah apa pun. Tanpa AI.</p>
     <button class="btn ghost" id="backupLinkBtn">Unduh cadangan link ruangan</button>
     <button class="btn ghost" id="restoreLinkBtn">Pulihkan dari file cadangan</button>
     <input type="file" id="restoreLinkInput" accept=".txt,.json,text/plain,application/json" class="sr" aria-label="Pilih file cadangan link ruangan">
@@ -1278,6 +1282,18 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <p class="note" id="importProgres" aria-live="polite" hidden></p>
     <button type="button" class="btn" id="importJalan" disabled>Impor</button>
     <button type="button" class="btn ghost" id="importBatal">Batal</button>
+  </div>
+</dialog>
+
+<dialog id="pengaturanDlg" aria-labelledby="pengaturanTitle">
+  <h2 id="pengaturanTitle">Impor pengaturan lokal</h2>
+  <div class="stack" style="margin-top:14px">
+    <p class="note" id="pengaturanRingkasan" aria-live="polite"></p>
+    <div id="pengaturanPratinjau" style="display:grid;gap:6px"></div>
+    <div id="pengaturanDitolak" style="display:grid;gap:6px"></div>
+    <p class="note">File ini tidak terenkripsi dan berisi pengaturan saja. Yang diterapkan cuma yang berubah di daftar di atas; batal tidak mengubah apa pun.</p>
+    <button type="button" class="btn" id="pengaturanJalan" disabled>Terapkan pengaturan</button>
+    <button type="button" class="btn ghost" id="pengaturanBatal">Batal</button>
   </div>
 </dialog>
 
@@ -6010,6 +6026,538 @@ sinkronJamTenangSw(loadJamTenang());
 setInterval(() => renderJamTenang(false), 30000); // chip ikut batas jam walau halaman terbuka
 document.addEventListener("visibilitychange", () => { if (!document.hidden) renderJamTenang(false); });
 window.addEventListener("storage", (e) => { if (e.key === JAM_TENANG_KEY) renderJamTenang(); });
+
+/* ---------- ekspor/impor pengaturan lokal buat pindah perangkat ----------
+   Kontrak Odin+Saga 29 Des 10.01 (Hermes/Thor/Ullr/Freyr/Fulla/
+   Syn/Ve/Lodurr): allowlist ketat, bukan salin seluruh
+   localStorage. Global: tema, wallpaper, ukuran teks, hemat
+   data, pola getar, jam tenang. Per ruangan: nada notifikasi
+   dan bisu ruangan (struktur nyata di kode: keduanya per
+   ruangan; wallpaper global bersama pasangan, bukan per
+   ruangan). DILARANG ikut: PIN/hash PIN, sidik jari/WebAuthn,
+   kunci/link ruangan, riwayat/pesan, antre unggah, token
+   push. Ruangan dikenali lewat sidik SHA-256 berdomain
+   terpisah dari roomId, jadi file tidak memuat roomId apalagi
+   kuncinya; ruangan asing dilewati dan dilaporkan, tidak
+   membuat ruangan baru. File JSON tidak terenkripsi berisi
+   pengaturan saja, maks 64 KB. Validasi utuh dulu: JSON
+   rusak, jenis asing, atau versi mayor lebih baru ditolak
+   semua tanpa perubahan; nilai per kunci yang tidak dikenal
+   atau di luar rentang ditolak per kunci dan dilaporkan,
+   kunci sah lain tetap bisa diterapkan. Pratinjau hanya yang
+   berubah, konfirmasi dulu, batal tidak mengubah apa pun.
+   Foto wallpaper sendiri diekspor sebagai salinan kecil yang
+   dibuat ulang lewat canvas (metadata/EXIF hilang) dan saat
+   impor dibuat ulang lagi sebelum disimpan; file yang memuat
+   penanda EXIF/XMP ditolak. Jam tenang "dimatikan malam ini
+   saja" (lewatiSampai) tidak ikut: itu keputusan satu malam
+   di perangkat lama, jadwal berulangnya yang pindah. Tanpa AI. */
+/* pengaturan-pindah-mulai */
+const PENGATURAN_JENIS = "duan-pengaturan";
+const PENGATURAN_VERSI = "1.0";
+const PENGATURAN_MAKS_BYTE = 65536;
+const PENGATURAN_TEMA = [["system", "Ikut sistem"], ["light", "Terang"], ["dark", "Gelap"]];
+const PENGATURAN_WALLPAPER = [["corak", "hati bulan"], ["hati", "hati rapat"],
+  ["malam", "bintang"], ["sakura", "sakura"], ["lengkung", "lengkung"], ["awan", "awan"],
+  ["kupu", "kupu-kupu"], ["confetti", "confetti"], ["gelombang", "gelombang"],
+  ["kotak", "kotak pastel"], ["garis", "garis"], ["senja", "senja"], ["foto", "foto kita"],
+  ["polos", "polos"]];
+const PENGATURAN_UKURAN = [["kecil", "Kecil"], ["sedang-kecil", "Sedang-kecil"],
+  ["normal", "Normal"], ["besar", "Besar"], ["sangat-besar", "Sangat besar"]];
+const PENGATURAN_GETAR = [["mati", "Mati"], ["pendek", "Pendek"], ["bawaan", "Bawaan"],
+  ["panjang", "Panjang"]];
+const PENGATURAN_NADA = [["tanpa", "Tanpa bunyi"], ["ketuk", "Ketuk lembut"],
+  ["lonceng", "Lonceng kecil"], ["dua-naik", "Dua nada naik"], ["kayu", "Kayu pendek"]];
+const PENGATURAN_LABEL = { tema: "Tema", wallpaper: "Wallpaper", ukuranTeks: "Ukuran teks",
+  hematData: "Hemat data", polaGetar: "Pola getar", jamTenang: "Jam tenang",
+  nada: "Nada ruangan ini", bisu: "Bisu ruangan ini" };
+function pengaturanObjekPolos(v) {
+  return !!v && typeof v === "object" && !Array.isArray(v);
+}
+function pengaturanEnumSah(daftar, nilai) {
+  return daftar.some(([k]) => k === nilai);
+}
+function fotoWallpaperPengaturanSah(foto) {
+  if (typeof foto !== "string" || foto.length < 100 || foto.length > 48000) return false;
+  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec(foto);
+  if (!m) return false;
+  let bin;
+  try { bin = atob(m[1]); } catch { return false; }
+  if (bin.length < 100) return false;
+  if (bin.charCodeAt(0) !== 0xff || bin.charCodeAt(1) !== 0xd8) return false;
+  if (bin.charCodeAt(bin.length - 2) !== 0xff ||
+      bin.charCodeAt(bin.length - 1) !== 0xd9) return false;
+  if (bin.includes("Exif\0\0") || bin.includes("http://ns.adobe.com/xap/1.0/"))
+    return false;
+  return true;
+}
+/* Satu kunci: {sah:true, nilai} bersih, atau {sah:false, alasan}. */
+function nilaiPengaturanSah(kunci, nilai, sekarang) {
+  const tolak = (alasan) => ({ sah: false, alasan });
+  if (kunci === "tema")
+    return pengaturanEnumSah(PENGATURAN_TEMA, nilai) ? { sah: true, nilai }
+      : tolak("pilihan tema tidak dikenal");
+  if (kunci === "ukuranTeks")
+    return pengaturanEnumSah(PENGATURAN_UKURAN, nilai) ? { sah: true, nilai }
+      : tolak("ukuran teks tidak dikenal");
+  if (kunci === "polaGetar")
+    return pengaturanEnumSah(PENGATURAN_GETAR, nilai) ? { sah: true, nilai }
+      : tolak("pola getar tidak dikenal");
+  if (kunci === "nada")
+    return pengaturanEnumSah(PENGATURAN_NADA, nilai) ? { sah: true, nilai }
+      : tolak("nada tidak dikenal");
+  if (kunci === "hematData")
+    return typeof nilai === "boolean" ? { sah: true, nilai }
+      : tolak("harus nyala/mati (true/false)");
+  if (kunci === "wallpaper") {
+    if (typeof nilai === "string")
+      return pengaturanEnumSah(PENGATURAN_WALLPAPER, nilai) ? { sah: true, nilai }
+        : tolak(nilai === "sendiri"
+          ? "wallpaper foto sendiri tanpa fotonya di file"
+          : "wallpaper tidak dikenal");
+    if (pengaturanObjekPolos(nilai) &&
+        Object.keys(nilai).length === 1 && "foto" in nilai)
+      return fotoWallpaperPengaturanSah(nilai.foto)
+        ? { sah: true, nilai: { foto: nilai.foto } }
+        : tolak("foto wallpaper bukan JPEG kecil tanpa metadata");
+    return tolak("bentuk wallpaper tidak dikenal");
+  }
+  if (kunci === "jamTenang") {
+    if (!pengaturanObjekPolos(nilai)) return tolak("bentuk jam tenang tidak dikenal");
+    const jamSah = (j) => typeof j === "string" &&
+      /^([01]\d|2[0-3]):[0-5]\d$/.test(j);
+    if (typeof nilai.aktif !== "boolean" || !jamSah(nilai.mulai) ||
+        !jamSah(nilai.selesai))
+      return tolak("jam tenang harus berisi aktif, mulai, dan selesai yang sah");
+    if (nilai.mulai === nilai.selesai)
+      return tolak("jam mulai dan selesai tidak boleh sama");
+    const presetDariJam = nilai.mulai === "22:00" && nilai.selesai === "07:00" ? "22-07"
+      : nilai.mulai === "23:00" && nilai.selesai === "06:00" ? "23-06" : "sendiri";
+    if (nilai.preset !== undefined &&
+        !["22-07", "23-06", "sendiri"].includes(nilai.preset))
+      return tolak("preset jam tenang tidak dikenal");
+    if (nilai.preset !== undefined && nilai.preset !== "sendiri" &&
+        nilai.preset !== presetDariJam)
+      return tolak("preset jam tenang tidak cocok dengan jamnya");
+    return { sah: true, nilai: { aktif: nilai.aktif,
+      preset: nilai.preset === undefined ? presetDariJam : nilai.preset,
+      mulai: nilai.mulai, selesai: nilai.selesai } };
+  }
+  if (kunci === "bisu") {
+    if (nilai === null) return { sah: true, nilai: null };
+    if (!pengaturanObjekPolos(nilai) || !("until" in nilai))
+      return tolak("bentuk bisu tidak dikenal");
+    if (nilai.until === "selalu") return { sah: true, nilai: { until: "selalu" } };
+    if (typeof nilai.until !== "number" || !Number.isFinite(nilai.until))
+      return tolak("waktu akhir bisu tidak sah");
+    if (nilai.until <= sekarang) return tolak("bisu di file sudah lewat waktunya");
+    if (nilai.until > sekarang + 31 * 86400000)
+      return tolak("waktu akhir bisu di luar rentang");
+    return { sah: true, nilai: { until: nilai.until } };
+  }
+  return tolak("kunci tidak dikenal");
+}
+/* Ekspor: hanya kunci allowlist yang disalin, satu-satu, dari
+   objek masukan; kunci lain apa pun di masukan tidak ikut. */
+function buatEksporPengaturan(global, ruangan, sidik, dieksporPada, sekarang) {
+  const g = {};
+  for (const kunci of ["tema", "wallpaper", "ukuranTeks", "hematData",
+      "polaGetar", "jamTenang"]) {
+    if (!pengaturanObjekPolos(global) || !(kunci in global)) continue;
+    const r = nilaiPengaturanSah(kunci, global[kunci], sekarang);
+    if (r.sah) g[kunci] = r.nilai;
+  }
+  const daftarRuangan = [];
+  if (pengaturanObjekPolos(ruangan) && typeof sidik === "string" &&
+      /^[0-9a-f]{64}$/.test(sidik)) {
+    const entri = { sidik };
+    for (const kunci of ["nada", "bisu"]) {
+      if (!(kunci in ruangan)) continue;
+      const r = nilaiPengaturanSah(kunci, ruangan[kunci], sekarang);
+      if (r.sah) entri[kunci] = r.nilai;
+    }
+    daftarRuangan.push(entri);
+  }
+  return { jenis: PENGATURAN_JENIS, versiSkema: PENGATURAN_VERSI,
+    dieksporPada, pengaturan: { global: g, ruangan: daftarRuangan } };
+}
+/* Validasi utuh dulu (Ve), lalu per kunci (Ullr). Hasil:
+   {ok:false, alasan} = tolak semua, tidak ada yang berubah;
+   {ok:true, global, ruangan, ditolak, dilewati} = kunci sah
+   siap pratinjau, sisanya dilaporkan apa adanya. */
+function validasiImporPengaturan(teks, sidikIni, sekarang) {
+  const tolakSemua = (alasan) => ({ ok: false, alasan });
+  if (typeof teks !== "string" || !teks.trim())
+    return tolakSemua("File kosong, tidak ada yang diimpor.");
+  if (new TextEncoder().encode(teks).length > PENGATURAN_MAKS_BYTE)
+    return tolakSemua("File lebih dari 64 KB, jadi ditolak utuh. Pengaturanmu tidak berubah.");
+  let data;
+  try { data = JSON.parse(teks); } catch {
+    return tolakSemua("File ini rusak atau bukan JSON. Tidak ada yang diimpor.");
+  }
+  if (!pengaturanObjekPolos(data) || data.jenis !== PENGATURAN_JENIS)
+    return tolakSemua("File ini bukan file pengaturan Duan. Tidak ada yang diimpor.");
+  const mVersi = /^(\d+)\.(\d+)$/.exec(
+    typeof data.versiSkema === "string" ? data.versiSkema : "");
+  if (!mVersi)
+    return tolakSemua("Versi skema file tidak dikenal. Tidak ada yang diimpor.");
+  if (Number(mVersi[1]) > 1)
+    return tolakSemua("File ini dari Duan versi lebih baru (skema " +
+      data.versiSkema + "), belum bisa dibaca di sini. Tidak ada yang diimpor.");
+  if (Number(mVersi[1]) < 1)
+    return tolakSemua("Versi skema file tidak didukung. Tidak ada yang diimpor.");
+  if (!pengaturanObjekPolos(data.pengaturan))
+    return tolakSemua("Isi pengaturan di file tidak dikenal. Tidak ada yang diimpor.");
+  if (data.pengaturan.global !== undefined &&
+      !pengaturanObjekPolos(data.pengaturan.global))
+    return tolakSemua("Bagian pengaturan global di file rusak. Tidak ada yang diimpor.");
+  if (data.pengaturan.ruangan !== undefined &&
+      (!Array.isArray(data.pengaturan.ruangan) ||
+       data.pengaturan.ruangan.length > 8))
+    return tolakSemua("Bagian pengaturan ruangan di file rusak. Tidak ada yang diimpor.");
+  const ditolak = [], dilewati = [];
+  for (const kunci of Object.keys(data))
+    if (!["jenis", "versiSkema", "dieksporPada", "pengaturan"].includes(kunci))
+      ditolak.push({ kunci, alasan: "kunci tidak dikenal" });
+  if (data.dieksporPada !== undefined &&
+      (typeof data.dieksporPada !== "string" ||
+       !Number.isFinite(Date.parse(data.dieksporPada))))
+    ditolak.push({ kunci: "dieksporPada", alasan: "waktu ekspor tidak sah" });
+  for (const kunci of Object.keys(data.pengaturan))
+    if (!["global", "ruangan"].includes(kunci))
+      ditolak.push({ kunci, alasan: "kunci tidak dikenal" });
+  const global = {};
+  const mentahGlobal = data.pengaturan.global || {};
+  for (const kunci of Object.keys(mentahGlobal)) {
+    if (!["tema", "wallpaper", "ukuranTeks", "hematData", "polaGetar",
+        "jamTenang"].includes(kunci)) {
+      ditolak.push({ kunci, alasan: "kunci tidak dikenal" });
+      continue;
+    }
+    if (kunci === "jamTenang" && pengaturanObjekPolos(mentahGlobal[kunci]))
+      for (const sub of Object.keys(mentahGlobal[kunci]))
+        if (!["aktif", "preset", "mulai", "selesai"].includes(sub))
+          ditolak.push({ kunci: "jamTenang." + sub, alasan: "kunci tidak dikenal" });
+    const r = nilaiPengaturanSah(kunci, mentahGlobal[kunci], sekarang);
+    if (r.sah) global[kunci] = r.nilai;
+    else ditolak.push({ kunci, alasan: r.alasan });
+  }
+  let ruangan = null;
+  for (const entri of data.pengaturan.ruangan || []) {
+    if (!pengaturanObjekPolos(entri) || typeof entri.sidik !== "string" ||
+        !/^[0-9a-f]{64}$/.test(entri.sidik)) {
+      ditolak.push({ kunci: "ruangan", alasan: "penanda ruangan di file tidak sah" });
+      continue;
+    }
+    if (entri.sidik !== sidikIni) {
+      dilewati.push({ kunci: "ruangan",
+        alasan: "pengaturan ruangan itu dilewati karena ruangannya tidak ada di perangkat ini; ruangan baru tidak dibuat" });
+      continue;
+    }
+    if (ruangan) {
+      ditolak.push({ kunci: "ruangan",
+        alasan: "pengaturan ruangan ini dobel di file, yang pertama yang dipakai" });
+      continue;
+    }
+    ruangan = {};
+    for (const kunci of Object.keys(entri)) {
+      if (kunci === "sidik") continue;
+      if (!["nada", "bisu"].includes(kunci)) {
+        ditolak.push({ kunci, alasan: "kunci tidak dikenal" });
+        continue;
+      }
+      if (kunci === "bisu" && pengaturanObjekPolos(entri[kunci]))
+        for (const sub of Object.keys(entri[kunci]))
+          if (sub !== "until")
+            ditolak.push({ kunci: "bisu." + sub, alasan: "kunci tidak dikenal" });
+      const r = nilaiPengaturanSah(kunci, entri[kunci], sekarang);
+      if (r.sah) ruangan[kunci] = r.nilai;
+      else ditolak.push({ kunci, alasan: r.alasan });
+    }
+  }
+  return { ok: true, global, ruangan, ditolak, dilewati };
+}
+function labelNilaiPengaturan(kunci, nilai) {
+  const dari = (daftar) => {
+    const e = daftar.find(([k]) => k === nilai);
+    return e ? e[1] : String(nilai);
+  };
+  if (kunci === "tema") return dari(PENGATURAN_TEMA);
+  if (kunci === "ukuranTeks") return dari(PENGATURAN_UKURAN);
+  if (kunci === "polaGetar") return dari(PENGATURAN_GETAR);
+  if (kunci === "nada") return dari(PENGATURAN_NADA);
+  if (kunci === "hematData") return nilai ? "Nyala" : "Mati";
+  if (kunci === "wallpaper")
+    return pengaturanObjekPolos(nilai) ? "Foto sendiri" : dari(PENGATURAN_WALLPAPER);
+  if (kunci === "jamTenang") {
+    const rentang = String(nilai.mulai).replace(":", ".") + "–" +
+      String(nilai.selesai).replace(":", ".");
+    return nilai.aktif ? "Nyala " + rentang : "Mati (" + rentang + ")";
+  }
+  if (kunci === "bisu") {
+    if (!nilai) return "Tidak bisu";
+    if (nilai.until === "selalu") return "Bisu selalu";
+    return "Bisu s.d. " + new Date(nilai.until).toLocaleString("id-ID",
+      { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+  }
+  return String(nilai);
+}
+/* Pratinjau beda (Freyr): hanya yang berubah, lama → baru. */
+function pratinjauPengaturan(kini, hasil) {
+  const daftar = [];
+  const banding = (kunci, nilaiBaru) => {
+    let nilaiLama = kini[kunci];
+    if (kunci === "jamTenang" && pengaturanObjekPolos(nilaiLama))
+      nilaiLama = { aktif: nilaiLama.aktif, preset: nilaiLama.preset,
+        mulai: nilaiLama.mulai, selesai: nilaiLama.selesai };
+    if (JSON.stringify(nilaiLama) === JSON.stringify(nilaiBaru)) return;
+    let baru = labelNilaiPengaturan(kunci, nilaiBaru);
+    if (kunci === "wallpaper" && pengaturanObjekPolos(nilaiLama) &&
+        pengaturanObjekPolos(nilaiBaru))
+      baru = "Foto sendiri (dari file)";
+    daftar.push({ kunci, label: PENGATURAN_LABEL[kunci],
+      lama: labelNilaiPengaturan(kunci, nilaiLama), baru, nilai: nilaiBaru });
+  };
+  for (const kunci of ["tema", "wallpaper", "ukuranTeks", "hematData",
+      "polaGetar", "jamTenang"])
+    if (hasil.global && kunci in hasil.global) banding(kunci, hasil.global[kunci]);
+  if (hasil.ruangan)
+    for (const kunci of ["nada", "bisu"])
+      if (kunci in hasil.ruangan) banding(kunci, hasil.ruangan[kunci]);
+  return daftar;
+}
+/* pengaturan-pindah-selesai */
+
+let stagingPengaturan = null;
+async function sidikRuanganPengaturan() {
+  const buf = await crypto.subtle.digest("SHA-256",
+    enc.encode("duan-pengaturan-ruangan-v1:" + roomId));
+  return hex(new Uint8Array(buf));
+}
+function snapshotPengaturan() {
+  let wallpaper = "corak";
+  try { wallpaper = localStorage.getItem("duan:wallpaper") || "corak"; } catch {}
+  if (wallpaper === "sendiri") {
+    let url = null;
+    try { url = localStorage.getItem("duan:wallpaper-foto"); } catch {}
+    wallpaper = url ? { foto: url } : "corak";
+  } else if (!pengaturanEnumSah(PENGATURAN_WALLPAPER, wallpaper)) wallpaper = "corak";
+  const jt = loadJamTenang();
+  return { tema: pilihanTema, wallpaper, ukuranTeks, hematData, polaGetar,
+    jamTenang: { aktif: jt.aktif, preset: jt.preset, mulai: jt.mulai,
+      selesai: jt.selesai },
+    nada: loadNada(), bisu: loadBisu() };
+}
+/* Salinan foto wallpaper kecil tanpa metadata: digambar ulang
+   lewat canvas, diperkecil bertahap sampai muat di file 64 KB. */
+function blobDariDataUrl(url) {
+  const bin = atob(url.slice(url.indexOf(",") + 1));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: "image/jpeg" });
+}
+async function fotoWallpaperKecil(url, maksSisi) {
+  const blob = blobDariDataUrl(url);
+  const bmp = await createImageBitmap(blob);
+  for (const sisi of [maksSisi, 640, 480, 360, 270]) {
+    if (sisi > maksSisi) continue;
+    const skala = Math.min(1, sisi / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bmp.width * skala));
+    canvas.height = Math.max(1, Math.round(bmp.height * skala));
+    canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    for (const kualitas of [0.72, 0.62, 0.52]) {
+      const hasil = canvas.toDataURL("image/jpeg", kualitas);
+      if (hasil.length <= 44000) return hasil;
+    }
+  }
+  return null;
+}
+async function eksporPengaturan() {
+  if (!roomId) { toast("ruangan belum siap, tunggu sebentar ya"); return; }
+  const kini = snapshotPengaturan();
+  let catatan = "";
+  if (pengaturanObjekPolos(kini.wallpaper)) {
+    try {
+      const kecil = await fotoWallpaperKecil(kini.wallpaper.foto, 640);
+      if (kecil) kini.wallpaper = { foto: kecil };
+      else { delete kini.wallpaper; catatan = " Foto wallpaper sendiri tidak ikut karena tidak muat diperkecil."; }
+    } catch {
+      delete kini.wallpaper;
+      catatan = " Foto wallpaper sendiri tidak bisa dibaca, jadi tidak ikut.";
+    }
+  }
+  const isi = JSON.stringify(buatEksporPengaturan(kini,
+    { nada: kini.nada, bisu: kini.bisu }, await sidikRuanganPengaturan(),
+    new Date().toISOString(), Date.now()), null, 2);
+  const d = new Date(), pad = (n) => String(n).padStart(2, "0");
+  const namaFile = "duan-pengaturan-" + d.getFullYear() +
+    pad(d.getMonth() + 1) + pad(d.getDate()) + ".json";
+  const blob = new Blob([isi], { type: "application/json;charset=utf-8" });
+  if (!("download" in document.createElement("a"))) {
+    const file = new File([blob], namaFile, { type: "application/json" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file] }).then(
+        () => toast("file pengaturan dibagikan. File ini tidak terenkripsi dan berisi pengaturan saja." + catatan),
+        () => toast("ekspor pengaturan dibatalkan"));
+    } else {
+      copyText(isi, "browser ini tidak bisa mengunduh, pengaturan tersalin sebagai teks JSON" + catatan);
+    }
+    return;
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = namaFile;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast("pengaturan terunduh sebagai file JSON. File ini tidak terenkripsi dan berisi pengaturan saja." + catatan);
+}
+function barisPengaturan(teks) {
+  const p = document.createElement("p");
+  p.className = "note";
+  p.style.cssText = "font-size:1rem;color:var(--ink);margin:0";
+  p.textContent = teks;
+  return p;
+}
+async function terapkanSatuPengaturan(item) {
+  const nilai = item.nilai;
+  if (item.kunci === "tema") {
+    pilihanTema = nilai;
+    try { localStorage.setItem("duan:theme", pilihanTema); } catch {}
+    terapkanTema();
+  } else if (item.kunci === "wallpaper" && typeof nilai === "string") {
+    setWallpaper(nilai);
+    shared.wallpaper = nilai; shared.wallpaperImgId = null;
+    pushShared();
+  } else if (item.kunci === "wallpaper") {
+    const bersih = await fotoWallpaperKecil(nilai.foto, 900);
+    if (!bersih) throw new Error("foto wallpaper tidak bisa dibaca");
+    try { localStorage.setItem("duan:wallpaper-foto", bersih); } catch {}
+    setWallpaper("sendiri", bersih);
+    try {
+      const blob = blobDariDataUrl(bersih);
+      const imgId = crypto.randomUUID();
+      const sealed = await sealBytes(await blob.arrayBuffer());
+      const res = await fetch("/api/room/" + roomId + "/blob/" + imgId, {
+        method: "PUT", body: sealed,
+        headers: { "Content-Type": "application/octet-stream" },
+      });
+      if (!res.ok) throw new Error("unggah gagal");
+      photoCache.set(imgId, bersih);
+      shared.wallpaper = "sendiri"; shared.wallpaperImgId = imgId;
+      pushShared();
+    } catch {
+      return "foto wallpaper terpasang di perangkat ini saja, sinkron ke pasangan gagal; ganti wallpaper manual kalau mau menyamakan";
+    }
+  } else if (item.kunci === "ukuranTeks") {
+    ukuranTeks = nilai;
+    try { localStorage.setItem("duan:ukuranTeks", ukuranTeks); } catch {}
+    segarkanUkuranTeks();
+  } else if (item.kunci === "hematData") {
+    hematData = nilai;
+    try { localStorage.setItem("duan:hematData", hematData ? "1" : "0"); } catch {}
+    segarkanHematData();
+    nilaiUlangMediaDitahan();
+    render(false);
+  } else if (item.kunci === "polaGetar") {
+    polaGetar = nilai;
+    try { localStorage.setItem(POLA_GETAR_KEY, polaGetar); } catch {}
+    segarkanPolaGetar();
+  } else if (item.kunci === "jamTenang") {
+    const kiniJt = loadJamTenang();
+    const sama = kiniJt.aktif === nilai.aktif && kiniJt.mulai === nilai.mulai &&
+      kiniJt.selesai === nilai.selesai;
+    simpanJamTenang({ ...nilai,
+      lewatiSampai: sama ? kiniJt.lewatiSampai : null });
+    renderJamTenang();
+  } else if (item.kunci === "nada") {
+    try { localStorage.setItem(nadaKey(), nilai); } catch {}
+    renderNadaList();
+  } else if (item.kunci === "bisu") {
+    try {
+      if (nilai) localStorage.setItem(bisuKey(), JSON.stringify(nilai));
+      else localStorage.removeItem(bisuKey());
+    } catch {}
+    renderBisu();
+    sinkronBisuSw();
+  }
+  return "";
+}
+$("exportPengaturanBtn").addEventListener("click", eksporPengaturan);
+$("importPengaturanBtn").addEventListener("click", () =>
+  $("importPengaturanInput").click());
+$("importPengaturanInput").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  if (!roomId) { toast("ruangan belum siap, tunggu sebentar ya"); return; }
+  if (file.size > PENGATURAN_MAKS_BYTE) {
+    toast("File lebih dari 64 KB, jadi ditolak utuh. Pengaturanmu tidak berubah.");
+    return;
+  }
+  let teks;
+  try { teks = await file.text(); } catch {
+    toast("File itu tidak bisa dibaca. Tidak ada yang diimpor.");
+    return;
+  }
+  const hasil = validasiImporPengaturan(teks,
+    await sidikRuanganPengaturan(), Date.now());
+  if (!hasil.ok) { toast(hasil.alasan); return; }
+  const pratinjau = pratinjauPengaturan(snapshotPengaturan(), hasil);
+  stagingPengaturan = { hasil, pratinjau };
+  $("pengaturanRingkasan").textContent = pratinjau.length
+    ? pratinjau.length + " pengaturan akan berubah di perangkat ini:"
+    : "Tidak ada pengaturan yang berubah dari file ini.";
+  const daftar = $("pengaturanPratinjau");
+  daftar.replaceChildren(...pratinjau.map((item) =>
+    barisPengaturan(item.label + ": " + item.lama + " → " + item.baru)));
+  const catatan = [
+    ...hasil.ditolak.map((x) => "Ditolak — " +
+      (PENGATURAN_LABEL[x.kunci] || x.kunci) + ": " + x.alasan + "."),
+    ...hasil.dilewati.map((x) => "Dilewati — " + x.alasan + "."),
+  ];
+  $("pengaturanDitolak").replaceChildren(...catatan.map(barisPengaturan));
+  $("pengaturanJalan").disabled = !pratinjau.length;
+  $("pengaturanJalan").hidden = false;
+  $("pengaturanBatal").textContent = "Batal";
+  $("pengaturanBatal").disabled = false;
+  $("pengaturanDlg").showModal();
+});
+$("pengaturanBatal").addEventListener("click", () => {
+  stagingPengaturan = null;
+  $("pengaturanDlg").close();
+});
+$("pengaturanDlg").addEventListener("close", () => { stagingPengaturan = null; });
+$("pengaturanJalan").addEventListener("click", async () => {
+  if (!stagingPengaturan) return;
+  const { hasil, pratinjau } = stagingPengaturan;
+  $("pengaturanJalan").disabled = true;
+  $("pengaturanBatal").disabled = true;
+  const laporan = [];
+  let diterapkan = 0;
+  for (const item of pratinjau) {
+    try {
+      const catatan = await terapkanSatuPengaturan(item);
+      diterapkan++;
+      laporan.push("Diterapkan — " + item.label + ": " + item.lama +
+        " → " + item.baru + "." + (catatan ? " Catatan: " + catatan + "." : ""));
+    } catch {
+      laporan.push("Gagal — " + item.label +
+        " tidak bisa diterapkan di perangkat ini, pengaturan lain tetap jalan.");
+    }
+  }
+  stagingPengaturan = null;
+  $("pengaturanRingkasan").textContent = diterapkan + " dari " +
+    pratinjau.length + " pengaturan diterapkan di perangkat ini." +
+    (hasil.ditolak.length
+      ? " " + hasil.ditolak.length + " kunci ditolak seperti di bawah." : "") +
+    (hasil.dilewati.length
+      ? " " + hasil.dilewati.length + " dilewati seperti di bawah." : "");
+  $("pengaturanPratinjau").replaceChildren(...laporan.map(barisPengaturan));
+  $("pengaturanJalan").hidden = true;
+  $("pengaturanBatal").textContent = "Tutup";
+  $("pengaturanBatal").disabled = false;
+});
 
 /* ---------- arsip ruangan, lokal di perangkat ini saja ---------- */
 // Penanda organisasi saja (putusan Saga 27 Des 04.01): pesan baru
@@ -11849,6 +12397,10 @@ function pinKunci() {
   // Dialog impor ikut tertutup: staging dibuang, tidak ada
   // pratinjau/parsing yang bisa dipakai selagi terkunci PIN.
   try { if ($("importDlg").open) $("importDlg").close(); } catch {}
+  // Dialog impor pengaturan ikut tertutup: staging dibuang,
+  // pratinjau pengaturan tidak tampil selagi terkunci PIN.
+  try { stagingPengaturan = null; } catch {}
+  try { if ($("pengaturanDlg").open) $("pengaturanDlg").close(); } catch {}
   try { if ($("infoDlg").open) $("infoDlg").close(); $("infoIsi").replaceChildren(); } catch {}
   try { if ($("jadwalDlg").open) $("jadwalDlg").close(); if ($("jadwalListDlg").open) $("jadwalListDlg").close(); $("jadwalListDlgIsi").replaceChildren(); $("jadwalList").replaceChildren(); } catch {}
   try { if (typeof keluarPilih === "function") keluarPilih(); } catch {}
