@@ -515,6 +515,14 @@ button.tautan-pesan{background:none;border:0;padding:0;
   overflow-wrap:anywhere;margin:.5em 0}
 .tautan-lokal-dlg .btn{min-height:48px;width:100%}
 body.terkunci dialog.tautan-lokal-dlg{display:none}
+body.terkunci #salinTautanDlg{display:none}
+#salinTautanIsi .btn{overflow-wrap:anywhere;text-align:left}
+#salinTautanIsi .btn small{display:block;font-weight:400;opacity:.75;
+  overflow-wrap:anywhere;margin-top:2px}
+.salin-tautan-manual input{width:100%;min-height:50px;
+  border:1.5px solid var(--line);border-radius:14px;
+  background:var(--surface2);color:inherit;padding:11px 14px;
+  margin-top:6px;font:inherit;overflow-wrap:anywhere}
 @media (forced-colors:active){
   .tautan-pesan{color:LinkText}
   .bubble code,.quote code{border:1px solid CanvasText}
@@ -1055,7 +1063,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <div class="bisubar" id="belumBar" role="status" aria-label="Ruangan ditandai belum dibaca"><span class="bisutext" id="belumText"></span><button type="button" class="bisuoff" id="belumOff" aria-label="Tandai ruangan ini sudah dibaca">Sudah dibaca</button></div>
     <div class="pilihbar" id="pilihBar" role="toolbar" aria-label="Pilih banyak pesan"><span class="pilihtext" id="pilihText" role="status">Belum ada pesan dipilih</span><button type="button" id="pilihStar" disabled>☆ Beri bintang</button><button type="button" id="pilihDelete" disabled>Hapus dari perangkat ini</button><button type="button" id="pilihCancel" aria-label="Batal memilih pesan">✕ Batal</button></div>
     <div class="antrebar" id="antreUnggahBar" aria-label="Antre unggah lampiran"></div>
-    <div class="pinbar" id="pinBar"><div class="pintext" id="pinText"></div><button type="button" class="pinlihat" id="pinLihat" aria-label="Lihat pesan disematkan">Lihat</button><button type="button" class="pinx" id="pinX" aria-label="Lepas sematan">×</button></div>
+    <div class="pinbar" id="pinBar"><div class="pintext" id="pinText"></div><button type="button" class="pinlihat" id="pinSalinTautan" aria-label="Salin tautan dari pesan disematkan" hidden>Salin tautan</button><button type="button" class="pinlihat" id="pinLihat" aria-label="Lihat pesan disematkan">Lihat</button><button type="button" class="pinx" id="pinX" aria-label="Lepas sematan">×</button></div>
 
     <main class="thread" id="thread" aria-live="polite" aria-label="Pesan">
       <div class="thread-inner" id="threadInner">
@@ -1243,7 +1251,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <p class="note">Ukuran teks cuma mengubah tampilan di perangkat ini, tidak terkirim ke dia dan tidak ke server. Foto, stiker, dan tombol tidak ikut membesar.</p>
     <button class="btn ghost" id="formatTeksBtn" aria-pressed="true">Format teks &amp; pratinjau: nyala</button>
     <p class="note" id="formatTeksContoh"></p>
-    <p class="note">Tulis *tebal*, _miring_, ~coret~, atau ```kode``` di pesan. Tampilkan teks tebal, miring, coret, dan monospace, beserta pratinjau saat mengetik di atas kolom ketik. Tombol format kecil (tebal, miring, coret, monospace) di atas kolom ketik membungkus teks terpilih atau kata di kursor dengan penanda yang sama, dan menekan tombol yang sama lagi melepasnya; tombol hanya tampil bila sakelar ini nyala dan PIN tidak terkunci, termasuk saat mengedit pesan. Petunjuk sekali pakai sesudah tombol format pertama dipakai tersimpan hanya di perangkat ini. Format, pratinjau, dan tombol format hanya mengubah tampilan dan teks di kolom ketik perangkat ini. Isi terkirim tetap teks mentah dengan penanda format; tampilan pasangan bisa berbeda bila sakelar formatnya mati atau versinya lama, jadi penerima mungkin melihat penandanya apa adanya. Penanda harus menempel kata dan tidak berpasangan tampil apa adanya. Alamat yang diawali http:// atau https://, mailto: berisi satu alamat email polos tanpa subjek/isi/penerima tambahan, dan tel: berisi nomor telepon sah tanpa kode * atau # jadi tautan yang bisa diketuk di gelembung pesan, pesan berbintang, dan sematan, dan di ekspor HTML kecuali tautan lokal/privat di bawah yang jadi teks biasa di ekspor, termasuk di dalam teks tebal/miring dan walau sakelar format ini mati; www., alamat tanpa skema, email tanpa mailto:, nomor tanpa tel:, dan skema lain tetap teks biasa, dan alamat/nomor di dalam monospace, kutipan, hasil pencarian, pratinjau mengetik, pesan sekali-lihat, dan cetak tidak bisa diketuk. Tautan hanya dibuat bisa diketuk di perangkat ini. Duan tidak mengambil pratinjau atau ikon situs dan tidak menghubungi situs tujuan sebelum kamu mengetuknya. Setelah diketuk, situs tujuan dapat melihat alamat IP dan informasi browser seperti saat membuka tautan biasa. Tautan http/https dibuka di tab baru; kalau alamatnya berisi bagian sebelum tanda @, tujuan sebenarnya ditampilkan di bawah tautan karena bagian sebelum @ bukan alamat tujuan. Kalau tujuannya alamat IP publik, catatan kecil di bawah tautan menyebut jenis tujuannya apa adanya dan tautan tetap bisa diketuk tanpa konfirmasi. Kalau tujuannya localhost, nama .local jaringan setempat, atau alamat IP perangkat ini sendiri, jaringan lokal, link-local, atau khusus/cadangan (termasuk bentuk angka menyamar yang dinormalisasi), mengetuknya membuka dialog konfirmasi dulu yang menyebut tujuan sebenarnya, dengan tombol Batal dan Tetap buka dan tanpa pilihan jangan tanya lagi; di ekspor HTML tautan seperti itu jadi teks biasa, bukan tautan, dan saat PIN terkunci dialognya tidak muncul. Catatan dan dialog itu dibuat lokal dari alamatnya saja, tanpa menghubungi tujuan. mailto: membuka aplikasi email dengan alamat tujuan terisi dan tel: membuka penelpon dengan nomor terisi; email tidak terkirim dan panggilan tidak dimulai sampai kamu menekan kirim atau panggil di aplikasi itu. Pratinjau hanya dari teks yang sedang kamu ketik, tidak menyimpan salinan, tidak mengirim sinyal apa pun, dan hilang saat pesan terkirim atau PIN terkunci. Kutipan, pesan berbintang, sematan, ekspor HTML, dan cetak mengikuti tampilan format ini, sedangkan pencarian dan ekspor .txt/.md menampilkan teks mentah dengan penandanya. Matikan sakelar ini buat melihat teks mentah persis seperti terkirim dan menyembunyikan pratinjau serta tombol format. Pilihan ini cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
+    <p class="note">Tulis *tebal*, _miring_, ~coret~, atau ```kode``` di pesan. Tampilkan teks tebal, miring, coret, dan monospace, beserta pratinjau saat mengetik di atas kolom ketik. Tombol format kecil (tebal, miring, coret, monospace) di atas kolom ketik membungkus teks terpilih atau kata di kursor dengan penanda yang sama, dan menekan tombol yang sama lagi melepasnya; tombol hanya tampil bila sakelar ini nyala dan PIN tidak terkunci, termasuk saat mengedit pesan. Petunjuk sekali pakai sesudah tombol format pertama dipakai tersimpan hanya di perangkat ini. Format, pratinjau, dan tombol format hanya mengubah tampilan dan teks di kolom ketik perangkat ini. Isi terkirim tetap teks mentah dengan penanda format; tampilan pasangan bisa berbeda bila sakelar formatnya mati atau versinya lama, jadi penerima mungkin melihat penandanya apa adanya. Penanda harus menempel kata dan tidak berpasangan tampil apa adanya. Alamat yang diawali http:// atau https://, mailto: berisi satu alamat email polos tanpa subjek/isi/penerima tambahan, dan tel: berisi nomor telepon sah tanpa kode * atau # jadi tautan yang bisa diketuk di gelembung pesan, pesan berbintang, dan sematan, dan di ekspor HTML kecuali tautan lokal/privat di bawah yang jadi teks biasa di ekspor, termasuk di dalam teks tebal/miring dan walau sakelar format ini mati; www., alamat tanpa skema, email tanpa mailto:, nomor tanpa tel:, dan skema lain tetap teks biasa, dan alamat/nomor di dalam monospace, kutipan, hasil pencarian, pratinjau mengetik, pesan sekali-lihat, dan cetak tidak bisa diketuk. Tautan hanya dibuat bisa diketuk di perangkat ini. Duan tidak mengambil pratinjau atau ikon situs dan tidak menghubungi situs tujuan sebelum kamu mengetuknya. Setelah diketuk, situs tujuan dapat melihat alamat IP dan informasi browser seperti saat membuka tautan biasa. Tautan http/https dibuka di tab baru; kalau alamatnya berisi bagian sebelum tanda @, tujuan sebenarnya ditampilkan di bawah tautan karena bagian sebelum @ bukan alamat tujuan. Kalau tujuannya alamat IP publik, catatan kecil di bawah tautan menyebut jenis tujuannya apa adanya dan tautan tetap bisa diketuk tanpa konfirmasi. Kalau tujuannya localhost, nama .local jaringan setempat, atau alamat IP perangkat ini sendiri, jaringan lokal, link-local, atau khusus/cadangan (termasuk bentuk angka menyamar yang dinormalisasi), mengetuknya membuka dialog konfirmasi dulu yang menyebut tujuan sebenarnya, dengan tombol Batal dan Tetap buka dan tanpa pilihan jangan tanya lagi; di ekspor HTML tautan seperti itu jadi teks biasa, bukan tautan, dan saat PIN terkunci dialognya tidak muncul. Catatan dan dialog itu dibuat lokal dari alamatnya saja, tanpa menghubungi tujuan. Tekan lama pesan berisi tautan bisa diketuk ada pilihan Salin tautan buat menyalin alamat persisnya ke clipboard perangkat ini tanpa membuka atau menghubungi tujuannya; pesan berisi banyak tautan menawarkan pilihan per tautan, tautan ber-userinfo atau ke jaringan privat minta konfirmasi tujuan sebenarnya dulu, dan pilihan yang sama ada di pesan berbintang dan sematan, sedangkan ekspor tetap teks biasa. mailto: membuka aplikasi email dengan alamat tujuan terisi dan tel: membuka penelpon dengan nomor terisi; email tidak terkirim dan panggilan tidak dimulai sampai kamu menekan kirim atau panggil di aplikasi itu. Pratinjau hanya dari teks yang sedang kamu ketik, tidak menyimpan salinan, tidak mengirim sinyal apa pun, dan hilang saat pesan terkirim atau PIN terkunci. Kutipan, pesan berbintang, sematan, ekspor HTML, dan cetak mengikuti tampilan format ini, sedangkan pencarian dan ekspor .txt/.md menampilkan teks mentah dengan penandanya. Matikan sakelar ini buat melihat teks mentah persis seperti terkirim dan menyembunyikan pratinjau serta tombol format. Pilihan ini cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <label id="temaLabel">Tema</label>
     <div id="temaList" role="radiogroup" aria-labelledby="temaLabel" style="display:grid;gap:8px">
       <button type="button" class="btn ghost" role="radio" aria-checked="false" data-tema="system"><span class="tema-nama">Ikut sistem</span> <span class="tema-status"></span><small>Mengikuti tema perangkat ini.</small></button>
@@ -1586,6 +1594,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn ghost" id="actForward">Teruskan</button>
     <button class="btn ghost" id="actEdit" hidden>Edit pesan</button>
     <button class="btn ghost" id="actCopy" aria-label="Salin teks pesan ini ke clipboard perangkat ini">Salin teks pesan</button>
+    <button class="btn ghost" id="actCopyLink" aria-label="Salin tautan dari pesan ini ke clipboard perangkat ini" hidden>Salin tautan</button>
     <button class="btn ghost" id="actStar">Beri bintang</button>
     <button class="btn ghost" id="actSelect" aria-label="Pilih banyak pesan">Pilih pesan</button>
     <button class="btn ghost" id="actPin">Sematkan pesan</button>
@@ -1594,6 +1603,19 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn ghost danger" id="actDeleteAll" hidden>Hapus untuk semua orang</button>
     <button class="btn ghost danger" id="actDeleteLocal" aria-label="Hapus pesan ini untuk saya saja. Pesan tetap terlihat oleh peserta lain.">Hapus di perangkat ini saja</button>
     <button class="btn ghost" id="actClose">Tutup</button>
+  </div>
+</dialog>
+
+<dialog id="salinTautanDlg" aria-labelledby="salinTautanTitle">
+  <h2 id="salinTautanTitle">Salin tautan</h2>
+  <p class="note" id="salinTautanNote"></p>
+  <div class="stack" id="salinTautanIsi" style="margin-top:14px"></div>
+  <div class="salin-tautan-manual" id="salinTautanManual" hidden>
+    <label for="salinTautanManualInput">Alamat persisnya, pilih lalu salin sendiri</label>
+    <input id="salinTautanManualInput" readonly autocomplete="off">
+  </div>
+  <div class="stack" style="margin-top:14px">
+    <button class="btn ghost" id="salinTautanClose">Tutup</button>
   </div>
 </dialog>
 
@@ -9352,6 +9374,15 @@ function renderPinned() {
       "📌 Disematkan di perangkat ini: "));
     tambahFormatKe(elPin, p.text || "", document, formatTeksAktif, true);
   }
+  const daftarPin = p ? daftarSalinTautanCuplikan(p.id, p.text) : [];
+  $("pinSalinTautan").hidden = !daftarPin.length;
+  $("pinSalinTautan").textContent = labelTampilSalinTautan(daftarPin);
+  $("pinSalinTautan").setAttribute("aria-label", daftarPin.length > 1
+    ? "Salin tautan, pilih satu dari " + daftarPin.length +
+      " tautan di pesan disematkan ke clipboard perangkat ini"
+    : daftarPin.length === 1
+      ? labelAksesSalinTautan(daftarPin[0], 0, 1)
+      : "Salin tautan dari pesan disematkan");
 }
 function unpin() {
   localStorage.removeItem(pinnedKey());
@@ -9359,6 +9390,11 @@ function unpin() {
   toast("Sematan dilepas dari perangkat ini.");
 }
 $("pinX").addEventListener("click", (e) => { e.stopPropagation(); unpin(); });
+$("pinSalinTautan").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const p = loadPinned();
+  if (p) bukaSalinTautan(daftarSalinTautanCuplikan(p.id, p.text));
+});
 $("pinBar").addEventListener("click", () => {
   const p = loadPinned();
   if (!p || !messages.has(p.id)) { renderPinned(); return; }
@@ -12801,6 +12837,266 @@ async function salinTeksPesan(m, env) {
   return "gagal";
 }
 /* SALIN-TEKS-PESAN-SELESAI */
+/* ---------- salin tautan pesan, clipboard perangkat ini saja ---------- */
+// Kontrak Odin/Saga 30 Des 02.01: menu tekan lama pesan yang
+// berisi tautan bisa-diketuk (http/https/mailto/tel saja,
+// parser yang sama dengan gelembung) ada "Salin tautan" yang
+// menyalin alamat mentah persis seperti tertulis (tanpa
+// penanda format, label diteruskan, catatan tujuan, atau teks
+// pesan lain) ke clipboard perangkat ini saja, tanpa membuka,
+// fetch, atau sinyal ke tujuan/server/pasangan, tanpa AI.
+// Satu tautan langsung disalin; banyak tautan membuka daftar
+// pilihan per tautan (host tujuan sebenarnya + potongan
+// alamat, nomor urut membedakan host yang sama), tidak pernah
+// menebak tautan pertama atau menyalin semuanya diam-diam;
+// duplikat persis tampil sekali. Tautan di dalam monospace
+// tidak ikut (teks literal, bukan tautan), begitu juga pesan
+// sekali-lihat/dengar/baca, terhapus, sistem, jajak, lokasi,
+// kontak, dan stiker; keterangan foto/berkas/suara yang
+// tautannya memang bisa diketuk di gelembung ikut. Tautan
+// ber-userinfo atau ke alamat lokal/privat tidak disalin
+// diam-diam: dialog peringatan menyebut host tujuan
+// sebenarnya dulu (termasuk bila userinfo berisi kata sandi,
+// yang ikut tersalin persis hanya sesudah "Tetap salin"
+// eksplisit), pilihan aman Batal duluan. PIN terkunci:
+// tombol tidak tampil, dialog pilihan/konfirmasi ikut
+// tertutup dan dikosongkan saat PIN mengunci, penangan klik
+// memeriksa lagi sebelum menyentuh clipboard, jadi alamat
+// tidak bocor ke layar kunci. Clipboard ditolak dicoba lewat
+// textarea cadangan yang hasilnya diperiksa; dua-duanya gagal
+// berarti toast "Gagal menyalin tautan" dan alamat persis
+// ditampilkan dalam kolom yang bisa dipilih buat salin
+// manual, tidak pura-pura berhasil. Ikut di pesan berbintang
+// dan sematan (dari pesan asli bila masih ada, cuplikan
+// terpotong tidak pernah disalin); ekspor tetap teks biasa
+// tanpa tombol.
+/* SALIN-TAUTAN-PESAN-MULAI */
+function tautanSalinDariTeks(teksMentah) {
+  const hasil = [], terlihat = new Set();
+  const jalan = (simpul) => {
+    for (const n of simpul) {
+      if (n.jenis === "kode") continue;
+      if (n.jenis === "teks") {
+        for (const seg of pecahTautanTeks(n.teks)) {
+          if (seg.jenis !== "tautan" || terlihat.has(seg.teks))
+            continue;
+          terlihat.add(seg.teks); hasil.push(seg);
+        }
+      } else jalan(n.anak);
+    }
+  };
+  jalan(parseFormatTeks(String(teksMentah ?? "")));
+  return hasil;
+}
+function tautanSalinPesan(m, terkunci) {
+  if (terkunci || !m || typeof m !== "object") return [];
+  if (typeof m.text !== "string" || m.text === "") return [];
+  if (m.deleted || m.system) return [];
+  if (m.sekaliLihat || m.sekaliDengar || m.sekaliBaca) return [];
+  if (m.poll || lokasiSah(m.lokasi) || kontakSah(m.kontak))
+    return [];
+  if (m.sticker || m.stickerPhoto) return [];
+  return tautanSalinDariTeks(m.text);
+}
+function tujuanSalinTautan(seg) {
+  if (seg.skema === "mailto") return seg.alamat;
+  if (seg.skema === "tel")
+    return seg.nomor + (seg.ekstensi
+      ? ", ekstensi " + seg.ekstensi : "");
+  return seg.host;
+}
+function tautanJaringanPrivat(seg) {
+  return !!seg.kelasHost && seg.kelasHost.jenis !== "publik";
+}
+function labelTampilSalinTautan(daftar) {
+  if (daftar.length > 1) return "Salin tautan…";
+  if (daftar.length === 1 && tautanJaringanPrivat(daftar[0]))
+    return "Salin tautan jaringan privat";
+  return "Salin tautan";
+}
+function labelAksesSalinTautan(seg, urutan, total) {
+  let label = "Salin tautan" +
+    (total > 1 ? " " + (urutan + 1) : "") +
+    " ke " + tujuanSalinTautan(seg) +
+    " ke clipboard perangkat ini";
+  if (seg.userinfo)
+    label += ". Tujuan sebenarnya " + seg.host +
+      ", bagian sebelum @ bukan alamat tujuan";
+  if (tautanJaringanPrivat(seg))
+    label += ". Tautan jaringan privat: " +
+      seg.kelasHost.label;
+  return label;
+}
+// Rencana peringatan murni: null bila boleh langsung salin,
+// selain itu dialog konfirmasi wajib sebelum clipboard
+// disentuh (userinfo meniru host / kata sandi di userinfo /
+// alamat lokal-privat, Var).
+function rencanaPeringatanSalinTautan(seg) {
+  const alasan = [];
+  if (seg.userinfo)
+    alasan.push("Alamat ini memakai bagian sebelum @ " +
+      "(userinfo) yang dapat meniru nama situs lain. " +
+      "Tujuan sebenarnya: " + seg.host +
+      ". Menyalinnya persis ikut menyalin bagian sebelum " +
+      "@ itu, termasuk kata sandi bila ada di sana, ke " +
+      "clipboard yang bisa dibaca aplikasi lain.");
+  if (tautanJaringanPrivat(seg))
+    alasan.push("Tujuan sebenarnya: " + seg.host + " (" +
+      seg.kelasHost.label + "). Menyalinnya ikut " +
+      "menyebarkan alamat jaringan lokalmu ke clipboard " +
+      "yang bisa dibaca aplikasi lain.");
+  if (!alasan.length) return null;
+  return { judul: "Salin tautan ke " + seg.host + "?",
+    isi: alasan.join(" ") +
+      " Alamat lengkapnya persis: " + seg.teks,
+    tombolBatal: "Batal", tombolSalin: "Tetap salin" };
+}
+// env buat tes: sama seperti salinTeksPesan. Konfirmasi
+// peringatan (bila ada) sudah diputuskan pemanggil sebelum
+// fungsi ini; di sini PIN diperiksa lagi sebelum clipboard
+// utama dan sebelum cadangan.
+async function salinTautanDipilih(seg, env) {
+  const terkunci = env.terkunci || (() => false);
+  const beriTahu = env.toast || (() => {});
+  if (terkunci()) {
+    beriTahu("PIN terkunci, tautan tidak bisa disalin. Buka kunci dulu ya.");
+    return "terkunci";
+  }
+  if (!seg || typeof seg.teks !== "string") return "bukan-tautan";
+  try {
+    await env.tulisClipboard(seg.teks);
+    beriTahu("Tautan disalin");
+    return "tersalin";
+  } catch {}
+  if (terkunci()) {
+    beriTahu("PIN terkunci, tautan tidak bisa disalin. Buka kunci dulu ya.");
+    return "terkunci";
+  }
+  let cadanganOk = false;
+  try { cadanganOk = !!env.salinCadangan(seg.teks); } catch {}
+  if (cadanganOk) {
+    beriTahu("Tautan disalin");
+    return "tersalin";
+  }
+  beriTahu("Gagal menyalin tautan");
+  return "gagal";
+}
+/* SALIN-TAUTAN-PESAN-SELESAI */
+// Daftar tautan buat permukaan cuplikan (berbintang/sematan):
+// pesan asli yang masih ada selalu jadi sumbernya; cuplikan
+// hanya dipakai bila jelas tidak terpotong (starLabel
+// memotong di 160 huruf), supaya alamat terpotong tidak
+// pernah tersalin seolah utuh.
+function daftarSalinTautanCuplikan(id, cuplikan) {
+  const terkunci = salinPesanTerkunciPin();
+  const asli = messages.get(id);
+  if (asli) return tautanSalinPesan(asli, terkunci);
+  if (terkunci || typeof cuplikan !== "string" ||
+      cuplikan.length >= 160) return [];
+  return tautanSalinDariTeks(cuplikan);
+}
+function lingkunganSalinTautan() {
+  return {
+    terkunci: salinPesanTerkunciPin,
+    tulisClipboard: (teks) => navigator.clipboard.writeText(teks),
+    salinCadangan: (teks) => {
+      const ta = document.createElement("textarea");
+      ta.value = teks; document.body.append(ta); ta.select();
+      try { return document.execCommand("copy"); }
+      finally { ta.remove(); }
+    },
+    toast,
+  };
+}
+// Alur salin tautan: satu tautan tanpa peringatan langsung
+// disalin; banyak tautan daftar pilihan; userinfo/privat
+// konfirmasi dulu; gagal clipboard alamat persis tampil
+// buat salin manual. Dialog dikosongkan saat PIN mengunci
+// (pinKunci), jadi tidak ada alamat tertinggal di layar.
+function bukaSalinTautan(daftar) {
+  if (!daftar.length || salinPesanTerkunciPin()) return;
+  const dlg = $("salinTautanDlg"), isi = $("salinTautanIsi"),
+    catatan = $("salinTautanNote"),
+    manual = $("salinTautanManual"),
+    manualInput = $("salinTautanManualInput");
+  const bersihkan = () => {
+    isi.replaceChildren(); catatan.textContent = "";
+    manual.hidden = true; manualInput.value = "";
+  };
+  const tampil = () => { if (!dlg.open) dlg.showModal(); };
+  const cobaSalin = async (seg) => {
+    if (dlg.open) dlg.close();
+    bersihkan();
+    const hasil = await salinTautanDipilih(
+      seg, lingkunganSalinTautan());
+    if (hasil === "gagal" && !salinPesanTerkunciPin()) {
+      $("salinTautanTitle").textContent = "Salin tautan";
+      catatan.textContent = "Clipboard ditolak browser, " +
+        "jadi tautan belum tersalin. Salin sendiri alamat " +
+        "persis di bawah ini ya.";
+      manual.hidden = false;
+      manualInput.value = seg.teks;
+      tampil();
+      manualInput.focus(); manualInput.select();
+    }
+  };
+  const tampilKonfirmasi = (seg, kembali) => {
+    const rencana = rencanaPeringatanSalinTautan(seg);
+    if (!rencana) { cobaSalin(seg); return; }
+    bersihkan();
+    $("salinTautanTitle").textContent = rencana.judul;
+    catatan.textContent = rencana.isi;
+    const batal = document.createElement("button");
+    batal.type = "button"; batal.className = "btn ghost";
+    batal.textContent = rencana.tombolBatal;
+    batal.addEventListener("click", () => {
+      if (kembali) tampilDaftar();
+      else { dlg.close(); bersihkan(); }
+    });
+    const salin = document.createElement("button");
+    salin.type = "button"; salin.className = "btn danger";
+    salin.textContent = rencana.tombolSalin;
+    salin.setAttribute("aria-label",
+      labelAksesSalinTautan(seg, 0, 1));
+    salin.addEventListener("click", () => cobaSalin(seg));
+    isi.append(batal, salin);
+    tampil();
+    batal.focus();
+  };
+  const tampilDaftar = () => {
+    bersihkan();
+    $("salinTautanTitle").textContent = "Salin tautan";
+    catatan.textContent = "Pesan ini berisi " + daftar.length +
+      " tautan. Pilih satu yang mau disalin persis ke " +
+      "clipboard perangkat ini; tidak ada yang dibuka.";
+    daftar.forEach((seg, i) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "btn ghost";
+      b.textContent = "Salin tautan " + (i + 1) + " ke " +
+        tujuanSalinTautan(seg) +
+        (tautanJaringanPrivat(seg) ? " (jaringan privat)" : "");
+      const potongan = document.createElement("small");
+      potongan.textContent = seg.teks.length > 90
+        ? seg.teks.slice(0, 90) + "…" : seg.teks;
+      b.append(potongan);
+      b.setAttribute("aria-label",
+        labelAksesSalinTautan(seg, i, daftar.length));
+      b.addEventListener("click", () =>
+        tampilKonfirmasi(seg, true));
+      isi.append(b);
+    });
+    tampil();
+  };
+  if (daftar.length === 1) tampilKonfirmasi(daftar[0], false);
+  else tampilDaftar();
+}
+$("salinTautanClose").addEventListener("click", () => {
+  $("salinTautanDlg").close();
+  $("salinTautanIsi").replaceChildren();
+  $("salinTautanNote").textContent = "";
+  $("salinTautanManual").hidden = true;
+  $("salinTautanManualInput").value = "";
+});
 function salinPesanTerkunciPin() {
   try { return !!pinTerkunci; }
   catch { return document.body.classList.contains("terkunci"); }
@@ -12808,6 +13104,15 @@ function salinPesanTerkunciPin() {
 function openActions(m) {
   actionMsg = m;
   $("actCopy").hidden = !bolehTampilSalinPesan(m, salinPesanTerkunciPin());
+  const daftarTautan = tautanSalinPesan(m, salinPesanTerkunciPin());
+  $("actCopyLink").hidden = !daftarTautan.length;
+  $("actCopyLink").textContent = labelTampilSalinTautan(daftarTautan);
+  $("actCopyLink").setAttribute("aria-label", daftarTautan.length > 1
+    ? "Salin tautan, pilih satu dari " + daftarTautan.length +
+      " tautan di pesan ini ke clipboard perangkat ini"
+    : daftarTautan.length === 1
+      ? labelAksesSalinTautan(daftarTautan[0], 0, 1)
+      : "Salin tautan dari pesan ini ke clipboard perangkat ini");
   $("actForward").hidden = !bisaTeruskan(m);
   $("actEdit").hidden = !canEditMsg(m);
   $("actDeleteAll").hidden = !canDeleteForAll(m);
@@ -12892,6 +13197,11 @@ $("actCopy").addEventListener("click", async () => {
     },
     toast,
   });
+});
+$("actCopyLink").addEventListener("click", () => {
+  const m = actionMsg;
+  $("msgActions").close();
+  bukaSalinTautan(tautanSalinPesan(m, salinPesanTerkunciPin()));
 });
 $("actStar").addEventListener("click", () => {
   if (!actionMsg) return;
@@ -13762,10 +14072,10 @@ function renderStarred() {
   }
   for (const x of arr) {
     const row = document.createElement("div");
-    row.style.cssText = "display:flex;gap:6px;align-items:stretch";
+    row.style.cssText = "display:flex;gap:6px;align-items:stretch;flex-wrap:wrap";
     const b = document.createElement("div");
     b.className = "menuitem";
-    b.style.cssText = "flex:1;text-align:left;min-width:0;overflow-wrap:anywhere";
+    b.style.cssText = "flex:1 1 160px;text-align:left;min-width:0;overflow-wrap:anywhere";
     const tx = document.createElement("span");
     tx.append(document.createTextNode("★ "));
     tambahFormatKe(tx, x.text, document, formatTeksAktif, true);
@@ -13793,6 +14103,25 @@ function renderStarred() {
         setTimeout(() => { el.style.background = ""; }, 1600);
       }
     });
+    const daftarBintang = daftarSalinTautanCuplikan(x.id, x.text);
+    let salinBintang = null;
+    if (daftarBintang.length) {
+      salinBintang = document.createElement("button");
+      salinBintang.type = "button";
+      salinBintang.className = "btn ghost";
+      salinBintang.style.cssText = "padding:12px 10px";
+      salinBintang.textContent =
+        labelTampilSalinTautan(daftarBintang);
+      salinBintang.setAttribute("aria-label",
+        daftarBintang.length > 1
+          ? "Salin tautan, pilih satu dari " +
+            daftarBintang.length +
+            " tautan di pesan berbintang ini ke clipboard perangkat ini"
+          : labelAksesSalinTautan(daftarBintang[0], 0, 1));
+      salinBintang.addEventListener("click", () =>
+        bukaSalinTautan(
+          daftarSalinTautanCuplikan(x.id, x.text)));
+    }
     const del = document.createElement("button");
     del.type = "button"; del.className = "btn ghost";
     del.textContent = "Hapus";
@@ -13801,7 +14130,9 @@ function renderStarred() {
       saveStarred(loadStarred().filter((y) => y.id !== x.id));
       renderStarred(); render();
     });
-    row.append(b, lihat, del);
+    row.append(b, lihat);
+    if (salinBintang) row.append(salinBintang);
+    row.append(del);
     box.append(row);
   }
 }
@@ -15757,6 +16088,26 @@ function pinKunci() {
   // Dialog aksi pesan ikut tertutup saat PIN mengunci: tidak
   // ada jalan salin teks pesan selagi terkunci.
   try { if ($("msgActions").open) $("msgActions").close(); } catch {}
+  // Dialog salin tautan ikut tertutup dan dikosongkan saat PIN
+  // mengunci: tidak ada alamat tertinggal di layar kunci, dan
+  // label tombol yang menyebut host tujuan direset generik.
+  try {
+    if ($("salinTautanDlg").open) $("salinTautanDlg").close();
+    $("salinTautanIsi").replaceChildren();
+    $("salinTautanNote").textContent = "";
+    $("salinTautanManual").hidden = true;
+    $("salinTautanManualInput").value = "";
+    $("actCopyLink").hidden = true;
+    $("actCopyLink").textContent = "Salin tautan";
+    $("actCopyLink").setAttribute("aria-label",
+      "Salin tautan dari pesan ini ke clipboard perangkat ini");
+    $("pinSalinTautan").hidden = true;
+    $("pinSalinTautan").textContent = "Salin tautan";
+    $("pinSalinTautan").setAttribute("aria-label",
+      "Salin tautan dari pesan disematkan");
+    if ($("starredDlg").open) $("starredDlg").close();
+    $("starredList").replaceChildren();
+  } catch {}
   try { if ($("jadwalDlg").open) $("jadwalDlg").close(); if ($("jadwalListDlg").open) $("jadwalListDlg").close(); $("jadwalListDlgIsi").replaceChildren(); $("jadwalList").replaceChildren(); } catch {}
   try { if (typeof keluarPilih === "function") keluarPilih(); } catch {}
   try { bersihkanBalasCepatLayar(); } catch {}
@@ -15795,6 +16146,7 @@ function pinBukaLayar() {
   // pratinjau draf tampil lagi sesudah kunci dibuka
   try { segarkanPratinjauFormat(); } catch {}
   try { segarkanTombolFormat(); } catch {}
+  try { if (typeof renderPinned === "function") renderPinned(); } catch {}
   if (typeof renderBalasCepat === "function") renderBalasCepat();
   if (typeof renderAntreUnggah === "function") renderAntreUnggah();
   if (typeof sinkronPinSw === "function") sinkronPinSw();

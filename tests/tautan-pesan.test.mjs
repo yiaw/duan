@@ -499,7 +499,9 @@ test("permukaan: yang bisa diketuk dan yang tetap teks", () => {
   assert.ok(html.includes('<div class="pintext" id="pinText"></div>'));
   assert.ok(html.includes('id="pinLihat"'));
   assert.ok(html.includes('lihat.textContent = "Lihat";'));
-  assert.ok(html.includes("row.append(b, lihat, del);"));
+  assert.ok(html.includes("row.append(b, lihat);"));
+  assert.ok(html.includes("if (salinBintang) row.append(salinBintang);"));
+  assert.ok(html.includes("row.append(del);"));
 });
 
 test("keterangan jujur dan CSS tautan", () => {
