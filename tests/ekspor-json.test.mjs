@@ -246,13 +246,13 @@ test("PIN terkunci ditahan total, .json ditolak di impor", () => {
     "Riwayat chat Duan — tidak terenkripsi"), false);
   // kabel UI di halaman asli
   assert.ok(html.includes(
-    'id="exportChatBtn">Ekspor riwayat chat (.txt / .md / .json)<'));
+    'id="exportChatBtn">Ekspor riwayat chat (.txt / .md / .json / .csv)<'));
   assert.ok(html.includes('name="exportFormat" value="txt" checked'),
     "bawaan tetap .txt");
   assert.ok(html.includes('name="exportFormat" value="json"'));
   assert.ok(html.includes("JSON (.json) — untuk diolah alat lain"));
   assert.ok(html.includes(
-    "Berkas JSON (.json) ini juga tidak bisa diimpor balik ke Duan."));
+    "Berkas JSON (.json) dan CSV (.csv) ini juga tidak bisa diimpor balik ke Duan."));
   assert.ok(html.includes("File .json ini tidak terenkripsi."));
   assert.ok(html.includes("mengolah isi dan waktu pesan secara massal"));
   assert.ok(html.includes('id="exportJalan">Ekspor .txt<'));
