@@ -19,6 +19,7 @@ const kode = potong("/* FORMAT-TEKS-MULAI */", "/* FORMAT-TEKS-SELESAI */");
 const api = new Function(kode + `
   return { parseFormatTeks, tambahFormatKe, tambahSimpulKe,
     tambahTeksKe, pecahTautanTeks, labelTautanPesan,
+    klasifikasiHostTautan, catatanTujuanTautan,
     formatKeHtml, rencanaPratinjauFormat };`)();
 
 class El {
@@ -131,10 +132,14 @@ test("userinfo: host sebenarnya ditampilkan, bukan bagian sebelum @", () => {
   const el = render("https://situs-asli@jahat.id/masuk");
   const a = el.cari("A")[0];
   assert.equal(a.title,
-    "Tujuan sebenarnya: jahat.id — bagian sebelum @ bukan alamat tujuan");
+    "tujuan sebenarnya: jahat.id — bagian sebelum @ bukan alamat tujuan");
   const catatan = el.cari("SPAN")[0];
   assert.equal(catatan.className, "tautan-tujuan");
-  assert.equal(catatan.textContent, " ⚠ tujuan: jahat.id");
+  assert.equal(catatan.textContent,
+    "⚠ tujuan sebenarnya: jahat.id — bagian sebelum @ bukan alamat tujuan");
+  // catatan teks nyata terhubung aria-describedby (Syn)
+  assert.ok(catatan.id.startsWith("tautan-tujuan-"));
+  assert.equal(a.atribut["aria-describedby"], catatan.id);
   // tanpa userinfo tidak ada catatan/title
   const biasa = render("https://contoh.id/");
   assert.equal(biasa.cari("A")[0].title, undefined);
@@ -240,9 +245,9 @@ test("HTML ekspor: href ter-escape, format mati tetap tautan, monospace tidak", 
   // userinfo di ekspor ditemani catatan host sebenarnya
   const ui = api.formatKeHtml("https://situs-asli@jahat.id/",
     escape, true, true);
-  assert.ok(ui.includes(
-    '<span class="tautan-tujuan"> ⚠ tujuan: jahat.id</span>'));
-  assert.ok(ui.includes('title="Tujuan sebenarnya: jahat.id'));
+  assert.ok(/<span class="tautan-tujuan" id="tautan-tujuan-\d+">⚠ tujuan sebenarnya: jahat\.id/.test(ui));
+  assert.ok(ui.includes('title="tujuan sebenarnya: jahat.id'));
+  assert.ok(/aria-describedby="tautan-tujuan-\d+"/.test(ui));
 });
 
 test("alamat sangat panjang utuh, banyak skema rusak tidak menggantung", () => {
@@ -494,7 +499,7 @@ test("keterangan jujur dan CSS tautan", () => {
   assert.ok(/\.tautan-pesan\{[^}]*line-height:1\.5/.test(html));
   assert.ok(html.includes('"a.tautan-aksi::after{content:none}"'));
   assert.ok(html.includes(
-    "tujuan sebenarnya ditampilkan di samping tautan"));
+    "tujuan sebenarnya ditampilkan di bawah tautan"));
   // garis bawah selalu + warna, tanpa beda dikunjungi,
   // patah alamat panjang, fokus terlihat, forced-colors
   assert.ok(/\.tautan-pesan\{color:var\(--sage\);text-decoration:underline;/
@@ -508,4 +513,132 @@ test("keterangan jujur dan CSS tautan", () => {
   // tidak ada pratinjau/prefetch/preconnect buat tautan pesan
   assert.ok(!html.includes('rel="prefetch"'));
   assert.ok(!html.includes('rel="preconnect"'));
+});
+
+test("klasifikasi host: IP publik/privat/loopback/link-local/IPv6", () => {
+  const kasus = [
+    ["https://8.8.8.8/a", "publik"],
+    ["https://1.1.1.1:8443/", "publik"],
+    ["http://10.0.0.5/", "privat"],
+    ["http://172.16.0.1/", "privat"],
+    ["http://172.31.255.255/", "privat"],
+    ["http://172.32.0.1/", "publik"],
+    ["http://192.168.1.1/admin", "privat"],
+    ["http://127.0.0.1:8080/", "loopback"],
+    ["http://127.5.0.9/", "loopback"],
+    // bentuk aneh dikanoniskan parser URL dulu (Vili)
+    ["http://0x7f.1/", "loopback"],
+    ["http://2130706433/", "loopback"],
+    ["http://0177.0.0.1/", "loopback"],
+    ["http://169.254.10.20/", "link-local"],
+    ["http://100.64.0.1/", "khusus"],
+    ["http://192.0.2.1/", "khusus"],
+    ["http://224.0.0.1/", "khusus"],
+    ["https://[2606:4700:4700::1111]/", "publik"],
+    ["https://[::1]:8443/a", "loopback"],
+    ["http://[fd00::1]/", "privat"],
+    ["http://[fe80::1]/", "link-local"],
+    ["http://[::ffff:127.0.0.1]/", "loopback"],
+    ["http://[::ffff:192.168.0.1]/", "privat"],
+    ["http://[2001:db8::1]/", "khusus"],
+    ["http://localhost:3000/", "localhost"],
+    ["http://LOCALHOST./", "localhost"],
+    ["http://sub.localhost/", "localhost"],
+    ["http://printer.local/", "lokal"],
+    ["http://nas.rumah.local:5000/", "lokal"],
+  ];
+  for (const [teks, jenis] of kasus) {
+    const seg = tautanDari(teks)[0];
+    assert.ok(seg, teks);
+    assert.equal(seg.kelasHost.jenis, jenis, teks);
+    assert.ok(api.catatanTujuanTautan(seg).includes(seg.host),
+      "catatan menyebut host kanonis: " + teks);
+    assert.ok(api.labelTautanPesan(seg).includes("Perhatian:"),
+      "label menyebut perhatian: " + teks);
+  }
+  // nama domain biasa dan mailto/tel tanpa kelas host
+  assert.equal(tautanDari("https://contoh.id/")[0].kelasHost, null);
+  assert.equal(api.klasifikasiHostTautan("contoh.id"), null);
+  assert.equal(api.klasifikasiHostTautan(""), null);
+});
+
+test("catatan tujuan IP/localhost: di bawah tautan, tetap bisa diketuk", () => {
+  const el = render("buka http://192.168.1.1/admin ya");
+  const a = el.cari("A")[0];
+  assert.equal(a.href, "http://192.168.1.1/admin");
+  assert.equal(a.target, "_blank");
+  const catatan = el.cari("SPAN")[0];
+  assert.equal(catatan.className, "tautan-tujuan");
+  assert.equal(catatan.textContent,
+    "⚠ tujuan alamat IP jaringan lokal (privat): 192.168.1.1" +
+    " — periksa sebelum membuka");
+  assert.equal(a.atribut["aria-describedby"], catatan.id);
+  assert.ok(a.title.includes("jaringan lokal (privat)"));
+  // label beda publik vs privat vs localhost (Var)
+  assert.ok(api.labelTautanPesan(
+    tautanDari("https://8.8.8.8/")[0])
+    .includes("alamat IP publik, bukan nama situs: 8.8.8.8"));
+  assert.ok(api.labelTautanPesan(
+    tautanDari("http://localhost:3000/")[0])
+    .includes("localhost, perangkat ini sendiri: localhost:3000"));
+  // tanpa izin permukaan (kutipan/cetak/sekali-lihat):
+  // teks biasa, tidak ada tautan maupun catatan (Modi)
+  const teks = render("http://127.0.0.1:8080/", true, false);
+  assert.deepEqual(teks.cari("A"), []);
+  assert.deepEqual(teks.cari("SPAN"), []);
+  // monospace literal tanpa catatan
+  assert.deepEqual(render("```http://127.0.0.1/```").cari("SPAN"), []);
+  // domain biasa tanpa catatan/title/aria-describedby
+  const biasa = render("https://contoh.id/");
+  assert.deepEqual(biasa.cari("SPAN"), []);
+  assert.equal(biasa.cari("A")[0].atribut["aria-describedby"],
+    undefined);
+});
+
+test("userinfo + IP sekaligus: satu catatan gabungan rapi", () => {
+  const el = render("https://situs-asli@192.168.1.1/masuk");
+  const catatan = el.cari("SPAN");
+  assert.equal(catatan.length, 1, "satu catatan, bukan dua");
+  assert.equal(catatan[0].textContent,
+    "⚠ tujuan sebenarnya: 192.168.1.1 — bagian sebelum @" +
+    " bukan alamat tujuan; tujuan alamat IP jaringan lokal" +
+    " (privat): 192.168.1.1 — periksa sebelum membuka");
+  const seg = tautanDari("https://situs-asli@127.0.0.1/")[0];
+  assert.ok(api.labelTautanPesan(seg).includes(
+    "tujuan sebenarnya 127.0.0.1, bagian sebelum @ bukan" +
+    " alamat tujuan; tujuan alamat IP perangkat ini" +
+    " sendiri (loopback): 127.0.0.1"));
+});
+
+test("HTML ekspor: catatan tujuan IP + aria-describedby unik", () => {
+  const escape = (t) => String(t).replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  const html2 = api.formatKeHtml(
+    "http://127.0.0.1:8080/ dan https://8.8.8.8/",
+    escape, true, true);
+  const id = [...html2.matchAll(/aria-describedby="(tautan-tujuan-\d+)"/g)]
+    .map((m) => m[1]);
+  assert.equal(id.length, 2);
+  assert.notEqual(id[0], id[1], "id catatan tidak bentrok");
+  for (const i of id)
+    assert.ok(html2.includes('<span class="tautan-tujuan" id="' +
+      i + '">'), "catatan ber-id sama: " + i);
+  assert.ok(html2.includes("perangkat ini sendiri (loopback):" +
+    " 127.0.0.1:8080"));
+  assert.ok(html2.includes("alamat IP publik, bukan nama situs:" +
+    " 8.8.8.8"));
+  // tanpa izin ekspor: teks biasa tanpa catatan
+  assert.equal(api.formatKeHtml("http://127.0.0.1/", escape, true),
+    "http://127.0.0.1/");
+});
+
+test("CSS catatan tujuan: blok kecil di bawah tautan", () => {
+  assert.ok(/\.tautan-tujuan\{display:block;/.test(html));
+  assert.ok(html.includes(
+    '".tautan-tujuan{display:block;margin-top:.15em;"'),
+    "ekspor HTML catatan blok sama");
+  assert.ok(html.includes(
+    "catatan kecil di bawah tautan menyebut jenis tujuannya"),
+    "keterangan pengaturan jujur");
 });
