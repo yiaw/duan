@@ -6315,6 +6315,8 @@ function pratinjauPengaturan(kini, hasil) {
     if (kunci === "wallpaper" && pengaturanObjekPolos(nilaiLama) &&
         pengaturanObjekPolos(nilaiBaru))
       baru = "Foto sendiri (dari file)";
+    if (kunci === "wallpaper")
+      baru += " — wallpaper bersama, ikut berubah di hp pasangan";
     daftar.push({ kunci, label: PENGATURAN_LABEL[kunci],
       lama: labelNilaiPengaturan(kunci, nilaiLama), baru, nilai: nilaiBaru });
   };
