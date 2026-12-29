@@ -475,7 +475,7 @@ button{touch-action:manipulation}
    menggulir mendatar hanya di dalam bloknya sendiri */
 .row{min-width:0}
 .bubble{min-width:0;max-width:100%}
-.bubble code,.quote code,.pintext code,#starredList code,#formatTeksContoh code{
+.bubble code,.quote code,.pintext code,#starredList code,#formatTeksContoh code,.pratinjau-isi code{
   font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   font-size:.92em;overflow-wrap:anywhere;word-break:break-word}
 .bubble pre,.quote pre,#starredList pre{
@@ -486,7 +486,22 @@ button{touch-action:manipulation}
 @media (forced-colors:active){
   .bubble code,.quote code{border:1px solid CanvasText}
   .bubble pre,.quote pre{border:1px solid CanvasText}
+  .pratinjau-format{border:1px solid CanvasText}
 }
+/* pratinjau format saat mengetik: melayang absolute di atas
+   composer-wrap jadi kolom ketik tidak bergeser, maksimal
+   dua baris, ukuran teks ikut skala teks chat */
+.pratinjau-format{position:absolute;left:8px;right:8px;bottom:calc(100% + 6px);
+  max-width:920px;margin:0 auto;z-index:6;display:flex;gap:9px;align-items:flex-start;
+  background:var(--surface);color:var(--ink);border:1.5px solid var(--line);
+  border-radius:16px;padding:8px 12px;box-shadow:var(--shadow);pointer-events:none;
+  font-size:calc(1rem * var(--skalaTeks,1));line-height:1.4}
+.pratinjau-label{flex:none;font-size:.72em;font-weight:750;color:var(--muted);
+  text-transform:uppercase;letter-spacing:.04em;padding-top:.28em}
+.pratinjau-isi{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;
+  -webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere;
+  white-space:pre-wrap}
+.pratinjau-isi pre{display:inline;margin:0;padding:0;background:none;white-space:pre-wrap}
 .pollbubble{min-width:min(74vw,340px);white-space:normal}
 .pollhead{font-size:.8rem;font-weight:700;opacity:.8}
 .pollq{font-weight:750;margin:2px 0 10px;overflow-wrap:anywhere}
@@ -1038,6 +1053,9 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
       <div class="sr" id="vnRantaiUmum" aria-live="polite"></div>
       <div class="balascepat-chips" id="balasCepatChips" role="group" aria-label="Balas cepat" hidden></div>
       <div class="sr" id="balasCepatUmum" aria-live="polite"></div>
+      <div class="pratinjau-format" id="pratinjauFormat" aria-hidden="true" hidden>
+        <span class="pratinjau-label">Pratinjau</span><span class="pratinjau-isi" id="pratinjauFormatIsi"></span>
+      </div>
       <form class="composer" id="composer">
         <button type="button" class="attachbtn" id="photoBtn" aria-label="Buka kamera depan" title="Kamera">
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-kamera"/></svg>
@@ -1155,9 +1173,9 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn ghost" id="copyMineBtn">Salin link saya</button>
     <button class="btn ghost" id="ukuranTeksBtn">Ukuran teks chat: Normal</button>
     <p class="note">Ukuran teks cuma mengubah tampilan di perangkat ini, tidak terkirim ke dia dan tidak ke server. Foto, stiker, dan tombol tidak ikut membesar.</p>
-    <button class="btn ghost" id="formatTeksBtn" aria-pressed="true">Tampilkan format teks: nyala</button>
+    <button class="btn ghost" id="formatTeksBtn" aria-pressed="true">Format teks &amp; pratinjau: nyala</button>
     <p class="note" id="formatTeksContoh"></p>
-    <p class="note">Tulis *tebal*, _miring_, ~coret~, atau ```kode``` di pesan. Format hanya mengubah tampilan di perangkat ini. Pesan terkirim tetap teks biasa dengan penanda format, jadi penerima mungkin melihat penandanya apa adanya. Penanda harus menempel kata dan tidak berpasangan tampil apa adanya; tautan tetap teks biasa, tidak berubah jadi tautan aktif. Kutipan, pesan berbintang, sematan, ekspor HTML, dan cetak mengikuti tampilan format ini, sedangkan pencarian dan ekspor .txt/.md menampilkan teks mentah dengan penandanya. Matikan sakelar ini buat melihat teks mentah persis seperti terkirim. Pilihan ini cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
+    <p class="note">Tulis *tebal*, _miring_, ~coret~, atau ```kode``` di pesan. Tampilkan teks tebal, miring, coret, dan monospace, beserta pratinjau saat mengetik di atas kolom ketik. Format dan pratinjau hanya mengubah tampilan di perangkat ini. Isi terkirim tetap teks mentah dengan penanda format; tampilan pasangan bisa berbeda bila sakelar formatnya mati atau versinya lama, jadi penerima mungkin melihat penandanya apa adanya. Penanda harus menempel kata dan tidak berpasangan tampil apa adanya; tautan tetap teks biasa, tidak berubah jadi tautan aktif. Pratinjau hanya dari teks yang sedang kamu ketik, tidak menyimpan salinan, tidak mengirim sinyal apa pun, dan hilang saat pesan terkirim atau PIN terkunci. Kutipan, pesan berbintang, sematan, ekspor HTML, dan cetak mengikuti tampilan format ini, sedangkan pencarian dan ekspor .txt/.md menampilkan teks mentah dengan penandanya. Matikan sakelar ini buat melihat teks mentah persis seperti terkirim dan menyembunyikan pratinjau. Pilihan ini cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <label id="temaLabel">Tema</label>
     <div id="temaList" role="radiogroup" aria-labelledby="temaLabel" style="display:grid;gap:8px">
       <button type="button" class="btn ghost" role="radio" aria-checked="false" data-tema="system"><span class="tema-nama">Ikut sistem</span> <span class="tema-status"></span><small>Mengikuti tema perangkat ini.</small></button>
@@ -2266,9 +2284,10 @@ function segarkanUkuranTeks() {
    berpasangan/kosong tampil apa adanya. Satu jalan O(n)
    dengan tumpukan (Ebisu): maksimum 500 pasangan format
    dirender, selebihnya literal, teks tidak dipotong.
-   Sakelar lokal "Tampilkan format teks" bawaan nyala,
+   Sakelar lokal "Format teks & pratinjau" bawaan nyala,
    nilai rusak jatuh ke nyala; mati berarti semua
-   permukaan format menampilkan teks mentah persis. */
+   permukaan format menampilkan teks mentah persis dan
+   pratinjau saat mengetik disembunyikan. */
 /* FORMAT-TEKS-MULAI */
 const FORMAT_TEKS_MAKS_PASANGAN = 500;
 const FORMAT_TEKS_CONTOH =
@@ -2355,35 +2374,117 @@ function parseFormatTeks(teksMentah) {
   lepasSemua();
   return akar.anak;
 }
-// Tambahkan isi pesan ke elemen sebagai simpul teks dan
-// elemen semantik saja; isi pesan tidak pernah jadi HTML.
+// Tambahkan simpul hasil parser ke elemen sebagai simpul
+// teks dan elemen semantik saja; isi pesan tidak pernah
+// jadi HTML, tautan tetap teks biasa.
+function tambahSimpulKe(el, simpul, dokumen) {
+  const dok = dokumen || document;
+  for (const n of simpul) {
+    if (n.jenis === "teks") {
+      el.appendChild(dok.createTextNode(n.teks));
+    } else if (n.jenis === "kode") {
+      const kode = dok.createElement("code");
+      kode.textContent = n.teks;
+      if (n.blok) {
+        const pre = dok.createElement("pre");
+        pre.appendChild(kode); el.appendChild(pre);
+      } else el.appendChild(kode);
+    } else {
+      const tag = n.jenis === "tebal" ? "strong"
+        : n.jenis === "miring" ? "em" : "s";
+      const e = dok.createElement(tag);
+      tambahSimpulKe(e, n.anak, dok); el.appendChild(e);
+    }
+  }
+  return el;
+}
 function tambahFormatKe(el, teksMentah, dokumen, aktif) {
   const dok = dokumen || document;
   if (aktif === false) {
     el.appendChild(dok.createTextNode(String(teksMentah ?? "")));
     return el;
   }
-  const bangun = (simpul, induk) => {
-    for (const n of simpul) {
-      if (n.jenis === "teks") {
-        induk.appendChild(dok.createTextNode(n.teks));
-      } else if (n.jenis === "kode") {
-        const kode = dok.createElement("code");
-        kode.textContent = n.teks;
-        if (n.blok) {
-          const pre = dok.createElement("pre");
-          pre.appendChild(kode); induk.appendChild(pre);
-        } else induk.appendChild(kode);
-      } else {
-        const tag = n.jenis === "tebal" ? "strong"
-          : n.jenis === "miring" ? "em" : "s";
-        const e = dok.createElement(tag);
-        bangun(n.anak, e); induk.appendChild(e);
+  return tambahSimpulKe(el, parseFormatTeks(teksMentah), dok);
+}
+// Pratinjau format saat mengetik (Hermes/Magni/Modi/
+// Lodurr/Syn/Var/Vili/Vidar 29 Des 19.01): parser yang
+// sama persis dengan gelembung, strip hanya bila sakelar
+// nyala, PIN tidak terkunci, dan parser menemukan minimal
+// satu rentang terformat berisi karakter bukan spasi.
+// Teks panjang diiris dari pohon hasil parse utuh (kolom
+// ketik maksimal 4000 karakter, parser O(n)) di sekitar
+// rentang format terakhir, jadi yang tampil tidak pernah
+// beda tafsir dari gelembung; elipsis menandai irisan.
+// Pratinjau lokal saja: tidak menyimpan salinan, tidak ke
+// server/pasangan, isi terkirim tetap teks mentah.
+const PRATINJAU_MAKS_TAMPIL = 480;
+function teksSimpulFormat(simpul) {
+  return simpul.map((n) => n.jenis === "teks" || n.jenis === "kode"
+    ? n.teks : teksSimpulFormat(n.anak)).join("");
+}
+function adaFormatTeks(simpul) {
+  return simpul.some((n) => n.jenis !== "teks" &&
+    /\S/.test(teksSimpulFormat([n])));
+}
+function rentangFormatTerakhir(simpul) {
+  let posisi = 0, hasil = null;
+  const jalan = (daftar) => {
+    for (const n of daftar) {
+      if (n.jenis === "teks" || n.jenis === "kode") posisi += n.teks.length;
+      else {
+        const mulai = posisi;
+        jalan(n.anak);
+        if (/\S/.test(teksSimpulFormat([n])))
+          hasil = { mulai, selesai: posisi };
       }
     }
   };
-  bangun(parseFormatTeks(teksMentah), el);
-  return el;
+  jalan(simpul);
+  return hasil;
+}
+function irisSimpulFormat(simpul, mulai, selesai) {
+  let posisi = 0;
+  const jalan = (daftar) => {
+    const keluar = [];
+    for (const n of daftar) {
+      if (n.jenis === "teks" || n.jenis === "kode") {
+        const a = posisi, b = posisi + n.teks.length;
+        posisi = b;
+        const s = Math.max(a, mulai), e = Math.min(b, selesai);
+        if (e > s) {
+          const potong = n.teks.slice(s - a, e - a);
+          keluar.push(n.jenis === "teks"
+            ? { jenis: "teks", teks: potong }
+            : { jenis: "kode", teks: potong,
+                blok: !!n.blok && potong.includes("\n") });
+        }
+      } else {
+        const anak = jalan(n.anak);
+        if (anak.length) keluar.push({ jenis: n.jenis, anak });
+      }
+    }
+    return keluar;
+  };
+  return jalan(simpul);
+}
+function rencanaPratinjauFormat(teksMentah, aktif, terkunci) {
+  if (aktif === false || terkunci) return null;
+  const simpul = parseFormatTeks(teksMentah);
+  if (!adaFormatTeks(simpul)) return null;
+  const datar = teksSimpulFormat(simpul), total = datar.length;
+  let mulai = 0, selesai = total;
+  if (total > PRATINJAU_MAKS_TAMPIL) {
+    const rentang = rentangFormatTerakhir(simpul);
+    selesai = Math.min(total, (rentang ? rentang.selesai : total) + 80);
+    mulai = Math.max(0, selesai - PRATINJAU_MAKS_TAMPIL);
+    // jangan belah pasangan surrogate emoji di tepi irisan
+    const rendah = (c) => c >= 0xdc00 && c <= 0xdfff;
+    const tinggi = (c) => c >= 0xd800 && c <= 0xdbff;
+    if (mulai > 0 && rendah(datar.charCodeAt(mulai))) mulai--;
+    if (selesai < total && tinggi(datar.charCodeAt(selesai - 1))) selesai++;
+  }
+  return { simpul: irisSimpulFormat(simpul, mulai, selesai),
+    terpotongAwal: mulai > 0, terpotongAkhir: selesai < total };
 }
 // Versi berkas HTML: teks selalu lewat escape pemanggil,
 // satu-satunya markup dari format adalah strong/em/s/
@@ -2410,7 +2511,7 @@ let formatTeksAktif = (() => {
 function segarkanFormatTeks() {
   const b = document.getElementById("formatTeksBtn");
   if (b) {
-    b.textContent = "Tampilkan format teks: " +
+    b.textContent = "Format teks & pratinjau: " +
       (formatTeksAktif ? "nyala" : "mati");
     b.setAttribute("aria-pressed", String(formatTeksAktif));
   }
@@ -2420,6 +2521,79 @@ function segarkanFormatTeks() {
     tambahFormatKe(contoh, FORMAT_TEKS_CONTOH, document, formatTeksAktif);
   }
 }
+/* strip pratinjau format di atas kolom ketik: debounce
+   sekitar 100 ms (Lodurr), keadaan dibekukan selama
+   komposisi IME dan dinilai ulang sesudahnya (Hermes),
+   hilang tertunda sekitar 200 ms sesudah format tidak
+   valid lagi biar tidak berkedip, tapi sakelar mati dan
+   PIN terkunci menyembunyikan+mengosongkan saat itu juga
+   (Modi). Hanya membaca kolom ketik sendiri; kutipan
+   balas tidak ikut, sekali-lihat boleh tampil buat
+   pengirimnya sendiri dan hilang saat terkirim karena
+   kolom dikosongkan. Tidak ada kiriman ke server/
+   pasangan dari sini, tanpa AI. */
+let pratinjauTimer = null, pratinjauSembunyiTimer = null;
+let pratinjauKomposisi = false, pratinjauTerakhir = null;
+function pratinjauTerkunciPin() {
+  try { return !!pinTerkunci; }
+  catch { return document.body.classList.contains("terkunci"); }
+}
+function sembunyikanPratinjauFormat() {
+  clearTimeout(pratinjauTimer); pratinjauTimer = null;
+  clearTimeout(pratinjauSembunyiTimer); pratinjauSembunyiTimer = null;
+  pratinjauTerakhir = null;
+  const strip = document.getElementById("pratinjauFormat");
+  if (strip) strip.hidden = true;
+  const isi = document.getElementById("pratinjauFormatIsi");
+  if (isi) isi.replaceChildren();
+}
+function segarkanPratinjauFormat(paksaSembunyi) {
+  clearTimeout(pratinjauTimer); pratinjauTimer = null;
+  const strip = document.getElementById("pratinjauFormat");
+  const isi = document.getElementById("pratinjauFormatIsi");
+  const kolom = document.getElementById("input");
+  if (!strip || !isi || !kolom) return;
+  const terkunci = pratinjauTerkunciPin();
+  const rencana = rencanaPratinjauFormat(kolom.value,
+    formatTeksAktif, terkunci);
+  if (!rencana) {
+    if (!formatTeksAktif || terkunci || strip.hidden || paksaSembunyi) {
+      sembunyikanPratinjauFormat();
+    } else if (!pratinjauSembunyiTimer) {
+      pratinjauSembunyiTimer = setTimeout(() => {
+        pratinjauSembunyiTimer = null;
+        segarkanPratinjauFormat(true);
+      }, 200);
+    }
+    return;
+  }
+  clearTimeout(pratinjauSembunyiTimer); pratinjauSembunyiTimer = null;
+  if (!strip.hidden && kolom.value === pratinjauTerakhir) return;
+  pratinjauTerakhir = kolom.value;
+  isi.replaceChildren();
+  if (rencana.terpotongAwal)
+    isi.appendChild(document.createTextNode("…"));
+  tambahSimpulKe(isi, rencana.simpul, document);
+  if (rencana.terpotongAkhir)
+    isi.appendChild(document.createTextNode("…"));
+  strip.hidden = false;
+}
+function jadwalPratinjauFormat() {
+  if (pratinjauKomposisi) return;
+  clearTimeout(pratinjauTimer);
+  pratinjauTimer = setTimeout(() => {
+    pratinjauTimer = null;
+    segarkanPratinjauFormat();
+  }, 100);
+}
+document.getElementById("input")?.addEventListener("compositionstart", () => {
+  pratinjauKomposisi = true;
+  clearTimeout(pratinjauTimer); pratinjauTimer = null;
+});
+document.getElementById("input")?.addEventListener("compositionend", () => {
+  pratinjauKomposisi = false;
+  jadwalPratinjauFormat();
+});
 segarkanFormatTeks();
 document.getElementById("formatTeksBtn")?.addEventListener("click", () => {
   formatTeksAktif = !formatTeksAktif;
@@ -2427,6 +2601,7 @@ document.getElementById("formatTeksBtn")?.addEventListener("click", () => {
     localStorage.setItem("duan:formatTeks", formatTeksAktif ? "1" : "0");
   } catch {}
   segarkanFormatTeks();
+  segarkanPratinjauFormat();
   if (typeof render === "function") render();
   if (typeof renderPinned === "function") renderPinned();
   if (typeof renderStarred === "function" &&
@@ -2436,6 +2611,7 @@ window.addEventListener("storage", (e) => {
   if (e.key !== "duan:formatTeks") return;
   formatTeksAktif = formatTeksNilai(e.newValue);
   segarkanFormatTeks();
+  segarkanPratinjauFormat();
   if (typeof render === "function") render();
   if (typeof renderPinned === "function") renderPinned();
 });
@@ -9336,6 +9512,11 @@ function autogrow() {
   sendBtn.disabled = !hasText;
   sendBtn.hidden = !hasText;
   $("micBtn").hidden = hasText;
+  // pratinjau format mengikuti kolom ketik di semua jalur
+  // (ketik, tempel, balas cepat, batal jadwal, edit, kirim):
+  // kolom kosong berarti strip hilang saat itu juga
+  if (input.value) jadwalPratinjauFormat();
+  else sembunyikanPratinjauFormat();
 }
 
 /* ---------- draf pesan, lokal di perangkat ini saja ---------- */
@@ -9400,6 +9581,9 @@ function restoreDraft() {
     draftRestored = true;
     draftNote("Draf tersimpan dari kunjungan sebelumnya, periksa sebelum kirim.");
     autogrow();
+    // draf dipulihkan langsung tampil pratinjaunya, tanpa
+    // menunggu ketikan pertama (Vili)
+    segarkanPratinjauFormat();
   } catch {}
 }
 document.addEventListener("visibilitychange", () => { if (document.hidden) saveDraft(); });
@@ -11290,14 +11474,14 @@ function startEdit(m) {
   $("editText").textContent = "Mengedit pesan: " + m.text.slice(0, 80);
   $("editBar").classList.add("show");
   input.value = m.text;
-  autogrow(); input.focus();
+  autogrow(); segarkanPratinjauFormat(); input.focus();
 }
 function endEdit() {
   editingMsg = null;
   $("editBar").classList.remove("show");
   input.value = draftSebelumEdit;
   draftSebelumEdit = "";
-  autogrow();
+  autogrow(); segarkanPratinjauFormat();
 }
 function cancelEdit() {
   if (!editingMsg) return;
@@ -14488,6 +14672,10 @@ function pinKunci() {
   // ada nama berkas/durasi tampil di bawah layar kunci.
   try { if (typeof renderAntreUnggah === "function") renderAntreUnggah(); } catch {}
   try { $("pushStatus").textContent = ""; } catch {}
+  // Pratinjau format ditahan total saat PIN terkunci:
+  // strip disembunyikan dan isinya dikosongkan, tidak ada
+  // salinan draf tampil di bawah layar kunci (Modi).
+  try { sembunyikanPratinjauFormat(); } catch {}
   if (typeof sinkronPinSw === "function") sinkronPinSw();
   document.body.classList.add("terkunci");
   pinTampil("terkunci", "Masukkan PIN buat membuka chat di perangkat ini.", "Buka", false);
@@ -14504,6 +14692,8 @@ function pinBukaLayar() {
   if (tadinyaTerkunci && typeof jadwalSesudahBukaKunci === "function")
     jadwalSesudahBukaKunci();
   if (typeof renderPengingatCadangan === "function") renderPengingatCadangan();
+  // pratinjau draf tampil lagi sesudah kunci dibuka
+  try { segarkanPratinjauFormat(); } catch {}
   if (typeof renderBalasCepat === "function") renderBalasCepat();
   if (typeof renderAntreUnggah === "function") renderAntreUnggah();
   if (typeof sinkronPinSw === "function") sinkronPinSw();

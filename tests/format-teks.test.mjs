@@ -17,9 +17,10 @@ function potong(mulai, selesai) {
 }
 const kode = potong("/* FORMAT-TEKS-MULAI */", "/* FORMAT-TEKS-SELESAI */");
 const api = new Function(kode + `
-  return { parseFormatTeks, tambahFormatKe, formatKeHtml,
-    formatTeksNilai, FORMAT_TEKS_MAKS_PASANGAN,
-    FORMAT_TEKS_CONTOH };`)();
+  return { parseFormatTeks, tambahFormatKe, tambahSimpulKe,
+    formatKeHtml, formatTeksNilai, FORMAT_TEKS_MAKS_PASANGAN,
+    FORMAT_TEKS_CONTOH, adaFormatTeks, rencanaPratinjauFormat,
+    teksSimpulFormat, PRATINJAU_MAKS_TAMPIL };`)();
 
 // Representasi pohon buat assert ringkas.
 function gambar(simpul) {
@@ -170,15 +171,79 @@ test("banyak penanda tak berpasangan tidak menggantung atau menelan", () => {
   assert.equal(hasil("*a ".repeat(100)), "*a ".repeat(100));
 });
 
+test("pratinjau: hanya sakelar nyala, tidak terkunci, ada rentang terformat", () => {
+  const rencana = api.rencanaPratinjauFormat;
+  assert.ok(rencana("halo *tebal*", true, false));
+  assert.ok(rencana("*_tebal miring_* dan ```kode```", true, false));
+  assert.ok(rencana("```*bukan tebal*```", true, false),
+    "monospace sendiri adalah format, isinya harfiah");
+  // sakelar mati dan PIN terkunci menahan total
+  assert.equal(rencana("halo *tebal*", false, false), null);
+  assert.equal(rencana("halo *tebal*", true, true), null);
+  // belum tertutup, kosong, hanya spasi, pasangan kosong,
+  // rumus, URL, dan tautan markdown tidak memicu strip
+  for (const teks of [
+    "", "   ", "halo biasa", "*tebal", "tebal*", "**", "* *",
+    "2*3*4", "nama_file_saya",
+    "https://contoh.invalid/jalur_satu/dua_tiga",
+    "[klik](https://contoh.invalid)", "```   ```",
+    "*a\nb*", "<script>alert(1)</script>",
+  ]) assert.equal(rencana(teks, true, false), null,
+    "tidak boleh pratinjau: " + JSON.stringify(teks));
+  assert.equal(api.adaFormatTeks(api.parseFormatTeks("*x*")), true);
+  assert.equal(api.adaFormatTeks(api.parseFormatTeks("x")), false);
+});
+
+test("pratinjau: render simpul semantik saja, tautan tetap teks", () => {
+  const teks = '<img src=x onerror="alert(1)"> *tebal _miring_* ' +
+    "[klik](https://contoh.invalid) javascript:alert(2)";
+  const rencana = api.rencanaPratinjauFormat(teks, true, false);
+  const el = new El("span");
+  api.tambahSimpulKe(el, rencana.simpul, dokumenPalsu());
+  assert.deepEqual([...new Set(el.semuaTag())].sort(),
+    ["EM", "SPAN", "STRONG"], "tidak ada IMG/A/SCRIPT hidup");
+  assert.ok(el.textContent.includes("[klik](https://contoh.invalid)"));
+  assert.ok(el.textContent.includes("javascript:alert(2)"));
+  assert.equal(rencana.terpotongAwal, false);
+  assert.equal(rencana.terpotongAkhir, false);
+});
+
+test("pratinjau: teks panjang diiris sekitar format terakhir, emoji utuh", () => {
+  const akhir = api.rencanaPratinjauFormat(
+    "kata ".repeat(200) + "*tebal di akhir*", true, false);
+  assert.equal(akhir.terpotongAwal, true);
+  assert.equal(akhir.terpotongAkhir, false);
+  const tampilAkhir = api.teksSimpulFormat(akhir.simpul);
+  assert.ok(tampilAkhir.length <= api.PRATINJAU_MAKS_TAMPIL);
+  assert.ok(tampilAkhir.endsWith("tebal di akhir"));
+  const awal = api.rencanaPratinjauFormat(
+    "*tebal di awal* " + "kata ".repeat(200), true, false);
+  assert.equal(awal.terpotongAwal, false);
+  assert.equal(awal.terpotongAkhir, true);
+  assert.ok(api.teksSimpulFormat(awal.simpul).startsWith("tebal di awal"));
+  // tempel sangat panjang tetap terbatas dan tidak membelah emoji
+  const panjang = api.rencanaPratinjauFormat(
+    "🔥".repeat(1500) + " *panas*", true, false);
+  const tampil = api.teksSimpulFormat(panjang.simpul);
+  assert.ok(tampil.length <= api.PRATINJAU_MAKS_TAMPIL + 1);
+  assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(tampil),
+    "tidak ada surrogate tinggi yatim");
+  assert.ok(!/(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(tampil),
+    "tidak ada surrogate rendah yatim");
+});
+
 test("permukaan: pengaturan, keterangan persis, CSS, kutipan sekali-lihat", () => {
   assert.ok(html.includes('id="formatTeksBtn"'));
-  assert.ok(html.includes("Tampilkan format teks: nyala"));
+  assert.ok(html.includes("Format teks &amp; pratinjau: nyala"));
   assert.ok(html.includes('id="formatTeksContoh"'));
   assert.ok(html.includes(
-    "Format hanya mengubah tampilan di perangkat ini. " +
-    "Pesan terkirim tetap teks biasa dengan penanda format, " +
-    "jadi penerima mungkin melihat penandanya apa adanya."),
-    "keterangan Ve persis");
+    "Tampilkan teks tebal, miring, coret, dan monospace, " +
+    "beserta pratinjau saat mengetik di atas kolom ketik."),
+    "keterangan Var persis");
+  assert.ok(html.includes(
+    "Isi terkirim tetap teks mentah dengan penanda format; " +
+    "tampilan pasangan bisa berbeda bila sakelar formatnya mati"),
+    "isi terkirim mentah disebut jujur");
   assert.ok(html.includes("overflow-wrap:anywhere"));
   assert.ok(html.includes("overflow-x:auto"));
   assert.ok(html.includes("forced-colors:active"));
@@ -200,4 +265,44 @@ test("permukaan: pengaturan, keterangan persis, CSS, kutipan sekali-lihat", () =
     "hasil pencarian mentah apa adanya");
   // isi terkirim tetap teks mentah: tidak ada bidang format di muatan
   assert.ok(!html.includes("formatTeks: m.text"));
+});
+
+test("permukaan pratinjau: strip, aria, debounce, IME, PIN, draf", () => {
+  const strip = html.match(/<div class="pratinjau-format"[^>]*>/);
+  assert.ok(strip, "strip pratinjau ada");
+  assert.ok(strip[0].includes('id="pratinjauFormat"'));
+  assert.ok(strip[0].includes('aria-hidden="true"'));
+  assert.ok(strip[0].includes("hidden"));
+  assert.ok(!strip[0].includes("aria-live"), "tanpa aria-live");
+  assert.ok(!strip[0].includes("tabindex"), "tidak bisa difokus");
+  assert.ok(html.includes('<span class="pratinjau-label">Pratinjau</span>'));
+  // melayang di atas kolom ketik, maks dua baris, ikut skala teks
+  assert.ok(/\.pratinjau-format\{position:absolute;[^}]*bottom:calc\(100% \+ 6px\)/
+    .test(html), "absolute di atas composer, kolom tidak bergeser");
+  assert.ok(html.includes("-webkit-line-clamp:2"));
+  assert.ok(/\.pratinjau-format\{[^}]*font-size:calc\(1rem \* var\(--skalaTeks,1\)\)/
+    .test(html), "ikut skala teks chat");
+  assert.ok(html.includes("pointer-events:none"));
+  // debounce 100 ms, sembunyi tertunda 200 ms, komposisi IME dibekukan
+  assert.ok(html.includes("function jadwalPratinjauFormat()"));
+  assert.ok(/jadwalPratinjauFormat\(\) \{[\s\S]{0,300}?\}, 100\);/.test(html));
+  assert.ok(html.includes("segarkanPratinjauFormat(true);\n      }, 200);"));
+  assert.ok(html.includes('addEventListener("compositionstart"'));
+  assert.ok(html.includes('addEventListener("compositionend"'));
+  // semua jalur kolom ketik lewat autogrow; kosong langsung hilang
+  assert.ok(html.includes(
+    "if (input.value) jadwalPratinjauFormat();\n" +
+    "  else sembunyikanPratinjauFormat();"));
+  // draf dipulihkan dan edit langsung tampil, PIN mengosongkan
+  assert.ok(html.includes(
+    "autogrow();\n    // draf dipulihkan langsung tampil pratinjaunya"));
+  assert.ok(html.includes("autogrow(); segarkanPratinjauFormat(); input.focus();"));
+  assert.ok(html.includes("try { sembunyikanPratinjauFormat(); } catch {}"));
+  assert.ok(html.includes("try { segarkanPratinjauFormat(); } catch {}"));
+  // sakelar dan tab lain menyegarkan strip saat itu juga
+  assert.equal(html.split("segarkanFormatTeks();\n  segarkanPratinjauFormat();")
+    .length - 1, 2);
+  // render strip hanya simpul hasil parser, bukan innerHTML isi
+  assert.ok(html.includes("tambahSimpulKe(isi, rencana.simpul, document)"));
+  assert.ok(!html.includes("pratinjauFormatIsi\").innerHTML"));
 });
