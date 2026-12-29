@@ -1096,7 +1096,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <label for="namaPanggilanInput">Nama panggilan lokal</label>
     <input id="namaPanggilanInput" maxlength="32" autocomplete="off" placeholder="Tulis nama panggilan">
     <p class="note">Nama asli: <b id="namaAsliPasangan">-</b></p>
-    <p class="note">Hanya tersimpan di perangkat ini. Pasanganmu tidak melihat nama ini, nama aslinya tidak berubah, dan nama panggilan ini tidak tersinkron ke perangkat lain. Notifikasi push saat halaman tertutup tetap memakai nama asli, karena server tidak tahu nama panggilan ini. Ekspor chat dan cadangan terenkripsi dari perangkat ini memakai nama yang tampil di sini. Mengosongkan kolom lalu menyimpan mengembalikan nama asli, dan nama panggilan ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
+    <p class="note">Hanya tersimpan di perangkat ini. Pasanganmu tidak melihat nama ini, nama aslinya tidak berubah, dan nama panggilan ini tidak tersinkron ke perangkat lain. Notifikasi push saat halaman tertutup selalu generik tanpa nama siapa pun, jadi nama panggilan maupun nama asli tidak tampil di sana. Ekspor chat dan cadangan terenkripsi dari perangkat ini memakai nama yang tampil di sini. Mengosongkan kolom lalu menyimpan mengembalikan nama asli, dan nama panggilan ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <button class="btn" id="simpanPanggilanBtn">Simpan nama panggilan</button>
     <button class="btn ghost" id="hapusPanggilanBtn">Kembalikan nama asli</button>
     <button class="btn" id="copyInviteBtn">Salin link buat dia</button>
@@ -1209,7 +1209,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <p class="note" id="jamTenangStatus" aria-live="polite"></p>
     <p class="note">Pengaturan ini hanya berlaku di perangkat ini. Selama jam tenang, notifikasi Duan dibisukan. Pesan tetap masuk dan tersimpan; pasanganmu tidak diberi tahu dan tanda dibaca tidak berubah. Panggilan tetap berdering, dan pengingat yang kamu buat sendiri tetap tampil. Jam mengikuti jam lokal perangkat ini dan rentangnya boleh melewati tengah malam. Kalau ruangan ini juga dibisukan sekali, keduanya berjalan sendiri-sendiri dan yang paling diam yang menang: mematikan satu tidak menyalakan yang lain. Nada yang ditekan tidak bunyi susulan sesudah jam tenang selesai. Pengaturan ini tidak dikirim ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus. Kalau aplikasi tertutup total, notifikasi push pesan tetap tampil diam tanpa getar sebisa browser selama jam tenang, sedangkan panggilan tetap berdering. Mode jangan ganggu perangkat juga tetap menang. Tanpa AI.</p>
     <button class="btn ghost" id="sembunyiNotifBtn" aria-pressed="false">Sembunyikan isi notifikasi: mati</button>
-    <p class="note">Kalau nyala, notifikasi pesan di perangkat ini cuma menampilkan judul "Duan" dan isi "Ada pesan baru buatmu": tanpa nama pengirim, tanpa jenis pesan, dan tanpa isinya, buat semua pesan (teks, foto, kontak, lokasi, jajak pendapat, sekali lihat/dengar, dan diteruskan), termasuk notifikasi push saat halaman tertutup. Yang disembunyikan tampilan notifikasinya di perangkat ini; bunyi, getar, bisu ruangan, dan jam tenang tidak berubah. Panggilan masuk tetap jelas siapa yang menelepon, dan pengingat yang kamu buat sendiri tetap menampilkan isinya. Pilihan ini cuma di perangkat ini, tanpa AI, tidak dikirim ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus. Tab lain di perangkat ini menyusul sendiri. Bawaannya mati, dan nilai tersimpan yang rusak dianggap mati.</p>
+    <p class="note">Notifikasi push saat halaman tertutup selalu generik: server hanya mengirim penanda ada pesan, panggilan, atau tes, tanpa nama pengirim/penelepon, tanpa isi, dan tanpa jenis pesan, jadi yang tampil cuma "Duan — Ada pesan baru buatmu" atau "Panggilan masuk Duan" apa pun keadaan sakelar ini. Sakelar ini mengatur notifikasi pesan saat halaman Duan sedang berjalan: kalau nyala, notifikasi itu juga cuma menampilkan judul "Duan" dan isi "Ada pesan baru buatmu" buat semua pesan (teks, foto, kontak, lokasi, jajak pendapat, sekali lihat/dengar, dan diteruskan). Yang disembunyikan tampilan notifikasinya di perangkat ini; bunyi, getar, bisu ruangan, dan jam tenang tidak berubah. Panggilan masuk di dalam aplikasi tetap jelas siapa yang menelepon, dan pengingat yang kamu buat sendiri tetap menampilkan isinya. Pilihan ini cuma di perangkat ini, tanpa AI, tidak dikirim ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus. Tab lain di perangkat ini menyusul sendiri. Bawaannya mati, dan nilai tersimpan yang rusak dianggap mati.</p>
     <label id="polaGetarLabel">Pola getar notifikasi pesan</label>
     <div id="polaGetarList" role="radiogroup" aria-labelledby="polaGetarLabel" style="display:grid;gap:8px">
       <button type="button" class="btn ghost" role="radio" aria-checked="false" data-pola-getar="mati"><span>Mati</span> <span class="pola-getar-status"></span><small>Duan tidak meminta getar untuk notifikasi pesan.</small></button>
@@ -2155,12 +2155,15 @@ function segarkanUkuranTeks() {
 let sembunyiDibaca = (() => { try { return localStorage.getItem("duan:sembunyiDibaca") === "1"; } catch { return false; } })();
 let sembunyiOnline = (() => { try { return localStorage.getItem("duan:sembunyiOnline") === "1"; } catch { return false; } })();
 /* sembunyikan isi notifikasi (Odin+Saga 28 Des 17.01): pilihan
-   per perangkat, bawaan mati, tanpa AI. Nyala = notifikasi pesan
-   halaman dan push sama-sama generik persis (judul "Duan", isi
-   "Ada pesan baru buatmu"), tanpa nama/jenis/isi buat semua jenis
-   pesan. Bunyi/getar/bisu/jam tenang tidak disentuh; panggilan
-   tetap jelas dan pengingat sendiri tetap tampil isinya, dua
-   jalur itu tidak lewat keputusan ini. Tersimpan terpisah dari
+   per perangkat, bawaan mati, tanpa AI. Push saat halaman
+   tertutup selalu generik penuh sejak 29 Des 07.01 (payload
+   server hanya {type,v}, tanpa nama/isi/jenis; service worker
+   menggenerikkan payload lama juga), apa pun sakelar ini.
+   Sakelar ini kini mengatur notifikasi pesan halaman saja:
+   nyala = generik persis (judul "Duan", isi "Ada pesan baru
+   buatmu") buat semua jenis pesan. Bunyi/getar/bisu/jam tenang
+   tidak disentuh; panggilan di dalam aplikasi tetap jelas dan
+   pengingat sendiri tetap tampil isinya. Tersimpan terpisah dari
    riwayat, tidak ke server/pasangan/ekspor/cadangan, tidak ikut
    terhapus bareng riwayat. Nilai rusak/hilang = mati di halaman
    dan service worker sekaligus: nilai hilang tidak bisa dibedakan
@@ -6917,7 +6920,7 @@ async function sendSignal(obj) {
   const hint = ["call-offer","call-end","call-reject"].includes(obj.kind) ? obj.kind : undefined;
   try {
     const data = await seal({ ...obj, from: clientId, role: myRole, name: myName, ts: Date.now() });
-    if (wsOpen) ws.send(JSON.stringify({ type:"signal", from: clientId, role: myRole, fromName: myName, hint, data }));
+    if (wsOpen) ws.send(JSON.stringify({ type:"signal", from: clientId, role: myRole, hint, data }));
     if (obj.kind && (obj.kind.startsWith("call-") || obj.kind === "presence" || obj.kind === "ringtone" || obj.kind === "read" || obj.kind === "edit" || obj.kind === "delete" || obj.kind === "react" || obj.kind === "poll-vote")) {
       const paket = JSON.stringify({ id: Math.random().toString(36).slice(2), ts: Date.now(), data });
       // Nilai balik: true hanya kalau blob terenkripsi terkonfirmasi
@@ -6977,8 +6980,7 @@ async function flushQueue() {
     if (m.from === clientId && (m.status === "antre" || m.status === "mengirim")) {
       m.status = "mengirim";
       const data = await seal({ kind:"chat", id:m.id, from:clientId, role:myRole, name:myName, text:m.text, ts:m.ts, imgId:m.imgId, w:m.w, h:m.h, sticker:m.sticker, imgType:m.imgType, stickerPhoto:m.stickerPhoto, voice:m.voice, dur:m.dur, quote:m.quote, fileName:m.fileName ? sanitasiNamaBerkas(m.fileName) : m.fileName, fileSize:m.fileSize, sementara:m.sementara, sekaliLihat:m.sekaliLihat || undefined, sekaliDengar:m.sekaliDengar || undefined, sekaliBaca:m.sekaliBaca || undefined, forwarded:m.forwarded || undefined, poll:pollSah(m.poll) || undefined, lokasi:lokasiSah(m.lokasi) || undefined, kontak:kontakSah(m.kontak) || undefined });
-      if (wsOpen) ws.send(JSON.stringify({ type:"msg", id:m.id, ts:m.ts, from: clientId, role: myRole, fromName: myName,
-        hint: m.voice ? "vn" : m.sticker ? "stiker" : m.imgId ? "foto" : "teks", data }));
+      if (wsOpen) ws.send(JSON.stringify({ type:"msg", id:m.id, ts:m.ts, from: clientId, role: myRole, data }));
       const paketChat = JSON.stringify({ id: m.id, ts: m.ts, data });
       fetch("/api/room/" + roomId + "/cadangan", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -8604,8 +8606,8 @@ $("sembunyiNotifBtn").addEventListener("click", () => {
   sinkronSembunyiNotifSw();
   segarkanSembunyiNotif();
   toast(sembunyiIsiNotifikasi
-    ? "isi notifikasi pesan disembunyikan di perangkat ini, panggilan dan pengingatmu tetap jelas"
-    : "isi notifikasi pesan ditampilkan lagi di perangkat ini");
+    ? "isi notifikasi pesan disembunyikan di perangkat ini; push tetap selalu generik tanpa nama/isi/jenis"
+    : "isi notifikasi pesan saat aplikasi berjalan ditampilkan lagi; push tetap selalu generik tanpa nama/isi/jenis");
 });
 $("sembunyiDibacaBtn").addEventListener("click", () => {
   sembunyiDibaca = !sembunyiDibaca;

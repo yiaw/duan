@@ -56,8 +56,8 @@ async function sendPush(sub, payloadObj, env) {
     headers: {
       "Content-Type": "application/octet-stream",
       "Content-Encoding": "aes128gcm",
-      "TTL": payloadObj.call ? "45" : "86400",
-      "Urgency": payloadObj.call ? "high" : "normal",
+      "TTL": payloadObj.type === "call" ? "45" : "86400",
+      "Urgency": payloadObj.type === "call" ? "high" : "normal",
       "Authorization": "vapid t=" + jwt + ", k=" + vapidPublic(env),
     },
     body,
@@ -575,10 +575,10 @@ export class ChatRoom {
         if ((peer.deserializeAttachment() || {}).authed)
           try { peer.send(JSON.stringify({ type: "msg", id: body.id, ts, data: body.data })); } catch {}
       }
-      this.ctx.waitUntil(this.notifyOthers(body.from, {
-        title: (typeof body.fromName === "string" && body.fromName.slice(0, 40)) || "Duan",
-        body: "mengirim chat baru buatmu",
-      }, body.role));
+      // Payload push generik penuh: hanya penanda jenis
+      // peristiwa, tanpa nama pengirim/isi/jenis pesan/ruangan.
+      this.ctx.waitUntil(this.notifyOthers(body.from,
+        { type: "message", v: 1 }, body.role));
       return Response.json({ ok: true });
     }
     if (request && request.method === "POST" && pathname.endsWith("/push-test")) {
@@ -588,10 +588,7 @@ export class ChatRoom {
       const rows = this.sql.exec("SELECT client_id, sub, role FROM push_subs").toArray()
         .filter((row) => !role || row.role === role);
       const hasil = await Promise.allSettled(rows.map((row) =>
-        this.kirimPushBaris(row, {
-          title: "Duan",
-          body: "Ini contoh notifikasi. Chat dan panggilan dari dia bakal muncul kayak gini.",
-        })));
+        this.kirimPushBaris(row, { type: "test", v: 1 })));
       const terkirim = hasil.filter((h) => h.status === "fulfilled" &&
         h.value >= 200 && h.value < 300).length;
       return Response.json({ ok: true, terkirim, total: rows.length });
@@ -744,12 +741,8 @@ export class ChatRoom {
     if (msg.type === "signal") {
       if (msg.hint === "call-offer") {
         this.sql.exec("INSERT OR REPLACE INTO pending_call (id, ts, data) VALUES (1, ?, ?)", Date.now(), msg.data);
-        this.ctx.waitUntil(this.notifyOthers(msg.from, {
-          title: "📞 Panggilan masuk",
-          body: ((typeof msg.fromName === "string" && msg.fromName.slice(0, 40)) || "Dia") +
-                " meneleponmu. Ketuk buat menjawab.",
-          call: true,
-        }, msg.role));
+        this.ctx.waitUntil(this.notifyOthers(msg.from,
+          { type: "call", v: 1 }, msg.role));
       } else if (msg.hint === "call-end" || msg.hint === "call-reject") {
         this.sql.exec("DELETE FROM pending_call WHERE id = 1");
       }
@@ -786,12 +779,8 @@ export class ChatRoom {
     );
 
     try { ws.send(JSON.stringify({ type: "ack", id: msg.id })); } catch {}
-    const kindText = { foto: "mengirim foto buatmu", vn: "mengirim voice note buatmu",
-                       stiker: "mengirim stiker buatmu", teks: "mengirim chat baru buatmu" }[msg.hint] || "mengirim chat baru buatmu";
-    this.ctx.waitUntil(this.notifyOthers(msg.from, {
-      title: (typeof msg.fromName === "string" && msg.fromName.slice(0, 40)) || "Duan",
-      body: kindText + " buatmu",
-    }, msg.role));
+    this.ctx.waitUntil(this.notifyOthers(msg.from,
+      { type: "message", v: 1 }, msg.role));
     for (const peer of this.ctx.getWebSockets()) {
       if (peer !== ws && (peer.deserializeAttachment() || {}).authed) {
         try {

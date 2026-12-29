@@ -25,20 +25,30 @@ function jamTenangAktifSw(cfg, now) {
 }
 /* jam-tenang-sw-selesai */
 /* sembunyi-notif-sw-mulai */
-// Salinan keputusan sembunyikan isi notifikasi halaman: boolean
-// eksplisit di IndexedDB duan-sw kunci "sembunyiIsiNotifikasi".
-// Hanya true yang menyembunyikan; hilang/rusak = mati, sama
-// seperti halaman, karena hilang tidak bisa dibedakan dari
-// belum pernah menyalakan (bawaannya mati). Panggilan tidak
-// pernah digenerikkan. PIN terkunci, bisu ruangan, dan
-// preferensi yang gagal dibaca juga menggenerikkan pesan:
-// yang aman senyap generik, bukan berbunyi membocorkan isi.
+// Payload push generik penuh (Odin+Saga 29 Des 07.01): server
+// hanya mengirim penanda {type:"message"|"call"|"test",v:1},
+// tanpa nama pengirim/penelepon, isi, jenis pesan, atau
+// ruangan. Service worker tidak percaya medan tampilan payload
+// sama sekali: payload lama yang masih membawa title/body/nama
+// digenerikkan di sini juga, jadi teks notifikasi selalu tetap
+// dari kode lokal. Panggilan lama dikenali hanya dari
+// call===true persis (boolean); nilai truthy lain bukan
+// panggilan. Bisu ruangan, PIN, sembunyi isi, jam tenang, dan
+// blokir pasangan tetap mengatur bunyi/getar/aksi seperti
+// sebelumnya; teksnya kini generik dalam semua keadaan.
+function jenisPushSw(data) {
+  if (data && (data.type === "call" || data.call === true)) return "call";
+  if (data && data.type === "test") return "test";
+  return "message";
+}
 function teksPushSw(data, sembunyi, blokir, pin, bisu, gagalBaca) {
   if (blokir === true) return { title: "Duan", body: "Ada pesan baru buatmu" };
-  if (data && data.call) return { title: data.title, body: data.body };
-  if (sembunyi === true || pin === true || bisu === true || gagalBaca === true)
-    return { title: "Duan", body: "Ada pesan baru buatmu" };
-  return { title: data.title, body: data.body };
+  const jenis = jenisPushSw(data);
+  if (jenis === "call")
+    return { title: "Panggilan masuk Duan",
+             body: "Buka Duan untuk melihat penelepon." };
+  if (jenis === "test") return { title: "Duan", body: "Tes notifikasi Duan" };
+  return { title: "Duan", body: "Ada pesan baru buatmu" };
 }
 function bisuPushAktifSw(bisu, now) {
   if (!bisu || typeof bisu !== "object") return false;
@@ -51,13 +61,15 @@ function bisuPushAktifSw(bisu, now) {
 // wajib menampilkan notifikasi) tetapi diam tanpa getar; panggilan
 // tetap berdering penuh.
 self.addEventListener("push", (event) => {
-  let data = { title: "Duan", body: "Ada pesan baru buatmu" };
-  try { data = { ...data, ...event.data.json() }; } catch {}
+  let data = {};
+  try { data = event.data.json() || {}; } catch {}
+  const jenis = jenisPushSw(data);
+  const panggilan = jenis === "call";
   event.waitUntil((async () => {
     let tenang = false, sembunyi = false, blokir = false;
     let pin = false, bisu = false, gagalBaca = false;
     try { blokir = await bacaKvSw("blokirPasangan"); } catch { gagalBaca = true; }
-    if (!data.call) {
+    if (!panggilan) {
       try { tenang = jamTenangAktifSw(await bacaKvSw("jamTenang"), Date.now()); }
       catch { gagalBaca = true; }
       try { sembunyi = await bacaKvSw("sembunyiIsiNotifikasi"); }
@@ -67,22 +79,24 @@ self.addEventListener("push", (event) => {
       catch { gagalBaca = true; }
     }
     const teks = teksPushSw(data, sembunyi, blokir, pin, bisu, gagalBaca);
-    const diam = !data.call && (tenang || bisu || gagalBaca);
+    const diam = !panggilan && (tenang || bisu || gagalBaca);
     await self.registration.showNotification(teks.title, {
       body: teks.body,
       icon: "icon-192.png",
       badge: "icon-192.png",
-      tag: data.call ? "duan-call" : "duan-chat-" + Date.now(),
+      tag: panggilan ? "duan-call" : jenis === "test" ? "duan-test"
+        : "duan-chat-" + Date.now(),
       renotify: !diam && blokir !== true,
       silent: diam || blokir === true,
-      requireInteraction: !!data.call && blokir !== true,
-      vibrate: blokir === true ? undefined : data.call ? [600, 200, 600, 200, 600, 200, 600] : diam ? undefined : [250, 100, 250],
-      actions: blokir === true || (pin === true && !data.call) ? []
-        : data.call
+      requireInteraction: panggilan && blokir !== true,
+      vibrate: blokir === true ? undefined : panggilan ? [600, 200, 600, 200, 600, 200, 600] : diam ? undefined : [250, 100, 250],
+      actions: blokir === true || jenis === "test" ||
+          (pin === true && !panggilan) ? []
+        : panggilan
         ? [{ action: "jawab", title: "Jawab" }, { action: "tolak", title: "Tolak" }]
         : [{ action: "balas", title: "Balas" }, { action: "cepat-love", title: "❤️" },
            { action: "cepat-iya", title: "iya" }],
-      data: { url: self.registration.scope, call: !!data.call },
+      data: { url: self.registration.scope, call: panggilan },
     });
   })());
 });
@@ -232,7 +246,7 @@ async function kirimBalasCepat(teks) {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-session": token },
     body: JSON.stringify({ id, ts, from: sesi.clientId, role: sesi.role,
-      fromName: sesi.name, hint: "teks", data: bytesB64url(out) }),
+      data: bytesB64url(out) }),
   });
 }
 
