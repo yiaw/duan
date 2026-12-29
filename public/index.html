@@ -506,6 +506,15 @@ button{touch-action:manipulation}
 .tautan-tujuan{display:block;margin-top:.15em;
   font-size:.85em;line-height:1.4;font-weight:650;
   overflow-wrap:anywhere}
+/* tautan lokal/privat berupa tombol tanpa href: tidak
+   bisa dibuka lewat menu konteks sebelum konfirmasi */
+button.tautan-pesan{background:none;border:0;padding:0;
+  font:inherit;text-align:left;cursor:pointer}
+.tautan-lokal-dlg .tautan-lokal-tujuan{display:block;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  overflow-wrap:anywhere;margin:.5em 0}
+.tautan-lokal-dlg .btn{min-height:48px;width:100%}
+body.terkunci dialog.tautan-lokal-dlg{display:none}
 @media (forced-colors:active){
   .tautan-pesan{color:LinkText}
   .bubble code,.quote code{border:1px solid CanvasText}
@@ -1234,7 +1243,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <p class="note">Ukuran teks cuma mengubah tampilan di perangkat ini, tidak terkirim ke dia dan tidak ke server. Foto, stiker, dan tombol tidak ikut membesar.</p>
     <button class="btn ghost" id="formatTeksBtn" aria-pressed="true">Format teks &amp; pratinjau: nyala</button>
     <p class="note" id="formatTeksContoh"></p>
-    <p class="note">Tulis *tebal*, _miring_, ~coret~, atau ```kode``` di pesan. Tampilkan teks tebal, miring, coret, dan monospace, beserta pratinjau saat mengetik di atas kolom ketik. Tombol format kecil (tebal, miring, coret, monospace) di atas kolom ketik membungkus teks terpilih atau kata di kursor dengan penanda yang sama, dan menekan tombol yang sama lagi melepasnya; tombol hanya tampil bila sakelar ini nyala dan PIN tidak terkunci, termasuk saat mengedit pesan. Petunjuk sekali pakai sesudah tombol format pertama dipakai tersimpan hanya di perangkat ini. Format, pratinjau, dan tombol format hanya mengubah tampilan dan teks di kolom ketik perangkat ini. Isi terkirim tetap teks mentah dengan penanda format; tampilan pasangan bisa berbeda bila sakelar formatnya mati atau versinya lama, jadi penerima mungkin melihat penandanya apa adanya. Penanda harus menempel kata dan tidak berpasangan tampil apa adanya. Alamat yang diawali http:// atau https://, mailto: berisi satu alamat email polos tanpa subjek/isi/penerima tambahan, dan tel: berisi nomor telepon sah tanpa kode * atau # jadi tautan yang bisa diketuk di gelembung pesan, pesan berbintang, sematan, dan ekspor HTML, termasuk di dalam teks tebal/miring dan walau sakelar format ini mati; www., alamat tanpa skema, email tanpa mailto:, nomor tanpa tel:, dan skema lain tetap teks biasa, dan alamat/nomor di dalam monospace, kutipan, hasil pencarian, pratinjau mengetik, pesan sekali-lihat, dan cetak tidak bisa diketuk. Tautan hanya dibuat bisa diketuk di perangkat ini. Duan tidak mengambil pratinjau atau ikon situs dan tidak menghubungi situs tujuan sebelum kamu mengetuknya. Setelah diketuk, situs tujuan dapat melihat alamat IP dan informasi browser seperti saat membuka tautan biasa. Tautan http/https dibuka di tab baru; kalau alamatnya berisi bagian sebelum tanda @, tujuan sebenarnya ditampilkan di bawah tautan karena bagian sebelum @ bukan alamat tujuan. Kalau tujuannya alamat IP (publik, jaringan lokal, atau perangkat ini sendiri), localhost, atau nama .local jaringan setempat, catatan kecil di bawah tautan menyebut jenis tujuannya apa adanya; tautan tetap bisa diketuk dan catatan itu dibuat lokal dari alamatnya saja, tanpa menghubungi tujuan. mailto: membuka aplikasi email dengan alamat tujuan terisi dan tel: membuka penelpon dengan nomor terisi; email tidak terkirim dan panggilan tidak dimulai sampai kamu menekan kirim atau panggil di aplikasi itu. Pratinjau hanya dari teks yang sedang kamu ketik, tidak menyimpan salinan, tidak mengirim sinyal apa pun, dan hilang saat pesan terkirim atau PIN terkunci. Kutipan, pesan berbintang, sematan, ekspor HTML, dan cetak mengikuti tampilan format ini, sedangkan pencarian dan ekspor .txt/.md menampilkan teks mentah dengan penandanya. Matikan sakelar ini buat melihat teks mentah persis seperti terkirim dan menyembunyikan pratinjau serta tombol format. Pilihan ini cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
+    <p class="note">Tulis *tebal*, _miring_, ~coret~, atau ```kode``` di pesan. Tampilkan teks tebal, miring, coret, dan monospace, beserta pratinjau saat mengetik di atas kolom ketik. Tombol format kecil (tebal, miring, coret, monospace) di atas kolom ketik membungkus teks terpilih atau kata di kursor dengan penanda yang sama, dan menekan tombol yang sama lagi melepasnya; tombol hanya tampil bila sakelar ini nyala dan PIN tidak terkunci, termasuk saat mengedit pesan. Petunjuk sekali pakai sesudah tombol format pertama dipakai tersimpan hanya di perangkat ini. Format, pratinjau, dan tombol format hanya mengubah tampilan dan teks di kolom ketik perangkat ini. Isi terkirim tetap teks mentah dengan penanda format; tampilan pasangan bisa berbeda bila sakelar formatnya mati atau versinya lama, jadi penerima mungkin melihat penandanya apa adanya. Penanda harus menempel kata dan tidak berpasangan tampil apa adanya. Alamat yang diawali http:// atau https://, mailto: berisi satu alamat email polos tanpa subjek/isi/penerima tambahan, dan tel: berisi nomor telepon sah tanpa kode * atau # jadi tautan yang bisa diketuk di gelembung pesan, pesan berbintang, dan sematan, dan di ekspor HTML kecuali tautan lokal/privat di bawah yang jadi teks biasa di ekspor, termasuk di dalam teks tebal/miring dan walau sakelar format ini mati; www., alamat tanpa skema, email tanpa mailto:, nomor tanpa tel:, dan skema lain tetap teks biasa, dan alamat/nomor di dalam monospace, kutipan, hasil pencarian, pratinjau mengetik, pesan sekali-lihat, dan cetak tidak bisa diketuk. Tautan hanya dibuat bisa diketuk di perangkat ini. Duan tidak mengambil pratinjau atau ikon situs dan tidak menghubungi situs tujuan sebelum kamu mengetuknya. Setelah diketuk, situs tujuan dapat melihat alamat IP dan informasi browser seperti saat membuka tautan biasa. Tautan http/https dibuka di tab baru; kalau alamatnya berisi bagian sebelum tanda @, tujuan sebenarnya ditampilkan di bawah tautan karena bagian sebelum @ bukan alamat tujuan. Kalau tujuannya alamat IP publik, catatan kecil di bawah tautan menyebut jenis tujuannya apa adanya dan tautan tetap bisa diketuk tanpa konfirmasi. Kalau tujuannya localhost, nama .local jaringan setempat, atau alamat IP perangkat ini sendiri, jaringan lokal, link-local, atau khusus/cadangan (termasuk bentuk angka menyamar yang dinormalisasi), mengetuknya membuka dialog konfirmasi dulu yang menyebut tujuan sebenarnya, dengan tombol Batal dan Tetap buka dan tanpa pilihan jangan tanya lagi; di ekspor HTML tautan seperti itu jadi teks biasa, bukan tautan, dan saat PIN terkunci dialognya tidak muncul. Catatan dan dialog itu dibuat lokal dari alamatnya saja, tanpa menghubungi tujuan. mailto: membuka aplikasi email dengan alamat tujuan terisi dan tel: membuka penelpon dengan nomor terisi; email tidak terkirim dan panggilan tidak dimulai sampai kamu menekan kirim atau panggil di aplikasi itu. Pratinjau hanya dari teks yang sedang kamu ketik, tidak menyimpan salinan, tidak mengirim sinyal apa pun, dan hilang saat pesan terkirim atau PIN terkunci. Kutipan, pesan berbintang, sematan, ekspor HTML, dan cetak mengikuti tampilan format ini, sedangkan pencarian dan ekspor .txt/.md menampilkan teks mentah dengan penandanya. Matikan sakelar ini buat melihat teks mentah persis seperti terkirim dan menyembunyikan pratinjau serta tombol format. Pilihan ini cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <label id="temaLabel">Tema</label>
     <div id="temaList" role="radiogroup" aria-labelledby="temaLabel" style="display:grid;gap:8px">
       <button type="button" class="btn ghost" role="radio" aria-checked="false" data-tema="system"><span class="tema-nama">Ikut sistem</span> <span class="tema-status"></span><small>Mengikuti tema perangkat ini.</small></button>
@@ -2507,6 +2516,28 @@ function parseFormatTeks(teksMentah) {
 // kutipan, pencarian, cetak, atau sekali-lihat karena di
 // sana tautan memang tidak hidup (Modi). Catatan teks
 // nyata terhubung ke tautan lewat aria-describedby (Syn).
+// Konfirmasi tautan lokal/privat (Tyr/Thor/Freyr/Ebisu/
+// Hlin/Ve/Amun/Audumla 30 Des 00.01): host localhost,
+// nama .local, atau IP literal loopback/privat/link-
+// local/khusus (termasuk bentuk menyamar yang parser URL
+// normalisasi dulu, Amun) wajib dialog konfirmasi
+// sebelum dibuka di gelembung, berbintang, dan sematan
+// (Freyr), menyebut tujuan sebenarnya hasil normalisasi
+// (Audumla), tombol Batal duluan dan terfokus, Tetap
+// buka sesudahnya (Tyr/Hlin), tanpa pilihan jangan-
+// tanya-lagi. IP publik tetap catatan tujuan saja tanpa
+// konfirmasi. Tautan lokal/privat dirender sebagai
+// tombol tanpa href supaya tidak bisa dibuka lewat menu
+// konteks sebelum konfirmasi; di ekspor HTML ia jadi
+// teks biasa bukan tautan karena berkas ekspor tidak
+// punya penjaga dialog (Freyr). Saat PIN terkunci dialog
+// tidak muncul dan tautan tidak bisa diketuk; PIN yang
+// mengunci saat dialog terbuka membatalkan dialog dan
+// menghapus tujuannya dari tampilan (Ebisu). Batal,
+// tombol kembali, dan ketuk di luar dialog berarti tidak
+// membuka apa pun: tanpa navigasi, fetch, DNS, atau
+// pencatatan tujuan, dan ketukan berikutnya wajib
+// konfirmasi lagi.
 // Klasifikasi host tujuan dari hostname kanonis parser
 // URL (huruf kecil, IPv4 bentuk aneh sudah dinormalkan,
 // IPv6 dalam kurung siku). Mengembalikan null buat nama
@@ -2721,6 +2752,12 @@ function labelTautanPesan(seg) {
   if (seg.kelasHost)
     perhatian.push("tujuan " + seg.kelasHost.label +
       ": " + seg.host);
+  if (perluKonfirmasiTautan(seg))
+    return "Tautan jaringan lokal, membuka konfirmasi " +
+      "dulu sebelum dibuka: " + seg.teks +
+      (perhatian.length
+        ? ". Perhatian: " + perhatian.join("; ") + "."
+        : "");
   return "Tautan eksternal, membuka tab baru: " + seg.teks +
     (perhatian.length
       ? ". Perhatian: " + perhatian.join("; ") + "."
@@ -2738,6 +2775,129 @@ function catatanTujuanTautan(seg) {
 }
 function adaCatatanTujuan(seg) {
   return !!(seg.userinfo || seg.kelasHost);
+}
+// Wajib konfirmasi: http/https yang host ternormalisasi
+// parser URL-nya localhost, .local, atau IP literal
+// loopback/privat/link-local/khusus. IP publik dan nama
+// domain biasa tidak; mailto/tel tidak.
+function perluKonfirmasiTautan(seg) {
+  return !!seg && (seg.skema === "http" ||
+    seg.skema === "https") && !!seg.kelasHost &&
+    seg.kelasHost.jenis !== "publik";
+}
+function tautanTerkunciPin() {
+  try { return !!pinTerkunci; }
+  catch {
+    try {
+      return document.body.classList.contains("terkunci");
+    } catch { return false; }
+  }
+}
+// Rencana dialog murni dari segmen: null bila tidak wajib
+// konfirmasi atau PIN terkunci (Ebisu: dialog tidak
+// muncul dan tidak mengantre saat terkunci).
+function rencanaKonfirmasiTautan(seg, terkunci) {
+  if (terkunci || !perluKonfirmasiTautan(seg)) return null;
+  return { judul: "Buka tautan jaringan lokal?",
+    tujuan: seg.href, host: seg.host,
+    label: seg.kelasHost.label,
+    isi: "Tujuan sebenarnya: " + seg.host + " (" +
+      seg.kelasHost.label + "). Alamat lengkapnya: " +
+      seg.href + ". Alamat ini menunjuk perangkat di " +
+      "jaringanmu sendiri, misalnya router, printer, " +
+      "atau komputermu, bukan situs di internet. " +
+      "Lanjutkan hanya kalau kamu mengenali alamat ini " +
+      "dan memang mengharapkannya.",
+    tombolBatal: "Batal", tombolBuka: "Tetap buka" };
+}
+// Dialog konfirmasi yang sedang terbuka (satu saja;
+// ketukan ganda tidak mengantrekan pembukaan, Ebisu).
+let tutupKonfirmasiAktif = null;
+function tutupKonfirmasiTautanLokal() {
+  if (tutupKonfirmasiAktif) tutupKonfirmasiAktif(false, true);
+}
+// Buka dialog konfirmasi buat segmen lokal/privat.
+// lingkungan buat tes: { terkunci: () => bool,
+// buka: (href) => void }. Tujuan hanya dibuka sesudah
+// Tetap buka dan PIN masih terbuka; selain itu tidak
+// ada navigasi/fetch/DNS apa pun.
+function bukaKonfirmasiTautan(seg, dokumen, pemicu, lingkungan) {
+  const dok = dokumen || document;
+  const env = lingkungan || {};
+  const terkunci = env.terkunci || tautanTerkunciPin;
+  const rencana = rencanaKonfirmasiTautan(seg, terkunci());
+  if (!rencana || tutupKonfirmasiAktif) return false;
+  const dlg = dok.createElement("dialog");
+  dlg.className = "tautan-lokal-dlg";
+  dlg.setAttribute("role", "alertdialog");
+  const idJudul = "tautan-lokal-judul-" +
+    (++urutanCatatanTujuan);
+  const idIsi = "tautan-lokal-isi-" + urutanCatatanTujuan;
+  dlg.setAttribute("aria-labelledby", idJudul);
+  dlg.setAttribute("aria-describedby", idIsi);
+  const judul = dok.createElement("h2");
+  judul.id = idJudul; judul.textContent = rencana.judul;
+  const isi = dok.createElement("p");
+  isi.id = idIsi; isi.className = "note";
+  isi.textContent = rencana.isi;
+  const tujuan = dok.createElement("code");
+  tujuan.className = "tautan-lokal-tujuan";
+  tujuan.textContent = rencana.tujuan;
+  const tumpuk = dok.createElement("div");
+  tumpuk.className = "stack";
+  const batal = dok.createElement("button");
+  batal.type = "button"; batal.className = "btn ghost";
+  batal.textContent = rencana.tombolBatal;
+  const buka = dok.createElement("button");
+  buka.type = "button"; buka.className = "btn danger";
+  buka.textContent = rencana.tombolBuka;
+  tumpuk.appendChild(batal); tumpuk.appendChild(buka);
+  dlg.appendChild(judul); dlg.appendChild(isi);
+  dlg.appendChild(tujuan); dlg.appendChild(tumpuk);
+  let selesai = false;
+  const tutup = (lanjut, dariKunci) => {
+    if (selesai) return;
+    selesai = true;
+    if (tutupKonfirmasiAktif === tutup)
+      tutupKonfirmasiAktif = null;
+    try { if (dlg.close) dlg.close(); } catch {}
+    // tujuan dihapus dari tampilan dan pohon aksesibilitas
+    dlg.textContent = "";
+    if (dlg.remove) dlg.remove();
+    else if (dlg.parentNode && dlg.parentNode.removeChild)
+      dlg.parentNode.removeChild(dlg);
+    if (lanjut && !terkunci()) {
+      if (env.buka) env.buka(rencana.tujuan);
+      else {
+        const a = dok.createElement("a");
+        a.href = rencana.tujuan; a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.setAttribute("referrerpolicy", "no-referrer");
+        (dok.body || dlg).appendChild(a);
+        a.click();
+        if (a.remove) a.remove();
+      }
+    } else if (!dariKunci && pemicu && pemicu.focus) {
+      try { pemicu.focus(); } catch {}
+    }
+  };
+  tutupKonfirmasiAktif = tutup;
+  batal.addEventListener("click", () => tutup(false));
+  buka.addEventListener("click", () => tutup(true));
+  // tombol kembali/Esc dan ketuk di luar dialog = batal
+  dlg.addEventListener("cancel", (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    tutup(false);
+  });
+  dlg.addEventListener("click", (e) => {
+    if (e && e.target === dlg) tutup(false);
+  });
+  (dok.body || pemicu).appendChild(dlg);
+  if (dlg.showModal) dlg.showModal();
+  else dlg.setAttribute("open", "");
+  // pilihan aman duluan dan terfokus (Tyr/Hlin)
+  if (batal.focus) { try { batal.focus(); } catch {} }
+  return true;
 }
 // id unik catatan tujuan buat aria-describedby (Syn);
 // penghitung lokal saja, tidak menyimpan apa pun
@@ -2763,13 +2923,19 @@ function tambahTeksKe(el, teks, dokumen, tautan) {
       el.appendChild(dok.createTextNode(seg.teks));
       continue;
     }
-    const a = dok.createElement("a");
-    a.href = seg.href;
+    const konfirmasi = perluKonfirmasiTautan(seg);
+    const a = dok.createElement(konfirmasi ? "button" : "a");
     const aksi = seg.skema === "mailto" || seg.skema === "tel";
-    if (!aksi) {
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      a.setAttribute("referrerpolicy", "no-referrer");
+    if (konfirmasi) {
+      // tanpa href: tidak bisa dibuka sebelum konfirmasi
+      a.type = "button";
+    } else {
+      a.href = seg.href;
+      if (!aksi) {
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.setAttribute("referrerpolicy", "no-referrer");
+      }
     }
     a.className = aksi ? "tautan-pesan tautan-aksi" : "tautan-pesan";
     a.textContent = seg.teks;
@@ -2785,7 +2951,13 @@ function tambahTeksKe(el, teks, dokumen, tautan) {
       a.setAttribute("aria-describedby", catatan.id);
     }
     if (a.addEventListener)
-      a.addEventListener("click", (e) => e.stopPropagation());
+      a.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (konfirmasi) {
+          if (e.preventDefault) e.preventDefault();
+          bukaKonfirmasiTautan(seg, dok, a);
+        }
+      });
     el.appendChild(a);
     if (catatan) el.appendChild(catatan);
   }
@@ -2913,6 +3085,9 @@ function formatKeHtml(teksMentah, escape, aktif, tautan) {
     if (!tautan) return escape(t);
     return pecahTautanTeks(t).map((seg) => {
       if (seg.jenis === "teks") return escape(seg.teks);
+      // ekspor tidak punya penjaga dialog: tautan lokal/
+      // privat jadi teks biasa, bukan tautan aktif (Freyr)
+      if (perluKonfirmasiTautan(seg)) return escape(seg.teks);
       const attr = (v) => escape(v).replace(/"/g, "&quot;");
       const aksi = seg.skema === "mailto" || seg.skema === "tel";
       const idCatatan = adaCatatanTujuan(seg)
@@ -15466,6 +15641,10 @@ function pinTampil(judul, catatan, tombol, bolehBatal) {
 function pinKunci() {
   if (!pinAktif() || sidikJariSibuk) return;
   pinMode = "buka"; pinTerkunci = true;
+  // Dialog konfirmasi tautan lokal ikut batal saat PIN
+  // mengunci: tujuan dihapus dari tampilan, tidak ada
+  // pembukaan yang mengantre sesudah kunci dibuka.
+  try { tutupKonfirmasiTautanLokal(); } catch {}
   // Pemutaran pesan suara + antreannya berhenti total saat
   // terkunci dan tidak lanjut sendiri sesudah kunci dibuka.
   try { vnBerhentiTotal(false); } catch {}

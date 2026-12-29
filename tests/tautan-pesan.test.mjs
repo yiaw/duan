@@ -20,6 +20,8 @@ const api = new Function(kode + `
   return { parseFormatTeks, tambahFormatKe, tambahSimpulKe,
     tambahTeksKe, pecahTautanTeks, labelTautanPesan,
     klasifikasiHostTautan, catatanTujuanTautan,
+    perluKonfirmasiTautan, rencanaKonfirmasiTautan,
+    bukaKonfirmasiTautan, tutupKonfirmasiTautanLokal,
     formatKeHtml, rencanaPratinjauFormat };`)();
 
 class El {
@@ -31,7 +33,21 @@ class El {
   get textContent() {
     return this._teks + this.children.map((c) => c.textContent).join("");
   }
-  appendChild(c) { this.children.push(c); return c; }
+  appendChild(c) { c.parentNode = this; this.children.push(c); return c; }
+  remove() {
+    if (this.parentNode) {
+      const i = this.parentNode.children.indexOf(this);
+      if (i >= 0) this.parentNode.children.splice(i, 1);
+      this.parentNode = null;
+    }
+  }
+  focus() { this.terfokus = (this.terfokus || 0) + 1; }
+  showModal() { this.open = true; }
+  close() { this.open = false; }
+  klik() {
+    if (this.pendengar.click) this.pendengar.click({
+      stopPropagation() {}, preventDefault() {}, target: this });
+  }
   setAttribute(nama, nilai) { this.atribut[nama] = String(nilai); }
   addEventListener(jenis, fn) { this.pendengar[jenis] = fn; }
   semuaTag() {
@@ -48,8 +64,16 @@ class Teks {
   semuaTag() { return []; }
   cari() { return []; }
 }
-const dokumenPalsu = () => ({ createElement: (t) => new El(t),
-  createTextNode: (t) => new Teks(t) });
+const dokumenPalsu = () => {
+  const dok = { createElement: (t) => new El(t),
+    createTextNode: (t) => new Teks(t), body: new El("body") };
+  return dok;
+};
+const renderDok = (teks, aktif = true, tautan = true) => {
+  const dok = dokumenPalsu(); const el = new El("div");
+  api.tambahFormatKe(el, teks, dok, aktif, tautan);
+  return { el, dok };
+};
 const render = (teks, aktif = true, tautan = true) => {
   const el = new El("div");
   api.tambahFormatKe(el, teks, dokumenPalsu(), aktif, tautan);
@@ -562,11 +586,15 @@ test("klasifikasi host: IP publik/privat/loopback/link-local/IPv6", () => {
   assert.equal(api.klasifikasiHostTautan(""), null);
 });
 
-test("catatan tujuan IP/localhost: di bawah tautan, tetap bisa diketuk", () => {
+test("catatan tujuan IP/localhost: lokal jadi tombol konfirmasi, publik tetap tautan", () => {
   const el = render("buka http://192.168.1.1/admin ya");
-  const a = el.cari("A")[0];
-  assert.equal(a.href, "http://192.168.1.1/admin");
-  assert.equal(a.target, "_blank");
+  assert.deepEqual(el.cari("A"), [],
+    "lokal/privat tanpa href sebelum konfirmasi");
+  const a = el.cari("BUTTON")[0];
+  assert.equal(a.type, "button");
+  assert.equal(a.href, undefined);
+  assert.ok(a.atribut["aria-label"].includes(
+    "membuka konfirmasi dulu sebelum dibuka"));
   const catatan = el.cari("SPAN")[0];
   assert.equal(catatan.className, "tautan-tujuan");
   assert.equal(catatan.textContent,
@@ -610,24 +638,32 @@ test("userinfo + IP sekaligus: satu catatan gabungan rapi", () => {
     " sendiri (loopback): 127.0.0.1"));
 });
 
-test("HTML ekspor: catatan tujuan IP + aria-describedby unik", () => {
+test("HTML ekspor: lokal/privat teks biasa, IP publik tautan + catatan", () => {
   const escape = (t) => String(t).replace(/&/g, "&amp;")
     .replace(/</g, "&lt;").replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   const html2 = api.formatKeHtml(
-    "http://127.0.0.1:8080/ dan https://8.8.8.8/",
+    "http://127.0.0.1:8080/ dan https://8.8.8.8/ dan " +
+    "http://printer.local/ dan http://192.168.1.1/admin",
     escape, true, true);
-  const id = [...html2.matchAll(/aria-describedby="(tautan-tujuan-\d+)"/g)]
-    .map((m) => m[1]);
-  assert.equal(id.length, 2);
-  assert.notEqual(id[0], id[1], "id catatan tidak bentrok");
-  for (const i of id)
-    assert.ok(html2.includes('<span class="tautan-tujuan" id="' +
-      i + '">'), "catatan ber-id sama: " + i);
-  assert.ok(html2.includes("perangkat ini sendiri (loopback):" +
-    " 127.0.0.1:8080"));
+  // lokal/privat/.local: teks biasa persis, tanpa tautan
+  assert.ok(html2.startsWith("http://127.0.0.1:8080/ dan "));
+  assert.ok(html2.includes(" dan http://printer.local/ dan " +
+    "http://192.168.1.1/admin"));
+  assert.equal((html2.match(/<a /g) || []).length, 1,
+    "hanya IP publik yang jadi tautan di ekspor");
+  assert.ok(html2.includes('href="https://8.8.8.8/"'));
   assert.ok(html2.includes("alamat IP publik, bukan nama situs:" +
     " 8.8.8.8"));
+  const id = [...html2.matchAll(/aria-describedby="(tautan-tujuan-\d+)"/g)]
+    .map((m) => m[1]);
+  assert.equal(id.length, 1);
+  assert.ok(html2.includes('<span class="tautan-tujuan" id="' +
+    id[0] + '">'), "catatan ber-id sama: " + id[0]);
+  // userinfo ke host lokal di ekspor juga teks biasa utuh
+  assert.equal(api.formatKeHtml(
+    "https://situs-asli@127.0.0.1/", escape, true, true),
+    "https://situs-asli@127.0.0.1/");
   // tanpa izin ekspor: teks biasa tanpa catatan
   assert.equal(api.formatKeHtml("http://127.0.0.1/", escape, true),
     "http://127.0.0.1/");
@@ -641,4 +677,171 @@ test("CSS catatan tujuan: blok kecil di bawah tautan", () => {
   assert.ok(html.includes(
     "catatan kecil di bawah tautan menyebut jenis tujuannya"),
     "keterangan pengaturan jujur");
+});
+
+test("konfirmasi wajib: localhost/.local/IP lokal, publik dan domain tidak", () => {
+  for (const teks of [
+    "http://localhost:3000/", "http://sub.localhost/",
+    "http://LOCALHOST./", "http://printer.local/",
+    "http://nas.rumah.local:5000/", "http://127.0.0.1:8080/",
+    "http://127.5.0.9/", "http://10.0.0.5/",
+    "http://172.16.0.1/", "http://172.31.255.255/",
+    "http://192.168.1.1/admin", "http://169.254.10.20/",
+    "http://100.64.0.1/", "http://192.0.2.1/",
+    "http://198.18.0.1/", "http://224.0.0.1/",
+    "http://0.0.0.0/", "https://[::1]:8443/a",
+    "http://[::]/", "http://[fd00::1]/",
+    "http://[fe80::1]/", "http://[2001:db8::1]/",
+    // bentuk menyamar: parser URL menormalisasi dulu
+    "http://127.1/", "http://0x7f000001/", "http://0x7f.1/",
+    "http://0177.0.0.1/", "http://2130706433/",
+    "http://[::ffff:127.0.0.1]/", "http://[::ffff:7f00:1]/",
+    "http://bank.example@127.0.0.1/",
+    "http://bank.example@192.168.1.1/",
+  ]) {
+    const seg = tautanDari(teks)[0];
+    assert.ok(seg, teks);
+    assert.equal(api.perluKonfirmasiTautan(seg), true, teks);
+    const rencana = api.rencanaKonfirmasiTautan(seg, false);
+    assert.equal(rencana.judul, "Buka tautan jaringan lokal?");
+    assert.equal(rencana.tujuan, seg.href, teks);
+    assert.ok(rencana.isi.includes(
+      "Tujuan sebenarnya: " + seg.host), teks);
+    assert.equal(rencana.tombolBatal, "Batal");
+    assert.equal(rencana.tombolBuka, "Tetap buka");
+    // PIN terkunci: tidak ada rencana dialog (Ebisu)
+    assert.equal(api.rencanaKonfirmasiTautan(seg, true), null);
+  }
+  for (const teks of [
+    "https://8.8.8.8/a", "https://1.1.1.1:8443/",
+    "http://172.32.0.1/", "https://[2606:4700:4700::1111]/",
+    "https://contoh.id/", "https://situs-asli@jahat.id/",
+    "mailto:halo@contoh.id", "tel:0812-3456",
+  ]) {
+    const seg = tautanDari(teks)[0];
+    assert.equal(api.perluKonfirmasiTautan(seg), false, teks);
+    assert.equal(api.rencanaKonfirmasiTautan(seg, false), null);
+  }
+});
+
+test("dialog konfirmasi: Batal duluan terfokus, batal tidak membuka apa pun", () => {
+  const { el, dok } = renderDok("buka http://192.168.1.1/admin ya");
+  const tombol = el.cari("BUTTON")[0];
+  tombol.klik();
+  const dlg = dok.body.cari("DIALOG")[0];
+  assert.ok(dlg, "dialog muncul sesudah ketukan");
+  assert.equal(dlg.atribut.role, "alertdialog");
+  assert.ok(dlg.atribut["aria-labelledby"]);
+  assert.ok(dlg.atribut["aria-describedby"]);
+  assert.ok(dlg.textContent.includes("Buka tautan jaringan lokal?"));
+  assert.ok(dlg.textContent.includes(
+    "Tujuan sebenarnya: 192.168.1.1"));
+  assert.ok(dlg.textContent.includes("http://192.168.1.1/admin"));
+  assert.ok(!dlg.textContent.toLowerCase().includes("jangan tanya"),
+    "tanpa pilihan jangan-tanya-lagi");
+  const [batal, buka] = dlg.cari("BUTTON");
+  assert.equal(batal.textContent, "Batal", "Batal duluan");
+  assert.equal(buka.textContent, "Tetap buka");
+  assert.equal(batal.terfokus, 1, "Batal terfokus awal");
+  // ketukan ganda tidak mengantre dialog kedua
+  tombol.klik();
+  assert.equal(dok.body.cari("DIALOG").length, 1);
+  batal.klik();
+  assert.deepEqual(dok.body.cari("DIALOG"), [],
+    "dialog tertutup sesudah Batal");
+  assert.equal(dlg.textContent, "", "tujuan dihapus dari dialog");
+  assert.equal(tombol.terfokus, 1, "fokus kembali ke tautan");
+  // ketukan berikutnya wajib konfirmasi lagi
+  tombol.klik();
+  assert.equal(dok.body.cari("DIALOG").length, 1);
+  api.tutupKonfirmasiTautanLokal();
+  assert.deepEqual(dok.body.cari("DIALOG"), []);
+});
+
+test("dialog konfirmasi: Tetap buka membuka tujuan ternormalisasi sekali", () => {
+  const seg = tautanDari("http://0x7f000001:8080/admin")[0];
+  assert.equal(seg.href, "http://127.0.0.1:8080/admin");
+  const dok = dokumenPalsu();
+  const pemicu = new El("button");
+  const dibuka = [];
+  assert.equal(api.bukaKonfirmasiTautan(seg, dok, pemicu,
+    { terkunci: () => false, buka: (h) => dibuka.push(h) }), true);
+  const dlg = dok.body.cari("DIALOG")[0];
+  const tetapBuka = dlg.cari("BUTTON")[1];
+  tetapBuka.klik(); // Tetap buka
+  assert.deepEqual(dibuka, ["http://127.0.0.1:8080/admin"]);
+  assert.deepEqual(dok.body.cari("DIALOG"), []);
+  // klik Tetap buka kedua tidak membuka lagi
+  tetapBuka.klik();
+  assert.equal(dibuka.length, 1);
+});
+
+test("dialog konfirmasi: kembali/ketuk luar = batal, PIN terkunci tidak muncul", () => {
+  const seg = tautanDari("http://printer.local/")[0];
+  for (const cara of ["cancel", "luar"]) {
+    const dok = dokumenPalsu();
+    const dibuka = [];
+    api.bukaKonfirmasiTautan(seg, dok, new El("button"),
+      { terkunci: () => false, buka: (h) => dibuka.push(h) });
+    const dlg = dok.body.cari("DIALOG")[0];
+    if (cara === "cancel")
+      dlg.pendengar.cancel({ preventDefault() {} });
+    else dlg.pendengar.click({ target: dlg });
+    assert.deepEqual(dibuka, [], cara + " tidak membuka");
+    assert.deepEqual(dok.body.cari("DIALOG"), []);
+    assert.equal(dlg.textContent, "");
+  }
+  // PIN terkunci: dialog tidak muncul, tidak mengantre
+  const dok = dokumenPalsu();
+  assert.equal(api.bukaKonfirmasiTautan(seg, dok, new El("button"),
+    { terkunci: () => true, buka: () => assert.fail("terbuka") }),
+    false);
+  assert.deepEqual(dok.body.cari("DIALOG"), []);
+});
+
+test("PIN mengunci saat dialog terbuka: batal, tujuan hilang, tidak mengantre", () => {
+  const seg = tautanDari("http://127.0.0.1:8080/")[0];
+  const dok = dokumenPalsu();
+  let terkunci = false;
+  const dibuka = [];
+  api.bukaKonfirmasiTautan(seg, dok, new El("button"),
+    { terkunci: () => terkunci, buka: (h) => dibuka.push(h) });
+  const dlg = dok.body.cari("DIALOG")[0];
+  const tetapBuka = dlg.cari("BUTTON")[1];
+  terkunci = true;
+  api.tutupKonfirmasiTautanLokal(); // dipanggil pinKunci()
+  assert.deepEqual(dok.body.cari("DIALOG"), []);
+  assert.equal(dlg.textContent, "",
+    "tujuan tidak tampil di layar kunci");
+  tetapBuka.klik();
+  assert.deepEqual(dibuka, [], "tidak ada pembukaan mengantre");
+  // sesudah kunci dibuka, ketukan baru konfirmasi ulang
+  terkunci = false;
+  assert.equal(api.bukaKonfirmasiTautan(seg, dok, new El("button"),
+    { terkunci: () => terkunci, buka: (h) => dibuka.push(h) }), true);
+  assert.equal(dok.body.cari("DIALOG").length, 1);
+  api.tutupKonfirmasiTautanLokal();
+  // pinKunci benar-benar memanggil pembatalan dialog
+  assert.ok(html.includes(
+    "try { tutupKonfirmasiTautanLokal(); } catch {}"));
+  assert.ok(html.includes(
+    "body.terkunci dialog.tautan-lokal-dlg{display:none}"));
+});
+
+test("permukaan konfirmasi: gelembung/berbintang/sematan sama, keterangan jujur", () => {
+  // ketiganya lewat tambahFormatKe(..., true) yang sama
+  // (dicek di tes permukaan); tombol tanpa href di semua
+  const { el } = renderDok("*http://10.0.0.1/*");
+  assert.deepEqual(el.semuaTag(), ["DIV", "STRONG", "BUTTON", "SPAN"]);
+  assert.ok(html.includes("tanpa pilihan jangan tanya lagi"));
+  assert.ok(html.includes(
+    "di ekspor HTML tautan seperti itu jadi teks biasa"));
+  assert.ok(html.includes("saat PIN terkunci dialognya tidak muncul"));
+  assert.ok(html.includes(
+    "IP publik, catatan kecil di bawah tautan"));
+  // dialog: tombol sentuh minimal 48px, tujuan patah baris
+  assert.ok(/\.tautan-lokal-dlg \.btn\{min-height:48px/.test(html));
+  assert.ok(/\.tautan-lokal-tujuan\{[^}]*overflow-wrap:anywhere/
+    .test(html));
+  assert.ok(/button\.tautan-pesan\{[^}]*cursor:pointer/.test(html));
 });
