@@ -1188,13 +1188,13 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     </div>
     <button type="button" class="btn ghost" id="balasCepatTambah">Tambah template</button>
     <p class="note" id="balasCepatStatus" aria-live="polite"></p>
-    <button class="btn ghost" id="exportChatBtn">Ekspor riwayat chat (.txt / .md)</button>
-    <p class="note">Ekspor dibuat di perangkat ini dari riwayat yang tersimpan di sini (maksimal 500 pesan terakhir). Di dialog ekspor kamu memilih 7 hari terakhir, 30 hari terakhir, atau Semua riwayat; rentang dihitung dari tanggal lokal perangkat ini saat ekspor, dari pukul 00.00.00 hari pertama rentang sampai akhir hari ini. Rentang 7 / 30 hari hanya berisi pesan yang sudah terkirim atau diterima dan waktunya masuk rentang: pesan antre dan pesan terjadwal yang belum terkirim tidak masuk rentang mana pun, sedangkan Semua riwayat seperti sebelumnya, termasuk penanda belum terkirim untuk pesan antre. Reaksi hanya ikut menempel pada pesan induknya yang masuk rentang. Riwayat di perangkat ini hanya menyimpan maksimal 500 pesan terakhir, jadi rentang lama mungkin tidak lengkap. Kalau tidak ada pesan pada rentang ini di perangkat ini, tidak ada file yang dibuat. Pilihan format dan rentang tidak disimpan, tidak ke server atau pasangan, dan tidak masuk cadangan terenkripsi. File hasilnya tidak terenkripsi, jadi simpan baik-baik dan jangan dibagikan sembarangan. Foto, stiker, dan suara ditulis sebagai penanda, bukan ikut di file. Di dialog ekspor kamu juga bisa memilih format Markdown (.md) dengan judul per hari dan nama+jam tebal, rentang dan saringannya sama persis; ekspor Markdown (.md) untuk dibaca di luar Duan dan tidak bisa diimpor balik, untuk memulihkan riwayat di Duan gunakan berkas ekspor .txt.</p>
+    <button class="btn ghost" id="exportChatBtn">Ekspor riwayat chat (.txt / .md / .json)</button>
+    <p class="note">Ekspor dibuat di perangkat ini dari riwayat yang tersimpan di sini (maksimal 500 pesan terakhir). Di dialog ekspor kamu memilih 7 hari terakhir, 30 hari terakhir, atau Semua riwayat; rentang dihitung dari tanggal lokal perangkat ini saat ekspor, dari pukul 00.00.00 hari pertama rentang sampai akhir hari ini. Rentang 7 / 30 hari hanya berisi pesan yang sudah terkirim atau diterima dan waktunya masuk rentang: pesan antre dan pesan terjadwal yang belum terkirim tidak masuk rentang mana pun, sedangkan Semua riwayat seperti sebelumnya, termasuk penanda belum terkirim untuk pesan antre. Reaksi hanya ikut menempel pada pesan induknya yang masuk rentang. Riwayat di perangkat ini hanya menyimpan maksimal 500 pesan terakhir, jadi rentang lama mungkin tidak lengkap. Kalau tidak ada pesan pada rentang ini di perangkat ini, tidak ada file yang dibuat. Pilihan format dan rentang tidak disimpan, tidak ke server atau pasangan, dan tidak masuk cadangan terenkripsi. File hasilnya tidak terenkripsi, jadi simpan baik-baik dan jangan dibagikan sembarangan. Foto, stiker, dan suara ditulis sebagai penanda, bukan ikut di file. Di dialog ekspor kamu juga bisa memilih format Markdown (.md) dengan judul per hari dan nama+jam tebal, rentang dan saringannya sama persis; ekspor Markdown (.md) untuk dibaca di luar Duan dan tidak bisa diimpor balik, untuk memulihkan riwayat di Duan gunakan berkas ekspor .txt. Di dialog yang sama kamu juga bisa memilih format JSON (.json) untuk diolah alat lain, rentang dan saringannya sama persis, isinya daftar field tetap tanpa ID ruangan/perangkat, kunci, atau token; berkas JSON ini tidak terenkripsi dan tidak bisa diimpor balik ke Duan, untuk impor pakai ekspor .txt.</p>
     <button class="btn ghost" id="printChatBtn">Cetak / simpan PDF</button>
     <p class="note">Dicetak lokal dari perangkat ini, maks. 500 pesan tersimpan. PDF dari dialog browser tidak terenkripsi—siapa pun yang membuka file dapat membaca isinya. Tidak dikirim ke server, pasangan tidak diberi tahu, tanpa AI. Di dialog cetak kamu memilih 7 hari terakhir, 30 hari terakhir (bawaan), atau Semua riwayat tersimpan, sama seperti rentang ekspor .txt. Foto, stiker, pesan suara, dan berkas ditulis sebagai penanda saja; pesan sekali-lihat tidak dicetak isinya. Saat PIN terkunci cetak ditahan.</p>
     <button class="btn ghost" id="importChatBtn">Impor riwayat chat (.txt)</button>
     <input type="file" id="importChatInput" accept=".txt,text/plain" class="sr" aria-label="Pilih file ekspor riwayat chat Duan">
-    <p class="note">Impor hanya dari berkas ekspor .txt Duan sendiri dan hanya masuk ke riwayat di perangkat ini: tidak dikirim ke server atau pasangan, tanpa AI, dan tidak memicu notifikasi, bunyi, getar, atau tanda belum dibaca. Sebelum masuk kamu lihat pratinjau jumlahnya dan memetakan sendiri tiap nama pengirim ke saya atau pasangan; nama tidak ditebak. Pesan yang sama persis (pengirim, menit, dan isi) tidak digandakan, termasuk kalau berkas yang sama diimpor lagi atau hasil ekspor ulang diimpor kembali. Riwayat perangkat ini hanya menyimpan 500 pesan terakhir, jadi pesan impor yang lebih lama dari itu tidak ikut tersimpan. Foto, stiker, dan suara tetap penanda teks karena file medianya tidak ada di .txt. Berkas .txt bisa diubah siapa pun, jadi hasil impor berlabel impor lokal dan keasliannya tidak terverifikasi. Pengaturanmu tidak berubah karena impor. Maksimal berkas 10 MB dan 20.000 pesan. Ekspor Markdown (.md) untuk dibaca di luar Duan dan tidak bisa diimpor balik; untuk memulihkan riwayat di Duan, gunakan berkas ekspor .txt.</p>
+    <p class="note">Impor hanya dari berkas ekspor .txt Duan sendiri dan hanya masuk ke riwayat di perangkat ini: tidak dikirim ke server atau pasangan, tanpa AI, dan tidak memicu notifikasi, bunyi, getar, atau tanda belum dibaca. Sebelum masuk kamu lihat pratinjau jumlahnya dan memetakan sendiri tiap nama pengirim ke saya atau pasangan; nama tidak ditebak. Pesan yang sama persis (pengirim, menit, dan isi) tidak digandakan, termasuk kalau berkas yang sama diimpor lagi atau hasil ekspor ulang diimpor kembali. Riwayat perangkat ini hanya menyimpan 500 pesan terakhir, jadi pesan impor yang lebih lama dari itu tidak ikut tersimpan. Foto, stiker, dan suara tetap penanda teks karena file medianya tidak ada di .txt. Berkas .txt bisa diubah siapa pun, jadi hasil impor berlabel impor lokal dan keasliannya tidak terverifikasi. Pengaturanmu tidak berubah karena impor. Maksimal berkas 10 MB dan 20.000 pesan. Ekspor Markdown (.md) untuk dibaca di luar Duan dan tidak bisa diimpor balik; berkas ekspor JSON (.json) juga tidak bisa diimpor balik dan ditolak jelas bila dipilih di sini. Untuk memulihkan riwayat di Duan, gunakan berkas ekspor .txt.</p>
     <button class="btn ghost" id="backupChatBtn">Unduh cadangan chat terenkripsi kata sandi</button>
     <button class="btn ghost" id="restoreChatBtn">Pulihkan chat dari cadangan terenkripsi</button>
     <input type="file" id="restoreChatInput" accept=".json,application/json" class="sr" aria-label="Pilih file cadangan chat terenkripsi">
@@ -1301,7 +1301,9 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
   <div class="stack" style="margin-top:14px">
     <label class="pilihan"><input type="radio" name="exportFormat" value="txt" checked>Teks biasa (.txt) — paling kompatibel, bisa diimpor kembali</label>
     <label class="pilihan"><input type="radio" name="exportFormat" value="md">Markdown (.md) — judul per hari dan nama+jam tebal, enak dibaca/diarsipkan, tidak bisa diimpor</label>
-    <p class="note">Ekspor Markdown (.md) untuk dibaca di luar Duan dan tidak bisa diimpor balik. Untuk memulihkan riwayat di Duan, gunakan berkas ekspor .txt.</p>
+    <label class="pilihan"><input type="radio" name="exportFormat" value="json">JSON (.json) — untuk diolah alat lain, tidak bisa diimpor</label>
+    <p class="note">Ekspor Markdown (.md) untuk dibaca di luar Duan dan tidak bisa diimpor balik. Berkas JSON (.json) ini juga tidak bisa diimpor balik ke Duan. Untuk memulihkan riwayat di Duan, gunakan berkas ekspor .txt.</p>
+    <p class="note">File .json ini tidak terenkripsi. Siapa pun yang mendapatkannya dapat membaca serta mencari dan mengolah isi dan waktu pesan secara massal dengan alat lain. Pasangan tidak diberi tahu.</p>
     <label class="pilihan"><input type="radio" name="exportRange" value="7">7 hari terakhir</label>
     <label class="pilihan"><input type="radio" name="exportRange" value="30">30 hari terakhir</label>
     <label class="pilihan"><input type="radio" name="exportRange" value="semua" checked>Semua riwayat</label>
@@ -3545,10 +3547,11 @@ function eksporTerkunciPin() {
 }
 function segarkanTombolEkspor() {
   const format = document.querySelector('input[name="exportFormat"]:checked')?.value || "txt";
-  $("exportJalan").textContent = format === "md" ? "Ekspor .md" : "Ekspor .txt";
+  $("exportJalan").textContent = format === "md" ? "Ekspor .md"
+    : format === "json" ? "Ekspor .json" : "Ekspor .txt";
 }
 function bukaDialogEkspor() {
-  // PIN terkunci: ekspor .txt dan .md ditahan total, dialog
+  // PIN terkunci: ekspor .txt, .md, dan .json ditahan total, dialog
   // tidak dibuka dan tidak ada jumlah/isi yang ditampilkan
   if (eksporTerkunciPin()) {
     toast("PIN terkunci, ekspor tidak bisa dipakai. Buka kunci dulu ya.");
@@ -3573,6 +3576,7 @@ function exportChat() {
   const pilihan = document.querySelector('input[name="exportRange"]:checked')?.value || "semua";
   const format = document.querySelector('input[name="exportFormat"]:checked')?.value || "txt";
   if (format === "md") { jalanEksporMd(pilihan, sekarang); return; }
+  if (format === "json") { jalanEksporJson(pilihan, sekarang); return; }
   const semua = [...messages.values()].sort((a, b) => a.ts - b.ts || String(a.id).localeCompare(String(b.id)));
   if (!semua.length) { toast("belum ada riwayat chat di perangkat ini"); return; }
   const hasil = saringRentangEkspor(semua, pilihan, sekarang);
@@ -4033,7 +4037,208 @@ function buatDokumenMd(rencana, opsi) {
   return keluar.join("\n");
 }
 /* EKSPOR-MD-SELESAI */
-function jalanEksporMd(pilihan, sekarang) {
+
+/* ---------- ekspor riwayat JSON (.json) lokal ---------- */
+// Kontrak tim Duan 29 Des 15.01 (Hermes/Magni/Modi/Ullr/
+// Lodurr/Syn/Var/Vili): format .json ketiga di dialog ekspor
+// yang sama, rentang 7/30/semua dan saringan persis .txt/.md
+// lewat saringRentangEkspor, maks 500 pesan tersimpan.
+// Skema allowlist tetap (keputusan Hermes): dokumen dan tiap
+// pesan hanya field di bawah, tidak pernah menyalin objek
+// pesan internal. Tanpa ID pesan/ruangan/perangkat/pasangan,
+// kunci, token, endpoint, URL blob, hash lampiran, koordinat,
+// nomor kontak, nama berkas, pertanyaan/pilihan jajak, atau
+// metadata internal lain (Magni: JSON mudah diolah massal,
+// jadi media hanya penanda terstruktur; durasi suara boleh).
+// Sekali-lihat/dengar/baca dan pesan terhapus tetap satu
+// entri penanda tanpa isi, kutipan, atau reaksi. Antre belum
+// terkirim jujur berstatus queued/sending sejajar .txt/.md
+// (Modi), edit hanya isi terbaru + penanda edited. Waktu
+// ganda epoch ms + ISO (Lodurr), seq menjaga urutan asli.
+// Nama pengirim dibersihkan dari bidi/zero-width dan dibatasi
+// 64 karakter, surrogate yatim diganti U+FFFD, dan <, >, &,
+// U+2028, U+2029 di-escape di lapisan serialisasi saja (Syn):
+// nilai hasil parse tetap sama persis. Berkas tidak
+// terenkripsi dan tidak bisa diimpor balik (impor tetap .txt
+// saja, .json ditolak jelas di impor). PIN terkunci ditahan
+// total, rentang kosong tidak membuat file. Lokal saja,
+// tanpa AI, tidak ke server atau pasangan.
+/* EKSPOR-JSON-MULAI */
+const EKSPOR_JSON_MAKS_BYTE = 8 * 1024 * 1024;
+function bersihSurrogateJson(teks) {
+  // surrogate yatim diganti U+FFFD manual per code unit,
+  // tanpa lookbehind biar browser lama tidak gagal parse
+  const t = String(teks == null ? "" : teks);
+  let keluar = "";
+  for (let i = 0; i < t.length; i++) {
+    const c = t.charCodeAt(i);
+    if (c >= 0xd800 && c <= 0xdbff) {
+      const d = i + 1 < t.length ? t.charCodeAt(i + 1) : 0;
+      if (d >= 0xdc00 && d <= 0xdfff) { keluar += t[i] + t[i + 1]; i++; }
+      else keluar += "\uFFFD";
+    } else if (c >= 0xdc00 && c <= 0xdfff) keluar += "\uFFFD";
+    else keluar += t[i];
+  }
+  return keluar;
+}
+function namaPengirimJson(nama) {
+  const bersih = bersihSurrogateJson(nama)
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g, "")
+    .replace(/\s+/g, " ").trim();
+  return Array.from(bersih).slice(0, 64).join("").trim() || "Tanpa nama";
+}
+function isoJson(ts) {
+  if (!Number.isFinite(ts)) return null;
+  const d = new Date(ts);
+  const t = d.getTime();
+  // ISO hanya bila cap waktu masuk akal sebagai tanggal;
+  // rusak/hilang jadi null, bukan 0 (Lodurr)
+  if (!Number.isFinite(t) || d.getUTCFullYear() < 1970 ||
+      d.getUTCFullYear() > 9999) return null;
+  return d.toISOString();
+}
+function pesanJson(m, seq, opsi) {
+  const o = opsi || {};
+  const sekali = !!(m.sekaliLihat || m.sekaliDengar || m.sekaliBaca);
+  const terhapus = !!m.deleted;
+  const sembunyi = terhapus || sekali;
+  let type = "other", marker = "[pesan]";
+  if (terhapus) { type = "deleted"; marker = "[pesan dihapus]"; }
+  else if (sekali) { type = "view_once"; marker = "[sekali-lihat]"; }
+  else if (kontakSah(m.kontak)) { type = "contact"; marker = "[kontak]"; }
+  else if (lokasiSah(m.lokasi)) { type = "location"; marker = "[lokasi]"; }
+  else if (pollSah(m.poll)) { type = "poll"; marker = "[jajak pendapat]"; }
+  else if (m.voice) { type = "voice"; marker = "[pesan suara]"; }
+  else if (m.fileName) { type = "document"; marker = "[berkas]"; }
+  else if (m.sticker || m.stickerPhoto) { type = "sticker"; marker = "[stiker]"; }
+  else if (m.imgId) { type = "photo"; marker = "[foto]"; }
+  else if (m.mediaDibersihkan) { type = "other"; marker = "[media dibersihkan]"; }
+  else if (typeof m.text === "string" && m.text) { type = "text"; marker = null; }
+  if (!sembunyi && m.mediaDibersihkan && type !== "text")
+    marker = "[media dibersihkan]";
+  const status = terhapus ? "deleted"
+    : m.status === "antre" ? "queued"
+    : m.status === "mengirim" ? "sending"
+    : m.status === "gagal" ? "failed"
+    : m.status === "terjadwal" ? "scheduled"
+    : sekali ? "view_once"
+    : m.from === o.clientId ? "sent" : "received";
+  const kutipan = (!sembunyi && m.quote && m.quote.text)
+    ? { text: bersihSurrogateJson(
+        String(m.quote.text).replace(/\s+/g, " ").slice(0, 80)) }
+    : null;
+  return {
+    seq,
+    timestampMs: Number.isFinite(m.ts) ? Math.trunc(m.ts) : null,
+    timestampIso: isoJson(m.ts),
+    sender: namaPengirimJson(m.from === o.clientId
+      ? (o.namaSaya || "Saya") : (o.namaPasangan || "")),
+    senderRole: m.from === o.clientId ? "self" : "partner",
+    type,
+    status,
+    body: type === "text" ? bersihSurrogateJson(m.text) : null,
+    marker,
+    redacted: sembunyi,
+    edited: !sembunyi && !!(m.editedAt && !m.editPending),
+    deleted: terhapus,
+    viewOnce: sekali,
+    forwarded: !sembunyi && !!labelTeruskan(m) &&
+      type !== "location" && type !== "contact",
+    quote: kutipan,
+    reactions: sembunyi ? [] : reaksiTampil(m).map((r) => ({
+      emoji: bersihSurrogateJson(r.emoji),
+      fromRole: r.from
+        ? (r.from === o.clientId ? "self" : "partner") : null,
+    })),
+    durationMs: (!sembunyi && type === "voice" &&
+      Number.isFinite(m.dur) && m.dur >= 0)
+      ? Math.round(m.dur * 1000) : null,
+  };
+}
+function rencanaEksporJson(arr, pilihan, sekarang, opsi) {
+  const o = opsi || {};
+  // snapshot urut kronologis, maks 500 pesan tersimpan,
+  // saringan rentang sama persis .txt/.md
+  const urut = (Array.isArray(arr) ? arr : [])
+    .filter((m) => m && typeof m === "object" && !m.system)
+    .slice()
+    .sort((a, b) => (a.ts || 0) - (b.ts || 0) ||
+      String(a.id).localeCompare(String(b.id)))
+    .slice(-CETAK_MAKS);
+  const hasil = saringRentangEkspor(urut, pilihan, sekarang);
+  return {
+    kosong: hasil.arr.length === 0,
+    pesan: hasil.arr,
+    jumlah: hasil.arr.length,
+    hari: hasil.hari,
+    mulai: hasil.mulai,
+    sampai: hasil.sampai,
+    tersimpan: urut.length,
+    // antre hanya dikecualikan (dan dihitung) pada rentang
+    // bertanggal; di Semua antre ikut berstatus queued
+    antreDikecualikan: hasil.hari ? urut.filter((m) =>
+      m.status === "antre" || m.status === "mengirim").length : 0,
+    jumlahTerjadwal: Math.max(0, Math.trunc(o.jumlahTerjadwal) || 0),
+    jumlahDraf: Math.max(0, Math.trunc(o.jumlahDraf) || 0),
+    opsi: o,
+  };
+}
+function keputusanEksporJson(terkunci, rencana) {
+  return keputusanCetak(terkunci, rencana);
+}
+function buatDokumenJson(rencana, opsi) {
+  const o = opsi || {};
+  const sekarang = o.sekarang;
+  const terpotong = rencana.tersimpan >= CETAK_MAKS;
+  const dokumen = {
+    schema: "duan.chat-export",
+    schemaVersion: 1,
+    exportedAt: isoJson(sekarang),
+    exportedAtMs: Number.isFinite(sekarang) ? Math.trunc(sekarang) : null,
+    timezoneOffsetMinutes: Number.isFinite(sekarang)
+      ? -new Date(sekarang).getTimezoneOffset() : null,
+    range: {
+      kind: rencana.hari === 7 ? "7d" : rencana.hari === 30 ? "30d" : "all",
+      days: rencana.hari || null,
+      fromMs: rencana.hari ? rencana.mulai : null,
+      fromIso: rencana.hari ? isoJson(rencana.mulai) : null,
+      toMs: rencana.hari ? rencana.sampai
+        : (Number.isFinite(sekarang) ? Math.trunc(sekarang) : null),
+      toIso: isoJson(rencana.hari ? rencana.sampai : sekarang),
+    },
+    messageCount: rencana.jumlah,
+    historyLimit: CETAK_MAKS,
+    truncated: terpotong,
+    olderMessagesMayBeMissing: terpotong,
+    excluded: {
+      queued: rencana.antreDikecualikan,
+      scheduled: rencana.jumlahTerjadwal,
+      draft: rencana.jumlahDraf,
+    },
+    encrypted: false,
+    importable: false,
+    warning: "Berkas JSON ini tidak terenkripsi. Siapa pun yang " +
+      "mendapatkannya dapat membaca serta mencari dan mengolah isi " +
+      "dan waktu pesan secara massal dengan alat lain. Pasangan " +
+      "tidak diberi tahu. Berkas JSON ini tidak bisa diimpor balik " +
+      "ke Duan. Untuk impor, pakai ekspor .txt.",
+    messages: rencana.pesan.map((m, i) =>
+      pesanJson(m, i + 1, rencana.opsi)),
+  };
+  return JSON.stringify(dokumen, null, 2)
+    .replace(/</g, "\\u003c").replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029") + "\n";
+}
+// Kenali berkas .json di impor: dari ekstensi nama, atau dari
+// penanda skema ekspor JSON kalau namanya diganti .txt.
+function berkasJsonDuan(namaFile, teksAwal) {
+  if (/\.json$/i.test(String(namaFile || ""))) return true;
+  return typeof teksAwal === "string" &&
+    teksAwal.slice(0, 512).includes('"duan.chat-export"');
+}
+/* EKSPOR-JSON-SELESAI */
+function opsiEksporRiwayat() {
   let jumlahTerjadwal = 0, jumlahDraf = 0;
   try { jumlahTerjadwal = loadJadwal().length; } catch {}
   try {
@@ -4043,7 +4248,7 @@ function jalanEksporMd(pilihan, sekarang) {
     if ((kolom && kolom.value.trim()) || (drafTersimpan && drafTersimpan.t))
       jumlahDraf = 1;
   } catch {}
-  const rencana = rencanaCetak([...messages.values()], pilihan, sekarang, {
+  return {
     clientId,
     namaSaya: myName || "Saya",
     namaPasangan: partnerLabel(),
@@ -4052,7 +4257,11 @@ function jalanEksporMd(pilihan, sekarang) {
     zonaWaktu: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
     jumlahTerjadwal,
     jumlahDraf,
-  });
+  };
+}
+function jalanEksporMd(pilihan, sekarang) {
+  const rencana = rencanaCetak([...messages.values()], pilihan, sekarang,
+    opsiEksporRiwayat());
   const keputusan = keputusanEksporMd(eksporTerkunciPin(), rencana);
   if (keputusan === "terkunci") {
     $("exportDlg").close();
@@ -4072,6 +4281,36 @@ function jalanEksporMd(pilihan, sekarang) {
   });
   unduhBerkasTeks(isi, namaFileEksporRiwayat(rencana.hari, sekarang, "md"),
     "text/markdown", "file Markdown (.md)");
+}
+function jalanEksporJson(pilihan, sekarang) {
+  const rencana = rencanaEksporJson([...messages.values()], pilihan,
+    sekarang, opsiEksporRiwayat());
+  const keputusan = keputusanEksporJson(eksporTerkunciPin(), rencana);
+  if (keputusan === "terkunci") {
+    $("exportDlg").close();
+    toast("PIN terkunci, ekspor dibatalkan. Buka kunci dulu ya.");
+    return;
+  }
+  if (keputusan === "kosong") {
+    // rentang kosong: tidak ada berkas, label di dialog saja,
+    // sama seperti ekspor .txt/.md
+    $("exportKosong").hidden = false;
+    return;
+  }
+  let isi;
+  try { isi = buatDokumenJson(rencana, { sekarang }); }
+  catch {
+    toast("ekspor .json gagal dibuat, riwayatmu tidak berubah. Coba rentang lebih sempit atau format .txt/.md ya.");
+    return;
+  }
+  if (new Blob([isi]).size > EKSPOR_JSON_MAKS_BYTE) {
+    // jangan potong diam-diam (Vili): tawarkan jalan keluar
+    toast("hasil .json lebih dari 8 MB, jadi tidak dibuat. Coba rentang lebih sempit atau format .txt/.md ya.");
+    return;
+  }
+  $("exportDlg").close();
+  unduhBerkasTeks(isi, namaFileEksporRiwayat(rencana.hari, sekarang, "json"),
+    "application/json", "file JSON (.json)");
 }
 let cetakSedangJalan = false;
 function cetakTerkunciPin() {
@@ -4506,6 +4745,10 @@ $("importChatInput").addEventListener("change", async (e) => {
     toast("Berkas .md tidak bisa diimpor. Pilih berkas ekspor .txt Duan.");
     return;
   }
+  if (berkasJsonDuan(file.name)) {
+    toast("Berkas .json tidak bisa diimpor. Pilih berkas ekspor .txt Duan.");
+    return;
+  }
   if (!/\.txt$/i.test(file.name)) {
     toast("Berkas ini bukan ekspor Duan yang dikenali. Tidak ada pesan yang diimpor.");
     return;
@@ -4524,6 +4767,10 @@ $("importChatInput").addEventListener("change", async (e) => {
       .decode(await file.arrayBuffer());
     if (berkasMdDuan(file.name, teks)) {
       toast("Berkas .md tidak bisa diimpor. Pilih berkas ekspor .txt Duan.");
+      return;
+    }
+    if (berkasJsonDuan(file.name, teks)) {
+      toast("Berkas .json tidak bisa diimpor. Pilih berkas ekspor .txt Duan.");
       return;
     }
     parsed = parseEksporDuan(teks);
