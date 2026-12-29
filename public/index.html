@@ -502,6 +502,31 @@ button{touch-action:manipulation}
   -webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere;
   white-space:pre-wrap}
 .pratinjau-isi pre{display:inline;margin:0;padding:0;background:none;white-space:pre-wrap}
+/* tombol format: strip tipis satu baris di atas kolom ketik,
+   di dalam composer-wrap yang menempel bawah jadi kolom ketik
+   tidak bergeser; target sentuh 44px, layar sempit muat
+   (4 tombol + jarak = 194px). Sakelar mati atau PIN
+   terkunci menyembunyikan strip dan petunjuknya total. */
+.format-strip{display:flex;gap:6px;max-width:920px;margin:0 auto;padding:0 2px 6px}
+.format-strip[hidden]{display:none}
+.format-strip button{min-width:44px;min-height:44px;flex:none;border:1.5px solid var(--line);
+  border-radius:12px;background:var(--surface2);color:var(--ink);cursor:pointer;
+  font:inherit;font-size:1rem;display:grid;place-items:center;padding:0}
+.format-strip button[aria-pressed="true"]{background:var(--accent);
+  color:var(--accent-ink);border-color:var(--accent)}
+.format-strip button:focus-visible,.petunjuk-format button:focus-visible{
+  outline:2px solid var(--accent);outline-offset:2px}
+.petunjuk-format{display:flex;gap:10px;align-items:center;flex-wrap:wrap;
+  max-width:920px;margin:0 auto;padding:0 2px 8px;font-size:.88rem;color:var(--muted)}
+.petunjuk-format[hidden]{display:none}
+.petunjuk-format span{flex:1;min-width:min(240px,100%)}
+.petunjuk-format button{min-height:44px;flex:none;border:1.5px solid var(--line);
+  border-radius:999px;background:var(--surface2);color:var(--ink);cursor:pointer;
+  font:inherit;font-weight:650;padding:8px 16px}
+body.terkunci .format-strip,body.terkunci .petunjuk-format{display:none!important}
+@media (forced-colors:active){
+  .format-strip button[aria-pressed="true"]{outline:2px solid CanvasText}
+}
 .pollbubble{min-width:min(74vw,340px);white-space:normal}
 .pollhead{font-size:.8rem;font-weight:700;opacity:.8}
 .pollq{font-weight:750;margin:2px 0 10px;overflow-wrap:anywhere}
@@ -1053,6 +1078,16 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
       <div class="sr" id="vnRantaiUmum" aria-live="polite"></div>
       <div class="balascepat-chips" id="balasCepatChips" role="group" aria-label="Balas cepat" hidden></div>
       <div class="sr" id="balasCepatUmum" aria-live="polite"></div>
+      <div class="petunjuk-format" id="petunjukFormat" hidden>
+        <span>Tombol ini menambahkan penanda format ke teks. Penanda ikut terkirim apa adanya; pasangan dapat mematikan tampilan format di perangkatnya.</span>
+        <button type="button" id="petunjukFormatTutup">Mengerti</button>
+      </div>
+      <div class="format-strip" id="formatStrip" role="group" aria-label="Format teks" hidden>
+        <button type="button" data-format="tebal" aria-pressed="false" aria-label="Format tebal, bintang teks bintang" title="Tebal *teks*"><strong aria-hidden="true">B</strong></button>
+        <button type="button" data-format="miring" aria-pressed="false" aria-label="Format miring, garis bawah teks garis bawah" title="Miring _teks_"><em aria-hidden="true">I</em></button>
+        <button type="button" data-format="coret" aria-pressed="false" aria-label="Format coret, tilde teks tilde" title="Coret ~teks~"><s aria-hidden="true">S</s></button>
+        <button type="button" data-format="kode" aria-pressed="false" aria-label="Format monospace, tiga backtick teks tiga backtick" title="Monospace ```teks```"><code aria-hidden="true">&lt;/&gt;</code></button>
+      </div>
       <div class="pratinjau-format" id="pratinjauFormat" aria-hidden="true" hidden>
         <span class="pratinjau-label">Pratinjau</span><span class="pratinjau-isi" id="pratinjauFormatIsi"></span>
       </div>
@@ -1175,7 +1210,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <p class="note">Ukuran teks cuma mengubah tampilan di perangkat ini, tidak terkirim ke dia dan tidak ke server. Foto, stiker, dan tombol tidak ikut membesar.</p>
     <button class="btn ghost" id="formatTeksBtn" aria-pressed="true">Format teks &amp; pratinjau: nyala</button>
     <p class="note" id="formatTeksContoh"></p>
-    <p class="note">Tulis *tebal*, _miring_, ~coret~, atau ```kode``` di pesan. Tampilkan teks tebal, miring, coret, dan monospace, beserta pratinjau saat mengetik di atas kolom ketik. Format dan pratinjau hanya mengubah tampilan di perangkat ini. Isi terkirim tetap teks mentah dengan penanda format; tampilan pasangan bisa berbeda bila sakelar formatnya mati atau versinya lama, jadi penerima mungkin melihat penandanya apa adanya. Penanda harus menempel kata dan tidak berpasangan tampil apa adanya; tautan tetap teks biasa, tidak berubah jadi tautan aktif. Pratinjau hanya dari teks yang sedang kamu ketik, tidak menyimpan salinan, tidak mengirim sinyal apa pun, dan hilang saat pesan terkirim atau PIN terkunci. Kutipan, pesan berbintang, sematan, ekspor HTML, dan cetak mengikuti tampilan format ini, sedangkan pencarian dan ekspor .txt/.md menampilkan teks mentah dengan penandanya. Matikan sakelar ini buat melihat teks mentah persis seperti terkirim dan menyembunyikan pratinjau. Pilihan ini cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
+    <p class="note">Tulis *tebal*, _miring_, ~coret~, atau ```kode``` di pesan. Tampilkan teks tebal, miring, coret, dan monospace, beserta pratinjau saat mengetik di atas kolom ketik. Tombol format kecil (tebal, miring, coret, monospace) di atas kolom ketik membungkus teks terpilih atau kata di kursor dengan penanda yang sama, dan menekan tombol yang sama lagi melepasnya; tombol hanya tampil bila sakelar ini nyala dan PIN tidak terkunci, termasuk saat mengedit pesan. Petunjuk sekali pakai sesudah tombol format pertama dipakai tersimpan hanya di perangkat ini. Format, pratinjau, dan tombol format hanya mengubah tampilan dan teks di kolom ketik perangkat ini. Isi terkirim tetap teks mentah dengan penanda format; tampilan pasangan bisa berbeda bila sakelar formatnya mati atau versinya lama, jadi penerima mungkin melihat penandanya apa adanya. Penanda harus menempel kata dan tidak berpasangan tampil apa adanya; tautan tetap teks biasa, tidak berubah jadi tautan aktif. Pratinjau hanya dari teks yang sedang kamu ketik, tidak menyimpan salinan, tidak mengirim sinyal apa pun, dan hilang saat pesan terkirim atau PIN terkunci. Kutipan, pesan berbintang, sematan, ekspor HTML, dan cetak mengikuti tampilan format ini, sedangkan pencarian dan ekspor .txt/.md menampilkan teks mentah dengan penandanya. Matikan sakelar ini buat melihat teks mentah persis seperti terkirim dan menyembunyikan pratinjau serta tombol format. Pilihan ini cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <label id="temaLabel">Tema</label>
     <div id="temaList" role="radiogroup" aria-labelledby="temaLabel" style="display:grid;gap:8px">
       <button type="button" class="btn ghost" role="radio" aria-checked="false" data-tema="system"><span class="tema-nama">Ikut sistem</span> <span class="tema-status"></span><small>Mengikuti tema perangkat ini.</small></button>
@@ -2503,6 +2538,291 @@ function formatKeHtml(teksMentah, escape, aktif) {
   }).join("");
   return tulis(parseFormatTeks(teksMentah));
 }
+// Tombol format di atas kolom ketik (Tyr/Thor/Freyr/Ebisu/
+// Hlin/Ve/Amun/Audumla 29 Des 20.01): alat ketik lokal
+// saja, isi terkirim tetap teks mentah berpenanda, tidak
+// mengirim sinyal apa pun. Penanda mengikuti parser di
+// atas persis: tebal *, miring _, coret ~, monospace
+// hanya tiga backtick (satu backtick tidak didukung
+// parser, jadi tidak dipakai tombol). Membungkus teks
+// terpilih (spasi tepi dikeluarkan dari bungkus), tanpa
+// pilihan membungkus kata di kursor, tanpa kata
+// menyisipkan pasangan penanda dengan kursor di tengah.
+// Menekan lagi pada teks yang sudah terbungkus jenis yang
+// sama melepas penandanya; beda jenis boleh bersarang.
+// Pilihan yang memotong penanda lama, memuat penanda
+// jenis yang sama, atau menempel huruf di sisi yang
+// membuat parser menampilkannya literal ditolak diam-
+// diam tanpa mengubah teks (Thor), dan hasil bungkus
+// diverifikasi ke parser sendiri sebelum diterima.
+// Pilihan banyak baris: monospace membungkus sekali
+// (pagar tiga backtick, baris baru di dalam pagar),
+// tebal/miring/coret per baris tidak kosong (Tyr).
+const PENANDA_FORMAT = { tebal: "*", miring: "_", coret: "~", kode: "```" };
+function petunjukFormatNilai(raw) { return raw === "1"; }
+// Pasangan penanda yang benar-benar dirender parser,
+// dengan posisi persisnya; penanda literal tidak masuk.
+function pasanganPenandaFormat(teksMentah) {
+  const teks = String(teksMentah == null ? "" : teksMentah);
+  const pasangan = [], tumpuk = [];
+  let batasPenanda = -1, kode = null;
+  const batasBuka = (i) => i === 0 || /\s/.test(teks[i - 1]) ||
+    batasPenanda === i;
+  const batasTutup = (j) => j >= teks.length || /\s/.test(teks[j]) ||
+    !/[\p{L}\p{N}]/u.test(teks[j]);
+  let i = 0;
+  while (i < teks.length) {
+    if (kode) {
+      if (teks.startsWith("```", i) && batasTutup(i + 3)) {
+        if (i > kode.isiMulai)
+          pasangan.push({ ...kode, isiSelesai: i, selesai: i + 3 });
+        kode = null; batasPenanda = i + 3; i += 3;
+      } else i++;
+      continue;
+    }
+    if (teks[i] === "\n") { tumpuk.length = 0; i++; continue; }
+    if (teks.startsWith("```", i) && !tumpuk.length && batasBuka(i)) {
+      kode = { jenis: "kode", penanda: "```", mulai: i, isiMulai: i + 3 };
+      batasPenanda = i + 3; i += 3; continue;
+    }
+    let penanda = "", jenis = "";
+    const atas = tumpuk[tumpuk.length - 1];
+    if (teks.startsWith("**", i) &&
+        !(atas && atas.jenis === "tebal" && atas.penanda === "*")) {
+      penanda = "**"; jenis = "tebal";
+    } else if (teks[i] === "*") { penanda = "*"; jenis = "tebal"; }
+    else if (teks[i] === "_") { penanda = "_"; jenis = "miring"; }
+    else if (teks[i] === "~") { penanda = "~"; jenis = "coret"; }
+    if (!penanda) { i++; continue; }
+    const sesudah = i + penanda.length;
+    if (atas && atas.jenis === jenis && atas.penanda === penanda &&
+        !/\s/.test(teks[i - 1] || " ") && batasTutup(sesudah)) {
+      tumpuk.pop();
+      pasangan.push({ ...atas, isiSelesai: i, selesai: sesudah });
+      batasPenanda = sesudah; i = sesudah; continue;
+    }
+    const berikut = teks[sesudah];
+    if (batasBuka(i) && berikut && !/\s/.test(berikut) &&
+        berikut !== penanda[0] &&
+        !tumpuk.some((x) => x.jenis === jenis)) {
+      tumpuk.push({ jenis, penanda, mulai: i, isiMulai: sesudah });
+      batasPenanda = sesudah; i = sesudah; continue;
+    }
+    i = sesudah;
+  }
+  return pasangan.sort((x, y) => x.mulai - y.mulai);
+}
+function hitungSimpulFormat(simpul, hitung) {
+  for (const n of simpul) {
+    if (n.jenis === "teks") continue;
+    hitung[n.jenis] = (hitung[n.jenis] || 0) + 1;
+    if (n.anak) hitungSimpulFormat(n.anak, hitung);
+  }
+  return hitung;
+}
+// Rencana satu tekanan tombol: null berarti ditolak
+// diam-diam, selain itu { teks, mulai, selesai, aksi }
+// dengan mulai/selesai pilihan sesudahnya.
+function rencanaBungkusFormat(teksMentah, mulaiMentah, selesaiMentah, jenis) {
+  const teks = String(teksMentah == null ? "" : teksMentah);
+  const penanda = PENANDA_FORMAT[jenis];
+  if (!penanda) return null;
+  let a = Math.max(0, Math.min(teks.length, mulaiMentah | 0));
+  let b = Math.max(0, Math.min(teks.length, selesaiMentah | 0));
+  if (a > b) [a, b] = [b, a];
+  const pasangan = pasanganPenandaFormat(teks);
+  const hitungAwal = hitungSimpulFormat(parseFormatTeks(teks), {});
+  const sahBungkus = (baru, jumlah) => {
+    const h = hitungSimpulFormat(parseFormatTeks(baru), {});
+    if ((h[jenis] || 0) !== (hitungAwal[jenis] || 0) + jumlah) return false;
+    return Object.keys(hitungAwal).every((k) =>
+      k === jenis || (h[k] || 0) >= hitungAwal[k]);
+  };
+  // lepas satu pasangan: penanda pembuka dan penutup
+  // dibuang, untuk blok monospace baris baru pagarnya
+  // ikut dibuang; pilihan/kursor dipetakan ke isi
+  const lepas = (p, selA, selB) => {
+    let buka = p.penanda.length, tutup = p.penanda.length;
+    if (p.jenis === "kode") {
+      if (teks[p.isiMulai] === "\n") buka++;
+      if (teks[p.isiSelesai - 1] === "\n" &&
+          p.isiSelesai - 1 >= p.isiMulai + (buka - 3)) tutup++;
+    }
+    const baru = teks.slice(0, p.mulai) +
+      teks.slice(p.mulai + buka, p.selesai - tutup) +
+      teks.slice(p.selesai);
+    const petakan = (x) => x <= p.mulai ? x
+      : x < p.mulai + buka ? p.mulai
+      : x <= p.selesai - tutup ? x - buka
+      : x < p.selesai ? p.selesai - tutup - buka
+      : x - buka - tutup;
+    return { teks: baru, mulai: petakan(selA),
+      selesai: petakan(selB), aksi: "lepas" };
+  };
+  const sisipPasangan = (x) => ({
+    teks: teks.slice(0, x) + penanda + penanda + teks.slice(x),
+    mulai: x + penanda.length, selesai: x + penanda.length,
+    aksi: "sisip" });
+  // kursor tanpa pilihan: di dalam pasangan jenis yang
+  // sama melepasnya, di dalam monospace jenis lain
+  // ditolak, kata di kursor dibungkus, tanpa kata
+  // pasangan penanda disisipkan
+  let kursorKata = -1;
+  if (a === b) {
+    const diDalam = pasangan.filter((p) => a >= p.mulai && a <= p.selesai);
+    const sama = diDalam.find((p) => p.jenis === jenis);
+    if (sama) return lepas(sama, a, a);
+    if (diDalam.some((p) => p.jenis === "kode")) return null;
+    if (diDalam.some((p) => (a > p.mulai && a < p.isiMulai) ||
+        (a > p.isiSelesai && a < p.selesai))) return null;
+    const kata = /[\p{L}\p{N}\p{M}]/u;
+    let kiri = a, kanan = a;
+    while (kiri > 0 && kata.test(teks[kiri - 1])) kiri--;
+    while (kanan < teks.length && kata.test(teks[kanan])) kanan++;
+    if (kanan === a && kiri === a) return sisipPasangan(a);
+    // kata utuh yang menyentuh kursor: kursor di dalam
+    // kata, di awal kata, atau di akhir kata; kursor di
+    // spasi/tanda baca yang tidak menyentuh kata sudah
+    // kembali sebagai sisip pasangan di atas
+    kursorKata = a - kiri;
+    b = kanan; a = kiri;
+  }
+  // spasi tepi pilihan dikeluarkan dari bungkus
+  const aMentah = a, bMentah = b;
+  while (a < b && /\s/.test(teks[a])) a++;
+  while (b > a && /\s/.test(teks[b - 1])) b--;
+  if (a === b) return sisipPasangan(aMentah);
+  if (kursorKata >= 0) kursorKata = Math.min(kursorKata, b - a);
+  // pilihan persis sepasang penanda jenis yang sama
+  // (termasuk **tebal**) dilepas, walau konteksnya
+  // membuat parser menampilkannya literal
+  const persis = teks.slice(a, b);
+  for (const p of [penanda, ...(jenis === "tebal" ? ["**"] : [])]) {
+    if (persis.length > p.length * 2 && persis.startsWith(p) &&
+        persis.endsWith(p) &&
+        !persis.slice(p.length, -p.length).includes(p[0])) {
+      const isi = persis.slice(p.length, -p.length);
+      if (!/^\s|\s$/.test(isi) && (jenis === "kode" || !isi.includes("\n")))
+        return { teks: teks.slice(0, a) + isi + teks.slice(b),
+          mulai: a, selesai: a + isi.length, aksi: "lepas" };
+    }
+  }
+  // pilihan memotong pasangan penanda lama ditolak;
+  // pilihan di dalam isi pasangan jenis yang sama
+  // melepas pasangan itu, di dalam monospace jenis
+  // lain ditolak
+  const isiPilihan = teks.slice(a, b);
+  for (const p of pasangan) {
+    const tumpang = a < p.selesai && b > p.mulai;
+    if (!tumpang) continue;
+    const diIsi = a >= p.isiMulai && b <= p.isiSelesai;
+    const utuh = a <= p.mulai && b >= p.selesai;
+    if (a === p.mulai && b === p.selesai && p.jenis === jenis)
+      return lepas(p, p.isiMulai, p.isiSelesai);
+    if (diIsi && p.jenis === jenis)
+      return lepas(p, a, b);
+    if (diIsi && p.jenis === "kode") return null;
+    if (!diIsi && !utuh) return null;
+    // pilihan banyak baris yang memuat pasangan jenis
+    // yang sama ditoggle per baris di bawah, bukan ditolak
+    if (utuh && p.jenis === jenis &&
+        !(jenis !== "kode" && isiPilihan.includes("\n"))) return null;
+    if (utuh && p.jenis === "kode" && jenis !== "kode") return null;
+  }
+  const isi = teks.slice(a, b);
+  if (jenis === "kode") {
+    if (isi.includes("```")) return null;
+    const banyakBaris = isi.includes("\n");
+    const buka = banyakBaris ? "```\n" : "```";
+    const tutup = banyakBaris ? "\n```" : "```";
+    const baru = teks.slice(0, a) + buka + isi + tutup + teks.slice(b);
+    if (!sahBungkus(baru, 1)) return null;
+    if (kursorKata >= 0) {
+      const k = a + buka.length + kursorKata;
+      return { teks: baru, mulai: k, selesai: k, aksi: "bungkus" };
+    }
+    return { teks: baru, mulai: a + buka.length,
+      selesai: a + buka.length + isi.length, aksi: "bungkus" };
+  }
+  const bungkusSatu = (x, y) => {
+    const baru = teks.slice(0, x) + penanda + teks.slice(x, y) +
+      penanda + teks.slice(y);
+    return sahBungkus(baru, 1) ? baru : null;
+  };
+  if (!isi.includes("\n")) {
+    if (isi.includes(penanda)) return null;
+    const baru = bungkusSatu(a, b);
+    if (!baru) return null;
+    if (kursorKata >= 0) {
+      const k = a + penanda.length + kursorKata;
+      return { teks: baru, mulai: k, selesai: k, aksi: "bungkus" };
+    }
+    return { teks: baru, mulai: a + penanda.length,
+      selesai: b + penanda.length, aksi: "bungkus" };
+  }
+  // banyak baris: tiap baris tidak kosong ditoggle
+  // sendiri, baris kosong dilewati; satu baris yang
+  // tidak bisa dibungkus bersih menolak semuanya
+  const sunting = [];
+  let jumlahBungkus = 0, jumlahLepas = 0;
+  let barisMulai = a;
+  const baris = [];
+  for (let i = a; i <= b; i++) {
+    if (i === b || teks[i] === "\n") {
+      baris.push([barisMulai, i]); barisMulai = i + 1;
+    }
+  }
+  for (const [x0, y0] of baris) {
+    let x = x0, y = y0;
+    while (x < y && /[ \t]/.test(teks[x])) x++;
+    while (y > x && /[ \t]/.test(teks[y - 1])) y--;
+    if (x === y) continue;
+    const p = pasangan.find((q) => q.jenis === jenis &&
+      ((q.mulai === x && q.selesai === y) ||
+       (q.isiMulai === x && q.isiSelesai === y)));
+    if (p) {
+      sunting.push([p.mulai, p.isiMulai, ""], [p.isiSelesai, p.selesai, ""]);
+      jumlahLepas++;
+      continue;
+    }
+    if (teks.slice(x, y).includes(penanda)) return null;
+    if (pasangan.some((q) => q.jenis === "kode" &&
+        x < q.selesai && y > q.mulai)) return null;
+    sunting.push([x, x, penanda], [y, y, penanda]);
+    jumlahBungkus++;
+  }
+  if (!jumlahBungkus && !jumlahLepas) return null;
+  let baru = teks;
+  for (const [x, y, ganti] of [...sunting].sort((p, q) => q[0] - p[0]))
+    baru = baru.slice(0, x) + ganti + baru.slice(y);
+  const h = hitungSimpulFormat(parseFormatTeks(baru), {});
+  if ((h[jenis] || 0) !==
+        (hitungAwal[jenis] || 0) + jumlahBungkus - jumlahLepas)
+    return null;
+  if (Object.keys(hitungAwal).some((k) => k !== jenis &&
+      (h[k] || 0) < hitungAwal[k])) return null;
+  const delta = sunting.reduce((s, [x, y, g]) =>
+    s + g.length - (y - x), 0);
+  const awalRentang = Math.min(a, ...sunting.map(([x]) => x));
+  return { teks: baru, mulai: awalRentang,
+    selesai: b + delta + (a - awalRentang), aksi: "bungkus" };
+}
+// Jenis format yang sedang aktif di kursor/pilihan,
+// buat aria-pressed tombolnya (Ebisu).
+function formatAktifDi(teksMentah, mulaiMentah, selesaiMentah) {
+  const teks = String(teksMentah == null ? "" : teksMentah);
+  let a = Math.max(0, Math.min(teks.length, mulaiMentah | 0));
+  let b = Math.max(0, Math.min(teks.length, selesaiMentah | 0));
+  if (a > b) [a, b] = [b, a];
+  const aktif = [];
+  for (const p of pasanganPenandaFormat(teks)) {
+    const kena = a === b
+      ? a >= p.mulai && a <= p.selesai
+      : a >= p.mulai && b <= p.selesai;
+    if (kena && !aktif.includes(p.jenis)) aktif.push(p.jenis);
+  }
+  return aktif;
+}
 /* FORMAT-TEKS-SELESAI */
 let formatTeksAktif = (() => {
   try { return formatTeksNilai(localStorage.getItem("duan:formatTeks")); }
@@ -2520,6 +2840,8 @@ function segarkanFormatTeks() {
     contoh.replaceChildren();
     tambahFormatKe(contoh, FORMAT_TEKS_CONTOH, document, formatTeksAktif);
   }
+  if (typeof segarkanTombolFormat === "function")
+    segarkanTombolFormat();
 }
 /* strip pratinjau format di atas kolom ketik: debounce
    sekitar 100 ms (Lodurr), keadaan dibekukan selama
@@ -2593,6 +2915,94 @@ document.getElementById("input")?.addEventListener("compositionstart", () => {
 document.getElementById("input")?.addEventListener("compositionend", () => {
   pratinjauKomposisi = false;
   jadwalPratinjauFormat();
+});
+/* tombol format di atas kolom ketik: hanya tampil bila
+   sakelar format nyala dan PIN tidak terkunci (Ebisu),
+   termasuk saat mengedit pesan karena kolomnya sama.
+   pointerdown dicegah mengambil fokus supaya papan
+   ketik tidak berkedip dan pilihan tidak hilang
+   (Audumla); aktivasi keyboard/pembaca layar tetap
+   bisa dan fokus dikembalikan sinkron ke kolom ketik.
+   Teks diubah lewat setRangeText pada rentang bedanya
+   saja supaya riwayat undo bawaan sedapat mungkin
+   utuh, tanpa peristiwa input buatan: tidak ada sinyal
+   mengetik, jaringan, atau clipboard dari tombol ini
+   (Amun), draf dan pratinjau disegarkan langsung.
+   Komposisi IME yang sedang berjalan tidak dirusak:
+   tombol diam selama komposisi. Petunjuk sekali pakai
+   (Ve) tampil sesudah pemakaian pertama yang berhasil
+   dan penanda tutupnya hanya di perangkat ini. */
+let petunjukFormatTampil = false;
+function segarkanTombolFormat() {
+  const strip = document.getElementById("formatStrip");
+  const petunjuk = document.getElementById("petunjukFormat");
+  const kolom = document.getElementById("input");
+  const tampil = formatTeksAktif && !pratinjauTerkunciPin();
+  if (strip) strip.hidden = !tampil;
+  if (petunjuk) petunjuk.hidden = !(tampil && petunjukFormatTampil);
+  if (!strip || !kolom) return;
+  const aktif = tampil ? formatAktifDi(kolom.value,
+    kolom.selectionStart ?? 0, kolom.selectionEnd ?? 0) : [];
+  for (const tombol of strip.querySelectorAll("[data-format]"))
+    tombol.setAttribute("aria-pressed",
+      String(aktif.includes(tombol.dataset.format)));
+}
+function terapkanTombolFormat(jenis) {
+  const kolom = document.getElementById("input");
+  if (!kolom || !formatTeksAktif || pratinjauTerkunciPin() ||
+      pratinjauKomposisi) return;
+  const rencana = rencanaBungkusFormat(kolom.value,
+    kolom.selectionStart ?? 0, kolom.selectionEnd ?? 0, jenis);
+  if (!rencana || rencana.teks.length > 4000) return;
+  const lama = kolom.value, baru = rencana.teks;
+  let awal = 0;
+  while (awal < lama.length && awal < baru.length &&
+      lama[awal] === baru[awal]) awal++;
+  let akhirLama = lama.length, akhirBaru = baru.length;
+  while (akhirLama > awal && akhirBaru > awal &&
+      lama[akhirLama - 1] === baru[akhirBaru - 1]) {
+    akhirLama--; akhirBaru--;
+  }
+  try {
+    kolom.setRangeText(baru.slice(awal, akhirBaru),
+      awal, akhirLama, "end");
+  } catch { kolom.value = baru; }
+  if (document.activeElement !== kolom)
+    kolom.focus({ preventScroll: true });
+  try { kolom.setSelectionRange(rencana.mulai, rencana.selesai); }
+  catch {}
+  if (typeof autogrow === "function") autogrow();
+  if (typeof scheduleDraft === "function") scheduleDraft();
+  segarkanPratinjauFormat();
+  try {
+    if (!petunjukFormatNilai(
+        localStorage.getItem("duan:petunjukFormatTombol")))
+      petunjukFormatTampil = true;
+  } catch {}
+  segarkanTombolFormat();
+}
+document.getElementById("formatStrip")
+  ?.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("[data-format]")) e.preventDefault();
+  });
+document.getElementById("formatStrip")
+  ?.addEventListener("click", (e) => {
+    const tombol = e.target.closest("[data-format]");
+    if (tombol) terapkanTombolFormat(tombol.dataset.format);
+  });
+document.getElementById("petunjukFormatTutup")
+  ?.addEventListener("click", () => {
+    petunjukFormatTampil = false;
+    try {
+      localStorage.setItem("duan:petunjukFormatTombol", "1");
+    } catch {}
+    segarkanTombolFormat();
+    document.getElementById("input")?.focus({ preventScroll: true });
+  });
+document.addEventListener("selectionchange", () => {
+  if (document.activeElement ===
+      document.getElementById("input"))
+    segarkanTombolFormat();
 });
 segarkanFormatTeks();
 document.getElementById("formatTeksBtn")?.addEventListener("click", () => {
@@ -14676,6 +15086,7 @@ function pinKunci() {
   // strip disembunyikan dan isinya dikosongkan, tidak ada
   // salinan draf tampil di bawah layar kunci (Modi).
   try { sembunyikanPratinjauFormat(); } catch {}
+  try { segarkanTombolFormat(); } catch {}
   if (typeof sinkronPinSw === "function") sinkronPinSw();
   document.body.classList.add("terkunci");
   pinTampil("terkunci", "Masukkan PIN buat membuka chat di perangkat ini.", "Buka", false);
@@ -14694,6 +15105,7 @@ function pinBukaLayar() {
   if (typeof renderPengingatCadangan === "function") renderPengingatCadangan();
   // pratinjau draf tampil lagi sesudah kunci dibuka
   try { segarkanPratinjauFormat(); } catch {}
+  try { segarkanTombolFormat(); } catch {}
   if (typeof renderBalasCepat === "function") renderBalasCepat();
   if (typeof renderAntreUnggah === "function") renderAntreUnggah();
   if (typeof sinkronPinSw === "function") sinkronPinSw();

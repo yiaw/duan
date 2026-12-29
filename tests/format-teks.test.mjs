@@ -20,7 +20,9 @@ const api = new Function(kode + `
   return { parseFormatTeks, tambahFormatKe, tambahSimpulKe,
     formatKeHtml, formatTeksNilai, FORMAT_TEKS_MAKS_PASANGAN,
     FORMAT_TEKS_CONTOH, adaFormatTeks, rencanaPratinjauFormat,
-    teksSimpulFormat, PRATINJAU_MAKS_TAMPIL };`)();
+    teksSimpulFormat, PRATINJAU_MAKS_TAMPIL,
+    rencanaBungkusFormat, formatAktifDi,
+    petunjukFormatNilai };`)();
 
 // Representasi pohon buat assert ringkas.
 function gambar(simpul) {
@@ -305,4 +307,163 @@ test("permukaan pratinjau: strip, aria, debounce, IME, PIN, draf", () => {
   // render strip hanya simpul hasil parser, bukan innerHTML isi
   assert.ok(html.includes("tambahSimpulKe(isi, rencana.simpul, document)"));
   assert.ok(!html.includes("pratinjauFormatIsi\").innerHTML"));
+});
+
+const bungkus = api.rencanaBungkusFormat;
+
+test("tombol format: pilihan terbungkus, pilihan tetap di isi", () => {
+  assert.deepEqual(bungkus("halo dunia", 5, 10, "tebal"),
+    { teks: "halo *dunia*", mulai: 6, selesai: 11, aksi: "bungkus" });
+  assert.equal(bungkus("halo dunia", 5, 10, "miring").teks,
+    "halo _dunia_");
+  assert.equal(bungkus("halo dunia", 5, 10, "coret").teks,
+    "halo ~dunia~");
+  // monospace parser hanya tiga backtick, bukan satu
+  assert.equal(bungkus("halo dunia", 5, 10, "kode").teks,
+    "halo ```dunia```");
+  assert.equal(hasil(bungkus("halo dunia", 5, 10, "kode").teks),
+    "halo [code:dunia]");
+  // pilihan terbalik dinormalkan
+  assert.equal(bungkus("halo dunia", 10, 5, "tebal").teks,
+    "halo *dunia*");
+});
+
+test("tombol format: spasi tepi dikeluarkan dari bungkus", () => {
+  const r = bungkus("halo  dunia  ya", 4, 13, "tebal");
+  assert.equal(r.teks, "halo  *dunia*  ya");
+  assert.equal(r.mulai, 7); assert.equal(r.selesai, 12);
+  assert.equal(hasil(r.teks), "halo  [b:dunia]  ya");
+});
+
+test("tombol format: kata di kursor, kosong sisip pasangan", () => {
+  const kata = bungkus("halo dunia", 7, 7, "tebal");
+  assert.equal(kata.teks, "halo *dunia*");
+  assert.equal(kata.mulai, 8); assert.equal(kata.selesai, 8);
+  // kursor di awal dan akhir kata membungkus kata itu
+  assert.equal(bungkus("halo dunia", 5, 5, "tebal").teks,
+    "halo *dunia*");
+  assert.equal(bungkus("halo dunia", 4, 4, "tebal").teks,
+    "*halo* dunia");
+  // kolom kosong dan kursor di spasi: pasangan penanda,
+  // kursor di tengah, siap mengetik
+  assert.deepEqual(bungkus("", 0, 0, "tebal"),
+    { teks: "**", mulai: 1, selesai: 1, aksi: "sisip" });
+  assert.deepEqual(bungkus("halo  dunia", 5, 5, "miring"),
+    { teks: "halo __ dunia", mulai: 6, selesai: 6, aksi: "sisip" });
+  assert.deepEqual(bungkus("", 0, 0, "kode"),
+    { teks: "``````", mulai: 3, selesai: 3, aksi: "sisip" });
+});
+
+test("tombol format: tekan lagi melepas, isi dan kursor utuh", () => {
+  assert.deepEqual(bungkus("*tebal*", 1, 6, "tebal"),
+    { teks: "tebal", mulai: 0, selesai: 5, aksi: "lepas" });
+  assert.equal(bungkus("*tebal*", 0, 7, "tebal").teks, "tebal");
+  assert.equal(bungkus("**tebal**", 0, 9, "tebal").teks, "tebal");
+  // kursor di dalam frasa berformat melepas seluruhnya
+  const frasa = bungkus("*tebal sekali*", 9, 9, "tebal");
+  assert.equal(frasa.teks, "tebal sekali");
+  assert.equal(frasa.mulai, 8); assert.equal(frasa.aksi, "lepas");
+  // bungkus lalu lepas mengembalikan teks persis
+  const sekali = bungkus("halo dunia", 5, 10, "coret");
+  const kembali = bungkus(sekali.teks, sekali.mulai, sekali.selesai,
+    "coret");
+  assert.equal(kembali.teks, "halo dunia");
+});
+
+test("tombol format: bersarang beda jenis, lepas yang tepat", () => {
+  const sarang = bungkus("_miring_", 1, 7, "tebal");
+  assert.equal(sarang.teks, "_*miring*_");
+  assert.equal(hasil(sarang.teks), "[i:[b:miring]]");
+  // melepas tebal di dalam miring tidak menyentuh miring
+  assert.equal(bungkus("_*miring*_", 2, 8, "tebal").teks, "_miring_");
+  // melepas miring luar tidak menyentuh tebal di dalam
+  assert.equal(bungkus("*tebal _miring_*", 8, 14, "tebal").teks,
+    "tebal _miring_");
+  assert.deepEqual(api.formatAktifDi("*tebal _miring_*", 9, 9),
+    ["tebal", "miring"]);
+  assert.deepEqual(api.formatAktifDi("halo dunia", 7, 7), []);
+});
+
+test("tombol format: pilihan memotong penanda lama ditolak diam-diam", () => {
+  // separuh masuk pasangan lama: tidak berubah sama sekali
+  assert.equal(bungkus("*tebal* dunia", 3, 12, "miring"), null);
+  assert.equal(bungkus("halo *tebal*", 3, 9, "miring"), null);
+  // memuat pasangan jenis yang sama plus teks lain
+  assert.equal(bungkus("*tebal* dunia", 0, 12, "tebal"), null);
+  // penanda jenis yang sama tak berpasangan di dalam pilihan
+  assert.equal(bungkus("a*b c", 0, 5, "tebal"), null);
+  // menempel huruf di sisi pembuka membuat parser literal
+  assert.equal(bungkus("(halo)", 1, 5, "tebal"), null);
+  assert.equal(bungkus("2*3*4", 2, 2, "tebal"), null);
+  // di dalam monospace format lain tidak dipasang
+  assert.equal(bungkus("```*tebal*```", 4, 9, "tebal"), null);
+  // membungkus monospace dengan format lain ditolak
+  assert.equal(bungkus("halo ```kode``` dunia", 5, 16, "tebal"), null);
+  // pilihan memuat tiga backtick tidak dibungkus monospace
+  assert.equal(bungkus("a ``` b", 0, 7, "kode"), null);
+});
+
+test("tombol format: banyak baris per baris, monospace sekali", () => {
+  const r = bungkus("satu\ndua", 0, 8, "tebal");
+  assert.equal(r.teks, "*satu*\n*dua*");
+  assert.equal(hasil(r.teks), "[b:satu]\n[b:dua]");
+  // baris kosong dilewati, tekan lagi melepas per baris
+  assert.equal(bungkus("satu\n\ndua", 0, 9, "coret").teks,
+    "~satu~\n\n~dua~");
+  const lepas = bungkus(r.teks, r.mulai, r.selesai, "tebal");
+  assert.equal(lepas.teks, "satu\ndua");
+  // monospace membungkus sekali untuk seluruh pilihan
+  const kode = bungkus("satu\ndua", 0, 8, "kode");
+  assert.equal(kode.teks, "```\nsatu\ndua\n```");
+  assert.equal(hasil(kode.teks), "[pre:satu\ndua]");
+  assert.equal(bungkus(kode.teks, 0, kode.teks.length, "kode").teks,
+    "satu\ndua");
+  assert.equal(bungkus("```kode```", 3, 7, "kode").teks, "kode");
+});
+
+test("tombol format: permukaan strip, label, PIN, petunjuk sekali", () => {
+  assert.ok(html.includes('id="formatStrip"'));
+  assert.ok(html.includes('role="group" aria-label="Format teks"'));
+  for (const label of [
+    "Format tebal, bintang teks bintang",
+    "Format miring, garis bawah teks garis bawah",
+    "Format coret, tilde teks tilde",
+    "Format monospace, tiga backtick teks tiga backtick",
+  ]) assert.ok(html.includes('aria-label="' + label + '"'), label);
+  assert.ok(html.includes('data-format="tebal"'));
+  assert.ok(html.includes('data-format="kode"'));
+  // strip tipis target 44px, tersembunyi saat PIN terkunci
+  assert.ok(/\.format-strip button\{min-width:44px;min-height:44px/
+    .test(html));
+  assert.ok(html.includes(
+    "body.terkunci .format-strip,body.terkunci .petunjuk-format" +
+    "{display:none!important}"));
+  assert.ok(html.includes("const tampil = formatTeksAktif && " +
+    "!pratinjauTerkunciPin();"));
+  // pointerdown tidak mengambil fokus, undo lewat
+  // setRangeText, tanpa peristiwa input buatan dari tombol
+  assert.ok(html.includes('addEventListener("pointerdown"'));
+  assert.ok(html.includes("kolom.setRangeText("));
+  assert.ok(!html.includes("terapkanTombolFormat") ||
+    !/terapkanTombolFormat[\s\S]{0,2000}dispatchEvent/.test(html),
+    "tombol tidak mengirim sinyal input");
+  // komposisi IME tidak dirusak tombol
+  assert.ok(html.includes("pratinjauKomposisi) return;"));
+  // petunjuk sekali pakai Ve persis, penanda lokal saja
+  assert.ok(html.includes(
+    "Tombol ini menambahkan penanda format ke teks. Penanda " +
+    "ikut terkirim apa adanya; pasangan dapat mematikan " +
+    "tampilan format di perangkatnya."));
+  assert.ok(html.includes('id="petunjukFormatTutup">Mengerti<'));
+  assert.ok(html.includes('"duan:petunjukFormatTombol"'));
+  assert.equal(api.petunjukFormatNilai("1"), true);
+  assert.equal(api.petunjukFormatNilai(null), false);
+  assert.equal(api.petunjukFormatNilai("rusak"), false);
+  // keterangan Pengaturan menyebut tombol dengan jujur
+  assert.ok(html.includes(
+    "Tombol format kecil (tebal, miring, coret, monospace) " +
+    "di atas kolom ketik membungkus teks terpilih atau kata " +
+    "di kursor"));
+  assert.ok(html.includes(
+    "menyembunyikan pratinjau serta tombol format"));
 });
