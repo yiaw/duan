@@ -102,6 +102,27 @@ header.bar{
 .pinlock .btn{min-height:52px;width:100%}
 .pinlock input{text-align:center;font-size:1.6rem;letter-spacing:.35em;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface2);width:100%}
 body.terkunci .app{visibility:hidden}
+/* Cetak riwayat lokal (Pengaturan > Cetak / simpan PDF):
+   transkrip khusus cetak dibangun sesaat sebelum dialog
+   cetak browser dan dibuang sesudahnya. Di layar tidak
+   pernah tampil; saat cetak hanya transkrip itu yang
+   tampil, hitam di atas putih apa pun temanya, tanpa
+   header/tombol/kolom ketik/dialog/navigasi. */
+#cetakTranskrip{display:none}
+@media print{
+  @page{margin:14mm}
+  html,body{height:auto!important;max-height:none!important;overflow:visible!important;background:#fff!important;color:#000!important;color-scheme:light}
+  body>*:not(#cetakTranskrip){display:none!important}
+  #cetakTranskrip{display:block!important;position:static!important;height:auto!important;max-height:none!important;overflow:visible!important;transform:none!important;background:#fff;color:#000;font-family:Georgia,"Times New Roman",serif;font-size:11pt;line-height:1.45}
+  #cetakTranskrip h1{font-size:16pt;margin:0 0 4mm}
+  #cetakTranskrip .cetak-kepala{font-size:9.5pt;margin:0 0 2mm;white-space:pre-wrap;overflow-wrap:anywhere}
+  #cetakTranskrip .cetak-tanggal{font-size:11pt;margin:6mm 0 3mm;border-bottom:1px solid #999;padding-bottom:1mm;break-after:avoid}
+  #cetakTranskrip .cetak-pesan{margin:0 0 3mm;break-inside:avoid}
+  #cetakTranskrip .cetak-meta{font-size:9pt;color:#333;overflow-wrap:anywhere}
+  #cetakTranskrip .cetak-isi{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
+  #cetakTranskrip .cetak-reaksi{font-size:9pt;color:#333;overflow-wrap:anywhere}
+  #cetakTranskrip img{max-width:100%}
+}
 body.pratinjau-buram .app{filter:blur(18px)}
 .pinbar{display:none;align-items:center;gap:4px;max-height:56px;padding:4px 8px 4px 16px;
   background:var(--accent-soft);color:var(--ink);border-bottom:1px solid var(--line);font-size:.9rem}
@@ -1169,6 +1190,8 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <p class="note" id="balasCepatStatus" aria-live="polite"></p>
     <button class="btn ghost" id="exportChatBtn">Ekspor riwayat chat (.txt)</button>
     <p class="note">Ekspor dibuat di perangkat ini dari riwayat yang tersimpan di sini (maksimal 500 pesan terakhir). Di dialog ekspor kamu memilih 7 hari terakhir, 30 hari terakhir, atau Semua riwayat; rentang dihitung dari tanggal lokal perangkat ini saat ekspor, dari pukul 00.00.00 hari pertama rentang sampai akhir hari ini. Rentang 7 / 30 hari hanya berisi pesan yang sudah terkirim atau diterima dan waktunya masuk rentang: pesan antre dan pesan terjadwal yang belum terkirim tidak masuk rentang mana pun, sedangkan Semua riwayat seperti sebelumnya, termasuk penanda belum terkirim untuk pesan antre. Reaksi hanya ikut menempel pada pesan induknya yang masuk rentang. Riwayat di perangkat ini hanya menyimpan maksimal 500 pesan terakhir, jadi rentang lama mungkin tidak lengkap. Kalau tidak ada pesan pada rentang ini di perangkat ini, tidak ada file yang dibuat. Pilihan rentang tidak disimpan, tidak ke server atau pasangan, dan tidak masuk cadangan terenkripsi. File hasilnya teks biasa dan tidak terenkripsi, jadi simpan baik-baik dan jangan dibagikan sembarangan. Foto, stiker, dan suara ditulis sebagai penanda, bukan ikut di file.</p>
+    <button class="btn ghost" id="printChatBtn">Cetak / simpan PDF</button>
+    <p class="note">Dicetak lokal dari perangkat ini, maks. 500 pesan tersimpan. PDF dari dialog browser tidak terenkripsi—siapa pun yang membuka file dapat membaca isinya. Tidak dikirim ke server, pasangan tidak diberi tahu, tanpa AI. Di dialog cetak kamu memilih 7 hari terakhir, 30 hari terakhir (bawaan), atau Semua riwayat tersimpan, sama seperti rentang ekspor .txt. Foto, stiker, pesan suara, dan berkas ditulis sebagai penanda saja; pesan sekali-lihat tidak dicetak isinya. Saat PIN terkunci cetak ditahan.</p>
     <button class="btn ghost" id="importChatBtn">Impor riwayat chat (.txt)</button>
     <input type="file" id="importChatInput" accept=".txt,text/plain" class="sr" aria-label="Pilih file ekspor riwayat chat Duan">
     <p class="note">Impor hanya dari berkas ekspor .txt Duan sendiri dan hanya masuk ke riwayat di perangkat ini: tidak dikirim ke server atau pasangan, tanpa AI, dan tidak memicu notifikasi, bunyi, getar, atau tanda belum dibaca. Sebelum masuk kamu lihat pratinjau jumlahnya dan memetakan sendiri tiap nama pengirim ke saya atau pasangan; nama tidak ditebak. Pesan yang sama persis (pengirim, menit, dan isi) tidak digandakan, termasuk kalau berkas yang sama diimpor lagi atau hasil ekspor ulang diimpor kembali. Riwayat perangkat ini hanya menyimpan 500 pesan terakhir, jadi pesan impor yang lebih lama dari itu tidak ikut tersimpan. Foto, stiker, dan suara tetap penanda teks karena file medianya tidak ada di .txt. Berkas .txt bisa diubah siapa pun, jadi hasil impor berlabel impor lokal dan keasliannya tidak terverifikasi. Pengaturanmu tidak berubah karena impor. Maksimal berkas 10 MB dan 20.000 pesan.</p>
@@ -1284,6 +1307,20 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <p class="note" id="exportKosong" role="alert" aria-live="polite" hidden>Tidak ada pesan pada rentang ini di perangkat ini.</p>
     <button type="button" class="btn" id="exportJalan">Ekspor</button>
     <button type="button" class="btn ghost" id="exportBatal">Batal</button>
+  </div>
+</dialog>
+
+<dialog id="cetakDlg" aria-labelledby="cetakTitle">
+  <h2 id="cetakTitle">Cetak riwayat</h2>
+  <div class="stack" style="margin-top:14px">
+    <label class="pilihan"><input type="radio" name="cetakRange" value="7">7 hari terakhir</label>
+    <label class="pilihan"><input type="radio" name="cetakRange" value="30" checked>30 hari terakhir</label>
+    <label class="pilihan"><input type="radio" name="cetakRange" value="semua">Semua riwayat tersimpan</label>
+    <p class="note">Rentang dihitung sama seperti ekspor .txt: tanggal lokal perangkat ini, dari pukul 00.00.00 hari pertama rentang sampai akhir hari ini. Rentang 7 / 30 hari hanya berisi pesan yang sudah terkirim atau diterima; Semua riwayat tersimpan termasuk penanda belum terkirim untuk pesan antre. Pesan terjadwal dan draf tidak ikut dicetak. Riwayat di perangkat ini maksimal 500 pesan, jadi cetakan mungkin tidak lengkap.</p>
+    <p class="note">Hasil cetak/PDF tidak terenkripsi. Simpan di tempat aman.</p>
+    <p class="note" id="cetakKosong" role="alert" aria-live="polite" hidden>Tidak ada pesan pada rentang ini di perangkat ini.</p>
+    <button type="button" class="btn" id="cetakJalan">Lanjut cetak</button>
+    <button type="button" class="btn ghost" id="cetakBatal">Batal</button>
   </div>
 </dialog>
 
@@ -3569,6 +3606,326 @@ function exportChat() {
 $("exportChatBtn").addEventListener("click", bukaDialogEkspor);
 $("exportJalan").addEventListener("click", exportChat);
 $("exportBatal").addEventListener("click", () => $("exportDlg").close());
+
+/* ---------- cetak riwayat lokal / simpan PDF ---------- */
+// Kontrak tim Duan 29 Des 13.01 (Hermes/Magni/Modi/Ullr/
+// Lodurr/Syn/Var/Vili): transkrip dibangun lokal sesaat
+// sebelum dialog cetak browser, dari riwayat perangkat ini
+// saja (maks 500 pesan), rentang 7/30/semua memakai ulang
+// saringRentangEkspor ekspor .txt dengan bawaan 30 hari.
+// Tanpa library baru, tidak ke server/pasangan, tanpa AI.
+// Hasil cetak/PDF tidak terenkripsi. Sekali-lihat/dengar/
+// baca tidak pernah membocorkan isi, nama berkas, cuplikan,
+// quote, atau reaksi. DOM transkrip hanya dibangun dengan
+// createElement + textContent (tidak ada innerHTML dari
+// data pesan, nama pasangan pun tidak tepercaya), lalu
+// dibuang sesudah afterprint/batal/cadangan lain. Judul
+// dokumen sementara generik supaya nama/isi tidak bocor ke
+// nama berkas PDF bawaan. PIN terkunci: cetak ditahan.
+// Jujur batasnya: selama dialog cetak terbuka transkrip
+// memang ada di DOM dan bisa dibaca ekstensi berizin
+// halaman; pembersihan meminimalkan umurnya, bukan klaim
+// kebal. Bisu/sembunyi isi notifikasi tidak mengubah isi
+// cetakan dan tidak membocorkan pratinjau.
+/* CETAK-RIWAYAT-MULAI */
+const CETAK_MAKS = 500;
+const CETAK_JUDUL = "Duan — riwayat chat";
+const CETAK_UMUR_MAKS_MS = 15 * 60 * 1000;
+function cetakSekali(m) {
+  return !!(m && (m.sekaliLihat || m.sekaliDengar || m.sekaliBaca));
+}
+function cetakDurasi(detik) {
+  const n = Math.max(0, Math.round(Number(detik) || 0));
+  return Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
+}
+function cetakIsiPesan(m) {
+  if (!m || typeof m !== "object") return "[Pesan]";
+  if (m.deleted) return "[Pesan dihapus]";
+  if (cetakSekali(m)) return "[Sekali-lihat — isi tidak dicetak]";
+  const isi = [];
+  if (m.quote && m.quote.text)
+    isi.push("(membalas: " + String(m.quote.text).replace(/\s+/g, " ").slice(0, 80) + ")");
+  if (labelTeruskan(m) && !lokasiSah(m.lokasi) && !kontakSah(m.kontak))
+    isi.push("(" + labelTeruskan(m).toLowerCase() + ")");
+  // kontak/lokasi penanda saja, tanpa nomor/email/koordinat
+  if (kontakSah(m.kontak)) isi.push("[Kontak]");
+  else if (lokasiSah(m.lokasi)) isi.push("[Lokasi]");
+  else if (m.text) isi.push(String(m.text));
+  if (m.mediaDibersihkan) isi.push("[Media dibersihkan]");
+  else if (m.imgId && !m.sticker && !m.fileName) isi.push("[Foto]");
+  if (!m.mediaDibersihkan && (m.sticker || m.stickerPhoto)) isi.push("[Stiker]");
+  if (!m.mediaDibersihkan && m.voice)
+    isi.push("[Pesan suara" + (m.dur ? " " + cetakDurasi(m.dur) : "") + "]");
+  if (!m.mediaDibersihkan && m.fileName)
+    isi.push("[File: " + sanitasiNamaBerkas(m.fileName) + " · " +
+      (Number.isFinite(m.fileSize) && m.fileSize >= 0
+        ? formatUkuranDokumen(m.fileSize) : "ukuran tidak diketahui") + "]");
+  const poll = pollSah(m.poll);
+  if (poll) {
+    const h = hitungSuara(m);
+    isi.push("[Jajak pendapat: " + poll.q + " — " + poll.options.map((o, i) =>
+      o + " " + h.persen[i] + "% (" + h.counts[i] + " suara)").join("; ") + "]");
+  }
+  if (!isi.length) isi.push("[Pesan]");
+  return isi.join("\n");
+}
+function cetakNamaPengirim(m, opsi) {
+  const mentah = m.from === opsi.clientId
+    ? (opsi.namaSaya || "Saya") : (opsi.namaPasangan || "");
+  return String(mentah).replace(/\s+/g, " ").trim() || "Tanpa nama";
+}
+function cetakBarisPesan(m, opsi) {
+  const d = new Date(m.ts);
+  const sah = Number.isFinite(m.ts) && !Number.isNaN(d.getTime());
+  const pad = (n) => String(n).padStart(2, "0");
+  const meta = [];
+  if (opsi.idBintang && opsi.idBintang.has(m.id)) meta.push("★ berbintang");
+  if (opsi.idSemat && m.id === opsi.idSemat) meta.push("📌 tersemat");
+  if (!m.deleted && !cetakSekali(m) && m.editedAt && !m.editPending) meta.push("diedit");
+  if (m.status === "antre" || m.status === "mengirim") meta.push("[belum terkirim]");
+  if (m.status === "gagal") meta.push("[gagal kirim]");
+  // reaksi hanya di bawah pesan biasa: menempel di pesan
+  // sekali-lihat/terhapus tidak ikut, biar tidak ada sisa isi
+  const reaksi = (!m.deleted && !cetakSekali(m))
+    ? reaksiTampil(m).map((r) => r.emoji +
+        (r.from ? (r.from === opsi.clientId ? " (kamu)" : " (pasangan)") : "")).join(" ")
+    : "";
+  return {
+    id: m.id,
+    ts: sah ? m.ts : 0,
+    tanggalKunci: sah ? tanggalEksporLokal(m.ts) : "",
+    tanggal: sah
+      ? d.toLocaleDateString("id-ID",
+          { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+      : "Tanggal tidak diketahui",
+    jam: sah ? pad(d.getHours()) + "." + pad(d.getMinutes()) : "--.--",
+    pengirim: cetakNamaPengirim(m, opsi),
+    isi: cetakIsiPesan(m),
+    meta,
+    reaksi,
+  };
+}
+function rencanaCetak(arr, pilihan, sekarang, opsi) {
+  const o = opsi || {};
+  // snapshot urut kronologis, maks 500 pesan tersimpan
+  const urut = (Array.isArray(arr) ? arr : [])
+    .filter((m) => m && typeof m === "object" && !m.system)
+    .slice()
+    .sort((a, b) => (a.ts || 0) - (b.ts || 0) ||
+      String(a.id).localeCompare(String(b.id)))
+    .slice(-CETAK_MAKS);
+  const hasil = saringRentangEkspor(urut, pilihan, sekarang);
+  const baris = hasil.arr.map((m) => cetakBarisPesan(m, o));
+  const zona = o.zonaWaktu || "zona waktu perangkat ini";
+  const rentangAktual = baris.length
+    ? tanggalEksporLokal(baris[0].ts) + " s.d. " +
+      tanggalEksporLokal(baris[baris.length - 1].ts)
+    : "-";
+  const labelRentang = hasil.hari
+    ? hasil.hari + " hari terakhir (" + tanggalEksporLokal(hasil.mulai) +
+      " s.d. " + tanggalEksporLokal(hasil.sampai) + " tanggal lokal)"
+    : "semua riwayat tersimpan di perangkat ini";
+  const kepala = [
+    "Rentang: " + labelRentang + ". Tanggal pesan aktual: " + rentangAktual +
+      " (zona waktu " + zona + ").",
+    "Jumlah pesan: " + baris.length + ". Dicetak " +
+      waktuEksporLokal(sekarang) + " waktu lokal perangkat ini.",
+    "Riwayat lokal maks 500 pesan; pesan lebih lama mungkin sudah tidak tersimpan di perangkat ini." +
+      (urut.length >= CETAK_MAKS
+        ? " Perangkat ini menyimpan tepat 500 pesan, jadi riwayat yang lebih lama dari itu tidak ikut." : ""),
+    "Hasil cetak/PDF tidak terenkripsi. Simpan di tempat aman.",
+    "Dicetak lokal dari perangkat ini. Tidak dikirim ke server, pasangan tidak diberi tahu, tanpa AI. Foto, stiker, pesan suara, dan berkas ditulis sebagai penanda saja; isi pesan sekali-lihat tidak dicetak.",
+  ];
+  const dikecualikan = [];
+  if (o.jumlahTerjadwal > 0)
+    dikecualikan.push(o.jumlahTerjadwal + " pesan terjadwal");
+  if (o.jumlahDraf > 0) dikecualikan.push(o.jumlahDraf + " draf");
+  if (dikecualikan.length)
+    kepala.push("Tidak ikut dicetak: " + dikecualikan.join(" dan ") + ".");
+  return {
+    kosong: baris.length === 0,
+    baris,
+    jumlah: baris.length,
+    hari: hasil.hari,
+    kepala,
+  };
+}
+function keputusanCetak(terkunci, rencana) {
+  if (terkunci) return "terkunci";
+  if (!rencana || rencana.kosong) return "kosong";
+  return "jalan";
+}
+// Bangun DOM transkrip hanya createElement + textContent:
+// nama dan isi pesan tidak tepercaya, tidak boleh jadi
+// elemen/tautan/gambar di hasil cetak.
+function buatTranskripCetak(rencana, dokumen) {
+  const akar = dokumen.createElement("section");
+  akar.id = "cetakTranskrip";
+  akar.setAttribute("aria-hidden", "true");
+  const judul = dokumen.createElement("h1");
+  judul.textContent = CETAK_JUDUL;
+  akar.appendChild(judul);
+  for (const teks of rencana.kepala) {
+    const p = dokumen.createElement("p");
+    p.className = "cetak-kepala";
+    p.textContent = teks;
+    akar.appendChild(p);
+  }
+  let tanggalTerakhir = null;
+  for (const b of rencana.baris) {
+    if (b.tanggalKunci !== tanggalTerakhir) {
+      tanggalTerakhir = b.tanggalKunci;
+      const h = dokumen.createElement("h2");
+      h.className = "cetak-tanggal";
+      h.textContent = b.tanggal;
+      akar.appendChild(h);
+    }
+    const kotak = dokumen.createElement("div");
+    kotak.className = "cetak-pesan";
+    const meta = dokumen.createElement("div");
+    meta.className = "cetak-meta";
+    meta.textContent = b.jam + " · " + b.pengirim +
+      (b.meta.length ? " · " + b.meta.join(" · ") : "");
+    kotak.appendChild(meta);
+    const isi = dokumen.createElement("div");
+    isi.className = "cetak-isi";
+    isi.textContent = b.isi;
+    kotak.appendChild(isi);
+    if (b.reaksi) {
+      const r = dokumen.createElement("div");
+      r.className = "cetak-reaksi";
+      r.textContent = "Reaksi: " + b.reaksi;
+      kotak.appendChild(r);
+    }
+    akar.appendChild(kotak);
+  }
+  return akar;
+}
+// Pembersihan idempoten sesudah dialog cetak tutup/batal:
+// pemicu pertama yang datang menang (afterprint, media
+// cetak berhenti, pagehide), cadangan timer umur maksimum
+// dan cek saat halaman kembali terlihat/fokus buat browser
+// mobile yang tidak memicu afterprint.
+function pembersihTranskripCetak(env) {
+  let el = null, judulAsli = null, timer = null, selesai = false;
+  const mq = env.matchMedia ? env.matchMedia("print") : null;
+  function bersihkan() {
+    if (selesai) return;
+    selesai = true;
+    if (timer !== null) env.clearTimeout(timer);
+    env.removeEventListener("afterprint", bersihkan);
+    env.removeEventListener("pagehide", bersihkan);
+    env.removeEventListener("focus", cekKembali);
+    if (env.document && env.document.removeEventListener)
+      env.document.removeEventListener("visibilitychange", cekKembali);
+    if (mq && mq.removeEventListener) mq.removeEventListener("change", cekMedia);
+    if (el) { el.textContent = ""; if (el.remove) el.remove(); el = null; }
+    if (judulAsli !== null && env.document) env.document.title = judulAsli;
+    judulAsli = null;
+    if (env.onBersih) env.onBersih();
+  }
+  function cekMedia(e) { if (!e.matches) bersihkan(); }
+  function cekKembali() {
+    // kembali terlihat/fokus dan media cetak tidak aktif:
+    // dialog sudah tutup; beri jeda kecil biar snapshot
+    // cetak browser selesai diambil dulu
+    if (mq && mq.matches) return;
+    if (env.document && env.document.hidden) return;
+    env.setTimeout(bersihkan, 1000);
+  }
+  return {
+    pasang(elemen, judul) {
+      el = elemen;
+      judulAsli = judul;
+      env.addEventListener("afterprint", bersihkan);
+      env.addEventListener("pagehide", bersihkan);
+      env.addEventListener("focus", cekKembali);
+      if (env.document && env.document.addEventListener)
+        env.document.addEventListener("visibilitychange", cekKembali);
+      if (mq && mq.addEventListener) mq.addEventListener("change", cekMedia);
+      timer = env.setTimeout(bersihkan, CETAK_UMUR_MAKS_MS);
+    },
+    bersihkan,
+    get selesai() { return selesai; },
+  };
+}
+/* CETAK-RIWAYAT-SELESAI */
+let cetakSedangJalan = false;
+function cetakTerkunciPin() {
+  try { return !!pinTerkunci; }
+  catch { return document.body.classList.contains("terkunci"); }
+}
+function bukaDialogCetak() {
+  if (cetakTerkunciPin()) {
+    toast("PIN terkunci, cetak tidak bisa dipakai. Buka kunci dulu ya.");
+    return;
+  }
+  if (!messages.size) { toast("belum ada riwayat chat di perangkat ini"); return; }
+  // bawaan 30 hari tiap dialog dibuka, pilihan tidak disimpan
+  document.querySelector('input[name="cetakRange"][value="30"]').checked = true;
+  $("cetakKosong").hidden = true;
+  $("cetakDlg").showModal();
+}
+function jalanCetak() {
+  if (cetakSedangJalan) return; // klik dobel: satu transkrip saja
+  if (cetakTerkunciPin()) {
+    $("cetakDlg").close();
+    toast("PIN terkunci, cetak dibatalkan. Buka kunci dulu ya.");
+    return;
+  }
+  const sekarang = Date.now();
+  const pilihan = document.querySelector('input[name="cetakRange"]:checked')?.value || "30";
+  let jumlahTerjadwal = 0, jumlahDraf = 0;
+  try { jumlahTerjadwal = loadJadwal().length; } catch {}
+  try {
+    const kolom = document.getElementById("input");
+    const drafTersimpan = roomId
+      ? JSON.parse(localStorage.getItem("duan:draft:" + roomId) || "null") : null;
+    if ((kolom && kolom.value.trim()) || (drafTersimpan && drafTersimpan.t))
+      jumlahDraf = 1;
+  } catch {}
+  const rencana = rencanaCetak([...messages.values()], pilihan, sekarang, {
+    clientId,
+    namaSaya: myName || "Saya",
+    namaPasangan: partnerLabel(),
+    idBintang: new Set(loadStarred().map((b) => b.id)),
+    idSemat: loadPinned()?.id || null,
+    zonaWaktu: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
+    jumlahTerjadwal,
+    jumlahDraf,
+  });
+  const keputusan = keputusanCetak(cetakTerkunciPin(), rencana);
+  if (keputusan === "kosong") {
+    // riwayat/rentang kosong: tidak membuka dialog cetak kosong
+    $("cetakKosong").hidden = false;
+    return;
+  }
+  if (keputusan !== "jalan") return;
+  $("cetakDlg").close();
+  const transkrip = buatTranskripCetak(rencana, document);
+  document.body.appendChild(transkrip);
+  const judulAsli = document.title;
+  document.title = CETAK_JUDUL;
+  cetakSedangJalan = true;
+  const pembersih = pembersihTranskripCetak({
+    window, document,
+    addEventListener: window.addEventListener.bind(window),
+    removeEventListener: window.removeEventListener.bind(window),
+    matchMedia: window.matchMedia ? window.matchMedia.bind(window) : null,
+    setTimeout: window.setTimeout.bind(window),
+    clearTimeout: window.clearTimeout.bind(window),
+    onBersih: () => { cetakSedangJalan = false; },
+  });
+  pembersih.pasang(transkrip, judulAsli);
+  try { window.print(); }
+  catch {
+    pembersih.bersihkan();
+    toast("dialog cetak tidak bisa dibuka di browser ini");
+  }
+}
+$("printChatBtn").addEventListener("click", bukaDialogCetak);
+$("cetakJalan").addEventListener("click", jalanCetak);
+$("cetakBatal").addEventListener("click", () => $("cetakDlg").close());
 
 /* ---------- impor riwayat dari ekspor .txt Duan ---------- */
 // Kontrak Odin+Saga 28 Des 23.01 (Thor/Kvasir/Lodurr/Hlin/
