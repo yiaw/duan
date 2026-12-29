@@ -485,18 +485,22 @@ button{touch-action:manipulation}
   margin:.35em 0;padding:8px 10px;border-radius:8px;
   background:rgba(127,127,127,.16)}
 .bubble pre code,.quote pre code,#starredList pre code{overflow-wrap:normal;word-break:normal}
-/* tautan eksplisit http/https di pesan: alamat penuh
-   tampil, warna beda + garis bawah selalu (bukan warna
-   saja), tanpa beda sudah-dikunjungi, alamat panjang
-   patah di dalam gelembung tanpa melebar */
+/* tautan eksplisit http/https/mailto/tel di pesan:
+   alamat/nomor penuh tampil apa adanya, warna beda +
+   garis bawah selalu (bukan warna saja), tanpa beda
+   sudah-dikunjungi, alamat panjang patah di dalam
+   gelembung tanpa melebar, elipsis, atau gulir mendatar
+   (Audumla). mailto/tel tanpa ikon panah: ketukan
+   membuka aplikasi email/penelpon, bukan tab baru */
 .tautan-pesan{color:var(--sage);text-decoration:underline;
   text-decoration-thickness:1.5px;text-underline-offset:2px;
-  overflow-wrap:anywhere;word-break:break-word}
+  line-height:1.5;overflow-wrap:anywhere;word-break:break-word}
 .tautan-pesan:visited{color:var(--sage)}
 .me .tautan-pesan,.me .tautan-pesan:visited{color:var(--accent-ink);
   font-weight:700;text-decoration-thickness:2px}
 .tautan-pesan::after{content:"↗";font-size:.78em;margin-left:.12em;
   display:inline-block;text-decoration:none}
+.tautan-aksi::after{content:none}
 .tautan-pesan:focus-visible{outline:3px solid var(--sage);
   outline-offset:2px;border-radius:4px}
 .tautan-tujuan{font-weight:750;overflow-wrap:anywhere}
@@ -1228,7 +1232,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <p class="note">Ukuran teks cuma mengubah tampilan di perangkat ini, tidak terkirim ke dia dan tidak ke server. Foto, stiker, dan tombol tidak ikut membesar.</p>
     <button class="btn ghost" id="formatTeksBtn" aria-pressed="true">Format teks &amp; pratinjau: nyala</button>
     <p class="note" id="formatTeksContoh"></p>
-    <p class="note">Tulis *tebal*, _miring_, ~coret~, atau ```kode``` di pesan. Tampilkan teks tebal, miring, coret, dan monospace, beserta pratinjau saat mengetik di atas kolom ketik. Tombol format kecil (tebal, miring, coret, monospace) di atas kolom ketik membungkus teks terpilih atau kata di kursor dengan penanda yang sama, dan menekan tombol yang sama lagi melepasnya; tombol hanya tampil bila sakelar ini nyala dan PIN tidak terkunci, termasuk saat mengedit pesan. Petunjuk sekali pakai sesudah tombol format pertama dipakai tersimpan hanya di perangkat ini. Format, pratinjau, dan tombol format hanya mengubah tampilan dan teks di kolom ketik perangkat ini. Isi terkirim tetap teks mentah dengan penanda format; tampilan pasangan bisa berbeda bila sakelar formatnya mati atau versinya lama, jadi penerima mungkin melihat penandanya apa adanya. Penanda harus menempel kata dan tidak berpasangan tampil apa adanya. Alamat yang diawali http:// atau https:// jadi tautan yang bisa diketuk di gelembung pesan, pesan berbintang, sematan, dan ekspor HTML, termasuk di dalam teks tebal/miring dan walau sakelar format ini mati; www., alamat tanpa http/https, email, dan skema lain tetap teks biasa, dan alamat di dalam monospace, kutipan, hasil pencarian, pratinjau mengetik, pesan sekali-lihat, dan cetak tidak bisa diketuk. Tautan hanya dibuat bisa diketuk di perangkat ini. Duan tidak mengambil pratinjau atau ikon situs dan tidak menghubungi situs tujuan sebelum kamu mengetuknya. Setelah diketuk, situs tujuan dapat melihat alamat IP dan informasi browser seperti saat membuka tautan biasa. Tautan dibuka di tab baru; kalau alamatnya berisi bagian sebelum tanda @, tujuan sebenarnya ditampilkan di samping tautan karena bagian sebelum @ bukan alamat tujuan. Pratinjau hanya dari teks yang sedang kamu ketik, tidak menyimpan salinan, tidak mengirim sinyal apa pun, dan hilang saat pesan terkirim atau PIN terkunci. Kutipan, pesan berbintang, sematan, ekspor HTML, dan cetak mengikuti tampilan format ini, sedangkan pencarian dan ekspor .txt/.md menampilkan teks mentah dengan penandanya. Matikan sakelar ini buat melihat teks mentah persis seperti terkirim dan menyembunyikan pratinjau serta tombol format. Pilihan ini cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
+    <p class="note">Tulis *tebal*, _miring_, ~coret~, atau ```kode``` di pesan. Tampilkan teks tebal, miring, coret, dan monospace, beserta pratinjau saat mengetik di atas kolom ketik. Tombol format kecil (tebal, miring, coret, monospace) di atas kolom ketik membungkus teks terpilih atau kata di kursor dengan penanda yang sama, dan menekan tombol yang sama lagi melepasnya; tombol hanya tampil bila sakelar ini nyala dan PIN tidak terkunci, termasuk saat mengedit pesan. Petunjuk sekali pakai sesudah tombol format pertama dipakai tersimpan hanya di perangkat ini. Format, pratinjau, dan tombol format hanya mengubah tampilan dan teks di kolom ketik perangkat ini. Isi terkirim tetap teks mentah dengan penanda format; tampilan pasangan bisa berbeda bila sakelar formatnya mati atau versinya lama, jadi penerima mungkin melihat penandanya apa adanya. Penanda harus menempel kata dan tidak berpasangan tampil apa adanya. Alamat yang diawali http:// atau https://, mailto: berisi satu alamat email polos tanpa subjek/isi/penerima tambahan, dan tel: berisi nomor telepon sah tanpa kode * atau # jadi tautan yang bisa diketuk di gelembung pesan, pesan berbintang, sematan, dan ekspor HTML, termasuk di dalam teks tebal/miring dan walau sakelar format ini mati; www., alamat tanpa skema, email tanpa mailto:, nomor tanpa tel:, dan skema lain tetap teks biasa, dan alamat/nomor di dalam monospace, kutipan, hasil pencarian, pratinjau mengetik, pesan sekali-lihat, dan cetak tidak bisa diketuk. Tautan hanya dibuat bisa diketuk di perangkat ini. Duan tidak mengambil pratinjau atau ikon situs dan tidak menghubungi situs tujuan sebelum kamu mengetuknya. Setelah diketuk, situs tujuan dapat melihat alamat IP dan informasi browser seperti saat membuka tautan biasa. Tautan http/https dibuka di tab baru; kalau alamatnya berisi bagian sebelum tanda @, tujuan sebenarnya ditampilkan di samping tautan karena bagian sebelum @ bukan alamat tujuan. mailto: membuka aplikasi email dengan alamat tujuan terisi dan tel: membuka penelpon dengan nomor terisi; email tidak terkirim dan panggilan tidak dimulai sampai kamu menekan kirim atau panggil di aplikasi itu. Pratinjau hanya dari teks yang sedang kamu ketik, tidak menyimpan salinan, tidak mengirim sinyal apa pun, dan hilang saat pesan terkirim atau PIN terkunci. Kutipan, pesan berbintang, sematan, ekspor HTML, dan cetak mengikuti tampilan format ini, sedangkan pencarian dan ekspor .txt/.md menampilkan teks mentah dengan penandanya. Matikan sakelar ini buat melihat teks mentah persis seperti terkirim dan menyembunyikan pratinjau serta tombol format. Pilihan ini cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <label id="temaLabel">Tema</label>
     <div id="temaList" role="radiogroup" aria-labelledby="temaLabel" style="display:grid;gap:8px">
       <button type="button" class="btn ghost" role="radio" aria-checked="false" data-tema="system"><span class="tema-nama">Ikut sistem</span> <span class="tema-status"></span><small>Mengikuti tema perangkat ini.</small></button>
@@ -2430,32 +2434,79 @@ function parseFormatTeks(teksMentah) {
   return akar.anak;
 }
 // Tautan eksplisit di pesan (Hermes/Magni/Modi/Vidar/
-// Lodurr/Syn/Var/Vili 29 Des 21.01): hanya alamat yang
-// diawali http:// atau https:// (huruf besar/kecil) yang
-// jadi tautan bisa diketuk, dibuat lokal dari teks pesan
-// di perangkat ini. www., domain telanjang, email, dan
+// Lodurr/Syn/Var/Vili 29 Des 21.01; mailto/tel Tyr/
+// Freyr/Ebisu/Hlin/Ve/Amun/Audumla/Magni 29 Des 22.01):
+// hanya alamat yang diawali http:// atau https://,
+// mailto: berisi satu alamat email polos, atau tel:
+// berisi nomor telepon sah (huruf besar/kecil pada
+// skema) yang jadi tautan bisa diketuk, dibuat lokal
+// dari teks pesan di perangkat ini. www., domain
+// telanjang, email tanpa mailto:, nomor tanpa tel:, dan
 // skema lain (javascript:, data:, file:, intent:, ...)
 // tetap teks biasa; Duan tidak menebak skema. Tanpa
 // pratinjau, judul, ikon situs, fetch, prefetch, atau
 // DNS ke tujuan sebelum ketukan eksplisit; isi terkirim
 // tetap teks mentah, tanpa AI. Awal tautan harus di awal
 // teks atau sesudah spasi/tanda buka/penanda format;
-// akhir berhenti di spasi, <, >, kutip pembungkus,
-// backtick, atau karakter kontrol/bidi/zero-width.
+// akhir http/mailto berhenti di spasi, <, >, kutip
+// pembungkus, backtick, atau karakter kontrol/bidi/
+// zero-width, tel mengikuti pola nomornya sendiri.
 // Tanda baca kalimat dan penanda format di ujung
 // dikeluarkan berulang, kurung tutup hanya bila tidak
-// berpasangan di dalam alamat. Alamat di dalam monospace
-// tidak pernah jadi tautan (teks literal); di dalam
-// tebal/miring/coret boleh. Sakelar format mati tidak
-// mematikan tautan: tautan bukan format. Permukaan yang
-// boleh menautkan meminta eksplisit lewat argumen
-// tautan=true (gelembung, berbintang, sematan, ekspor
-// HTML); bawaan mati, jadi kutipan, pratinjau mengetik,
-// cetak, dan permukaan baru tetap teks sampai diputuskan.
+// berpasangan di dalam alamat. Alamat/nomor di dalam
+// monospace tidak pernah jadi tautan (teks literal); di
+// dalam tebal/miring/coret boleh. Sakelar format mati
+// tidak mematikan tautan: tautan bukan format.
+// Permukaan yang boleh menautkan meminta eksplisit
+// lewat argumen tautan=true (gelembung, berbintang,
+// sematan, ekspor HTML; Freyr); bawaan mati, jadi
+// kutipan, pencarian, pratinjau mengetik (Ve), cetak,
+// sekali-lihat, dan permukaan baru tetap teks sampai
+// diputuskan. PIN terkunci menyembunyikan seluruh
+// aplikasi, jadi tidak ada href yang tampil (Ebisu).
+// mailto ketat (Magni): satu alamat ASCII tanpa query,
+// maksimal 254 karakter, bagian lokal maksimal 64, satu
+// @, domain berlabel sah dan bertitik; subject/body/cc/
+// bcc, penerima ganda, persen-encoding, kutip, domain
+// IP, dan titik berurutan tetap teks, jadi tidak ada
+// penerima/isi tersembunyi. tel ketat (Tyr): + hanya di
+// depan, digit dengan pemisah visual spasi/-/titik/
+// kurung berpasangan, 3-15 digit utama, ekstensi hanya
+// ;ext= 1-6 digit di akhir; huruf, * dan # (kode USSD),
+// parameter lain, dan nomor kependekan/kepanjangan
+// tetap teks utuh, bukan tautan sebagian. Tampilan
+// persis seperti diketik, href dinormalkan diam-diam
+// (skema huruf kecil, pemisah visual tel dibuang).
+// Tanpa konfirmasi tambahan sebelum membuka aplikasi
+// email/penelpon (keberatan Amun ditimbang): tujuan
+// yang terlihat sama persis dengan tujuan sebenarnya
+// karena parameter tersembunyi ditolak di atas, dan
+// aplikasi tujuan sendiri masih meminta ketukan kirim/
+// panggil, jadi konfirmasi Duan hanya mengulang langkah
+// itu tanpa menambah keamanan.
+function alamatEmailSah(alamat) {
+  if (!alamat || alamat.length > 254 ||
+      !/^[\x21-\x7e]+$/.test(alamat)) return false;
+  const bagian = alamat.split("@");
+  if (bagian.length !== 2) return false;
+  const [lokal, domain] = bagian;
+  if (!lokal || lokal.length > 64 ||
+      !/^[A-Za-z0-9!#$&'*+\-\/=_`{|}~]+(\.[A-Za-z0-9!#$&'*+\-\/=_`{|}~]+)*$/
+        .test(lokal)) return false;
+  const label = domain.split(".");
+  if (label.length < 2) return false;
+  for (const l of label)
+    if (!l || l.length > 63 ||
+        !/^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$/.test(l))
+      return false;
+  // label akhir huruf saja: menolak domain IP dan
+  // akhiran angka yang bukan nama domain
+  return /^[A-Za-z]{2,}$/.test(label[label.length - 1]);
+}
 function pecahTautanTeks(teksMentah) {
   const teks = String(teksMentah == null ? "" : teksMentah);
   const segmen = [];
-  const pola = /https?:\/\//gi;
+  const pola = /https?:\/\/|mailto:|tel:/gi;
   let posisi = 0, cocok;
   const dorongTeks = (t) => {
     if (t) segmen.push({ jenis: "teks", teks: t });
@@ -2464,11 +2515,42 @@ function pecahTautanTeks(teksMentah) {
     const mulai = cocok.index;
     const sebelum = mulai > 0 ? teks[mulai - 1] : "";
     if (sebelum && !/[\s([{<\"'«*_~]/.test(sebelum)) continue;
+    const skema = cocok[0].toLowerCase();
+    if (skema === "tel:") {
+      const sisa = teks.slice(mulai);
+      const m = /^[Tt][Ee][Ll]:(\+)?(\(\d+\)|\d+)(?:[ .-](?:\(\d+\)|\d+))*(;ext=\d{1,6})?/
+        .exec(sisa);
+      if (!m) continue;
+      const sesudah = sisa.slice(m[0].length);
+      // kelanjutan yang menempel membuat nomor utuh tidak
+      // sah (huruf, *#, +, kurung buka, pemisah ke huruf/
+      // angka, parameter lain): tampil teks apa adanya,
+      // jangan tautkan potongannya
+      if (/^[A-Za-z0-9#+(\[]/.test(sesudah) ||
+          /^\*[0-9#*]/.test(sesudah) ||
+          /^-/.test(sesudah) ||
+          /^\.([A-Za-z0-9*#]|\.\d)/.test(sesudah) ||
+          /^ \(\d/.test(sesudah) || /^;[A-Za-z]/.test(sesudah))
+        continue;
+      const utama = m[0].slice(4).replace(/;ext=\d+$/, "");
+      const digit = utama.replace(/\D/g, "");
+      if (digit.length < 3 || digit.length > 15) continue;
+      dorongTeks(teks.slice(posisi, mulai));
+      segmen.push({ jenis: "tautan", skema: "tel", teks: m[0],
+        href: "tel:" + (m[1] ? "+" : "") + digit +
+          (m[3] ? m[3] : ""),
+        nomor: utama, ekstensi: m[3] ? m[3].slice(5) : "" });
+      posisi = mulai + m[0].length;
+      pola.lastIndex = posisi;
+      continue;
+    }
     // host kosong tidak ditambal parser URL: sesudah
     // skema tidak boleh langsung / ? # (https:///jalur
     // bukan tautan ke host "jalur")
     const sesudahSkema = teks[mulai + cocok[0].length];
-    if (!sesudahSkema || "/?#".includes(sesudahSkema)) continue;
+    if (!sesudahSkema ||
+        (skema !== "mailto:" && "/?#".includes(sesudahSkema)))
+      continue;
     let akhir = mulai + cocok[0].length;
     while (akhir < teks.length &&
         !/[\s<>\"'`\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060\ufeff]/
@@ -2486,13 +2568,23 @@ function pecahTautanTeks(teksMentah) {
       }
       break;
     }
+    if (skema === "mailto:") {
+      const alamat = kandidat.slice(7);
+      if (!alamatEmailSah(alamat)) continue;
+      dorongTeks(teks.slice(posisi, mulai));
+      segmen.push({ jenis: "tautan", skema: "mailto",
+        teks: kandidat, href: "mailto:" + alamat, alamat });
+      posisi = mulai + kandidat.length;
+      pola.lastIndex = posisi;
+      continue;
+    }
     let url = null;
     try { url = new URL(kandidat); } catch {}
     if (!url || (url.protocol !== "http:" &&
         url.protocol !== "https:") || !url.hostname) continue;
     dorongTeks(teks.slice(posisi, mulai));
-    segmen.push({ jenis: "tautan", teks: kandidat,
-      href: url.href, host: url.host,
+    segmen.push({ jenis: "tautan", skema: url.protocol.slice(0, -1),
+      teks: kandidat, href: url.href, host: url.host,
       userinfo: !!(url.username || url.password) });
     posisi = mulai + kandidat.length;
     pola.lastIndex = posisi;
@@ -2500,11 +2592,19 @@ function pecahTautanTeks(teksMentah) {
   dorongTeks(teks.slice(posisi));
   return segmen;
 }
-// Nama aksesibel menyebut tujuan lengkap; alamat
-// ber-userinfo (bagian sebelum @ meniru nama situs)
-// menyebut host sebenarnya, karena bagian sebelum @
-// bukan alamat tujuan (Magni/Vili).
+// Nama aksesibel menyebut tindakan dan tujuan lengkap
+// (Hlin): mailto "Kirim email ke ...", tel "Telepon
+// ..." dengan pengelompokan persis seperti diketik dan
+// ekstensi disebut; alamat http ber-userinfo (bagian
+// sebelum @ meniru nama situs) menyebut host
+// sebenarnya, karena bagian sebelum @ bukan alamat
+// tujuan (Magni/Vili).
 function labelTautanPesan(seg) {
+  if (seg.skema === "mailto")
+    return "Kirim email ke " + seg.alamat;
+  if (seg.skema === "tel")
+    return "Telepon " + seg.nomor +
+      (seg.ekstensi ? ", ekstensi " + seg.ekstensi : "");
   return "Tautan eksternal, membuka tab baru: " + seg.teks +
     (seg.userinfo
       ? ". Perhatian: tujuan sebenarnya " + seg.host +
@@ -2516,13 +2616,15 @@ function catatanTujuanTautan(seg) {
     " — bagian sebelum @ bukan alamat tujuan";
 }
 // Tambahkan teks polos ke elemen; bila tautan diminta,
-// alamat http/https eksplisit jadi elemen a aman yang
+// alamat/nomor eksplisit jadi elemen a aman yang
 // dibangun sebagai simpul DOM (bukan HTML dari isi
-// pesan): tab baru, noopener noreferrer, no-referrer.
-// Ketukan tautan tidak merambat ke permukaan di
-// sekitarnya (sematan/berbintang tetap lompat lewat
-// tombol Lihat-nya sendiri). Alamat ber-userinfo
-// ditemani catatan host sebenarnya yang terlihat.
+// pesan): http/https tab baru, noopener noreferrer,
+// no-referrer; mailto/tel tanpa target (membuka
+// aplikasi email/penelpon, bukan tab kosong). Ketukan
+// tautan tidak merambat ke permukaan di sekitarnya
+// (sematan/berbintang tetap lompat lewat tombol
+// Lihat-nya sendiri). Alamat ber-userinfo ditemani
+// catatan host sebenarnya yang terlihat.
 function tambahTeksKe(el, teks, dokumen, tautan) {
   const dok = dokumen || document;
   if (!tautan) {
@@ -2535,10 +2637,14 @@ function tambahTeksKe(el, teks, dokumen, tautan) {
       continue;
     }
     const a = dok.createElement("a");
-    a.href = seg.href; a.target = "_blank";
-    a.rel = "noopener noreferrer";
-    a.setAttribute("referrerpolicy", "no-referrer");
-    a.className = "tautan-pesan";
+    a.href = seg.href;
+    const aksi = seg.skema === "mailto" || seg.skema === "tel";
+    if (!aksi) {
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.setAttribute("referrerpolicy", "no-referrer");
+    }
+    a.className = aksi ? "tautan-pesan tautan-aksi" : "tautan-pesan";
     a.textContent = seg.teks;
     a.setAttribute("aria-label", labelTautanPesan(seg));
     if (seg.userinfo) a.title = catatanTujuanTautan(seg);
@@ -2667,20 +2773,22 @@ function rencanaPratinjauFormat(teksMentah, aktif, terkunci) {
 // Versi berkas HTML: teks selalu lewat escape pemanggil;
 // markup hanya strong/em/s/code/pre dari format dan,
 // bila tautan diminta (ekspor HTML), elemen a buat
-// alamat http/https eksplisit dengan href/label
-// ter-escape penuh dan rel noopener noreferrer (Vidar).
-// Isi monospace tidak ditautkan, sakelar format mati
-// tidak mematikan tautan.
+// alamat/nomor eksplisit dengan href/label ter-escape
+// penuh; http/https rel noopener noreferrer (Vidar),
+// mailto/tel tanpa target. Isi monospace tidak
+// ditautkan, sakelar format mati tidak mematikan tautan.
 function formatKeHtml(teksMentah, escape, aktif, tautan) {
   const tulisTeks = (t) => {
     if (!tautan) return escape(t);
     return pecahTautanTeks(t).map((seg) => {
       if (seg.jenis === "teks") return escape(seg.teks);
       const attr = (v) => escape(v).replace(/"/g, "&quot;");
-      return '<a class="tautan-pesan" href="' + attr(seg.href) +
-        '" target="_blank" rel="noopener noreferrer"' +
-        ' referrerpolicy="no-referrer" aria-label="' +
-        attr(labelTautanPesan(seg)) + '"' +
+      const aksi = seg.skema === "mailto" || seg.skema === "tel";
+      return '<a class="tautan-pesan' + (aksi ? " tautan-aksi" : "") +
+        '" href="' + attr(seg.href) + '"' +
+        (aksi ? "" : ' target="_blank" rel="noopener noreferrer"' +
+          ' referrerpolicy="no-referrer"') +
+        ' aria-label="' + attr(labelTautanPesan(seg)) + '"' +
         (seg.userinfo
           ? ' title="' + attr(catatanTujuanTautan(seg)) + '"' : "") +
         ">" + escape(seg.teks) + "</a>" +
@@ -5340,8 +5448,9 @@ const EKSPOR_HTML_PERINGATAN = "Ekspor HTML tidak terenkripsi. " +
 // Escape teks buat HTML: & dulu, lalu < > " '. Semua teks
 // pengguna hanya masuk dokumen lewat sini, tidak pernah
 // sebagai markup atau atribut mentah; satu-satunya
-// tautan di dokumen adalah alamat http/https eksplisit
-// yang dibuat formatKeHtml dengan href ter-escape.
+// tautan di dokumen adalah alamat/nomor eksplisit
+// (http/https/mailto/tel) yang dibuat formatKeHtml
+// dengan href ter-escape.
 function escapeHtml(teks) {
   return bersihSurrogateJson(teks == null ? "" : teks)
     .replace(/&/g, "&amp;")
@@ -5404,6 +5513,7 @@ const EKSPOR_HTML_CSS = [
     "text-underline-offset:2px;overflow-wrap:anywhere}",
   "a.tautan-pesan::after{content:\"↗\";font-size:.78em;" +
     "margin-left:.12em;display:inline-block;text-decoration:none}",
+  "a.tautan-aksi::after{content:none}",
   ".tautan-tujuan{font-weight:700;overflow-wrap:anywhere}",
   "@media (prefers-color-scheme:dark){" +
     "body{background:#111;color:#f5f5f5}" +

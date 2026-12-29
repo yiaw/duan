@@ -1,4 +1,4 @@
-// Harness tautan eksplisit http/https di pesan.
+// Harness tautan eksplisit http/https/mailto/tel di pesan.
 // Menjalankan potongan asli public/index.html di antara
 // penanda FORMAT-TEKS, bukan salinan logikanya. Permukaan
 // (gelembung/berbintang/sematan/ekspor HTML bisa diketuk;
@@ -253,6 +253,187 @@ test("alamat sangat panjang utuh, banyak skema rusak tidak menggantung", () => {
   assert.ok(Date.now() - mulai < 2000, "pemecah tautan terlalu lambat");
 });
 
+test("mailto sah: satu alamat polos, tampilan apa adanya", () => {
+  const kasus = [
+    ["kirim mailto:halo@contoh.id ya", "mailto:halo@contoh.id",
+      "mailto:halo@contoh.id", "Kirim email ke halo@contoh.id"],
+    ["MAILTO:Halo@Contoh.ID.", "MAILTO:Halo@Contoh.ID",
+      "mailto:Halo@Contoh.ID", "Kirim email ke Halo@Contoh.ID"],
+    ["(mailto:a.b+tag@sub.contoh.co.id),",
+      "mailto:a.b+tag@sub.contoh.co.id",
+      "mailto:a.b+tag@sub.contoh.co.id",
+      "Kirim email ke a.b+tag@sub.contoh.co.id"],
+    ["mailto:a&b@contoh.id", "mailto:a&b@contoh.id",
+      "mailto:a&b@contoh.id", "Kirim email ke a&b@contoh.id"],
+  ];
+  for (const [teks, tampil, href, label] of kasus) {
+    const seg = tautanDari(teks)[0];
+    assert.equal(seg.skema, "mailto", teks);
+    assert.equal(seg.teks, tampil, teks);
+    assert.equal(seg.href, href, teks);
+    assert.equal(api.labelTautanPesan(seg), label, teks);
+    assert.equal(gabungSegmen(teks), teks, "teks utuh: " + teks);
+  }
+});
+
+test("mailto tidak sah tetap teks utuh, tanpa parameter tersembunyi", () => {
+  for (const teks of [
+    "halo@contoh.id", "xmailto:halo@contoh.id",
+    "lihat:mailto:halo@contoh.id", "mailto:",
+    "mailto:halo@contoh.id?subject=Halo",
+    "mailto:halo@contoh.id?body=isi",
+    "mailto:halo@contoh.id?cc=jahat@contoh.id",
+    "mailto:halo@contoh.id,bcc@contoh.id",
+    "mailto:halo@contoh.id;cc=jahat@contoh.id",
+    "mailto:halo%40contoh.id", "mailto:halo%0d%0a@contoh.id",
+    "mailto:\"halo\"@contoh.id", "mailto:halo@127.0.0.1",
+    "mailto:halo@[127.0.0.1]", "mailto:halo@contoh",
+    "mailto:ha..lo@contoh.id", "mailto:.halo@contoh.id",
+    "mailto:halo.@contoh.id", "mailto:halo@contoh..id",
+    "mailto:halo@-contoh.id", "mailto:halo@contoh-.id",
+    "mailto:halo@contoh.i", "mailto:halo@contoh.123",
+    "mailto:halo@@contoh.id", "mailto:halo@contoh@id",
+    "mailto:halo contoh@contoh.id",
+    "mailto:" + "a".repeat(65) + "@contoh.id",
+    "mailto:a@" + "b".repeat(63) + "." + "c".repeat(63) + "." +
+      "d".repeat(63) + "." + "e".repeat(60) + ".id",
+  ]) {
+    assert.deepEqual(tautanDari(teks), [],
+      "harus teks biasa: " + JSON.stringify(teks));
+    assert.equal(gabungSegmen(teks), teks);
+  }
+});
+
+test("tel sah: tampilan apa adanya, href ternormalisasi", () => {
+  const kasus = [
+    ["tel:112", "tel:112", "Telepon 112"],
+    ["hubungi tel:+62 (812) 3456-7890;ext=123 ya",
+      "tel:+6281234567890;ext=123",
+      "Telepon +62 (812) 3456-7890, ekstensi 123"],
+    ["tel:0812-3456-7890", "tel:081234567890",
+      "Telepon 0812-3456-7890"],
+    ["TEL:+1.415.555.0132", "tel:+14155550132",
+      "Telepon +1.415.555.0132"],
+    ["tel:+62 812 3456 7890 lalu pergi", "tel:+6281234567890",
+      "Telepon +62 812 3456 7890"],
+    ["tel:112; lalu pergi", "tel:112", "Telepon 112"],
+    ["tel:112 (darurat)", "tel:112", "Telepon 112"],
+    ["(tel:0812-3456).", "tel:08123456", "Telepon 0812-3456"],
+  ];
+  for (const [teks, href, label] of kasus) {
+    const seg = tautanDari(teks)[0];
+    assert.equal(seg.skema, "tel", teks);
+    assert.equal(seg.href, href, teks);
+    assert.equal(api.labelTautanPesan(seg), label, teks);
+    assert.equal(gabungSegmen(teks), teks, "teks utuh: " + teks);
+  }
+  // tampilan persis seperti diketik, termasuk pemisah
+  assert.equal(
+    tautanDari("tel:+62 (812) 3456-7890;ext=123")[0].teks,
+    "tel:+62 (812) 3456-7890;ext=123");
+});
+
+test("tel tidak sah tetap teks utuh, bukan tautan sebagian", () => {
+  for (const teks of [
+    "081234567890", "xtel:08123456", "lihat:tel:08123456",
+    "tel:", "tel: 08123456", "tel:12",
+    "tel:1234567890123456", "tel:*#06#", "tel:0812#123",
+    "tel:+62-812-ABC", "tel:0812ABC", "tel:++628123456",
+    "tel:+62+8123456", "tel:0812;ext=1234567",
+    "tel:0812;ext=", "tel:0812;EXT=123",
+    "tel:0812;phone-context=contoh.id",
+    "tel:(812 3456", "tel:0812 (3456", "tel:0812(3456)",
+    "tel:-08123456", "tel:0812-", "tel:0812--3456",
+    "tel:0812..3456", "tel:0812*123",
+  ]) {
+    assert.deepEqual(tautanDari(teks), [],
+      "harus teks biasa: " + JSON.stringify(teks));
+    assert.equal(gabungSegmen(teks), teks);
+  }
+});
+
+test("DOM mailto/tel: tanpa tab baru, label tindakan, format", () => {
+  const el = render("mailto:halo@contoh.id dan tel:0812-3456");
+  const [surat, telepon] = el.cari("A");
+  for (const a of [surat, telepon]) {
+    assert.equal(a.className, "tautan-pesan tautan-aksi");
+    assert.equal(a.target, undefined, "bukan tab baru");
+    assert.equal(a.rel, undefined);
+    assert.equal(a.atribut.referrerpolicy, undefined);
+    let merambat = true;
+    a.pendengar.click({ stopPropagation: () => { merambat = false; } });
+    assert.equal(merambat, false);
+  }
+  assert.equal(surat.href, "mailto:halo@contoh.id");
+  assert.equal(surat.atribut["aria-label"],
+    "Kirim email ke halo@contoh.id");
+  assert.equal(telepon.href, "tel:08123456");
+  assert.equal(telepon.atribut["aria-label"], "Telepon 0812-3456");
+  // dalam tebal bisa diketuk, monospace tidak,
+  // sakelar format mati tetap bisa, tanpa izin teks
+  assert.deepEqual(render("*mailto:halo@contoh.id*").semuaTag(),
+    ["DIV", "STRONG", "A"]);
+  assert.deepEqual(render("```tel:0812-3456```").cari("A"), []);
+  assert.equal(render("*tel:0812-3456*", false, true)
+    .cari("A")[0].href, "tel:08123456");
+  assert.deepEqual(render("mailto:halo@contoh.id", true, false)
+    .cari("A"), []);
+  assert.deepEqual(render("tel:0812-3456", false, false).cari("A"), []);
+  // markup lain tetap teks, tidak ada suntikan atribut
+  const jahat = render('<img src=x onerror="alert(1)"> ' +
+    'mailto:halo@contoh.id"onclick="alert(2)');
+  assert.deepEqual([...new Set(jahat.semuaTag())].sort(),
+    ["A", "DIV"]);
+  assert.equal(jahat.cari("A")[0].atribut.onclick, undefined);
+});
+
+test("pratinjau mengetik: mailto/tel tidak memicu, tidak bisa diketuk", () => {
+  assert.equal(api.rencanaPratinjauFormat(
+    "mailto:halo@contoh.id", true, false), null);
+  assert.equal(api.rencanaPratinjauFormat(
+    "tel:0812-3456", true, false), null);
+  const rencana = api.rencanaPratinjauFormat(
+    "*tebal* mailto:halo@contoh.id tel:0812-3456", true, false);
+  const el = new El("span");
+  api.tambahSimpulKe(el, rencana.simpul, dokumenPalsu());
+  assert.deepEqual(el.cari("A"), [], "pratinjau tanpa tautan hidup");
+  assert.ok(el.textContent.includes("mailto:halo@contoh.id"));
+  assert.ok(el.textContent.includes("tel:0812-3456"));
+});
+
+test("HTML ekspor: mailto/tel hidup, href ter-escape, tanpa target", () => {
+  const escape = (t) => String(t).replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  assert.equal(
+    api.formatKeHtml("kirim mailto:a&b@contoh.id ya",
+      escape, true, true),
+    'kirim <a class="tautan-pesan tautan-aksi" ' +
+    'href="mailto:a&amp;b@contoh.id" ' +
+    'aria-label="Kirim email ke a&amp;b@contoh.id">' +
+    "mailto:a&amp;b@contoh.id</a> ya");
+  assert.equal(
+    api.formatKeHtml("tel:+62 (812) 3456-7890;ext=123",
+      escape, true, true),
+    '<a class="tautan-pesan tautan-aksi" ' +
+    'href="tel:+6281234567890;ext=123" ' +
+    'aria-label="Telepon +62 (812) 3456-7890, ekstensi 123">' +
+    "tel:+62 (812) 3456-7890;ext=123</a>");
+  // parameter tersembunyi dan kode USSD tetap teks ter-escape
+  assert.ok(!api.formatKeHtml(
+    "mailto:halo@contoh.id?subject=<b>Halo</b>",
+    escape, true, true).includes("<a "));
+  assert.ok(!api.formatKeHtml("tel:*#06#", escape, true, true)
+    .includes("<a "));
+  // monospace dan tanpa izin: teks biasa; format mati: hidup
+  assert.ok(!api.formatKeHtml("```mailto:halo@contoh.id```",
+    escape, true, true).includes("<a "));
+  assert.equal(api.formatKeHtml("tel:0812-3456", escape, true),
+    "tel:0812-3456");
+  assert.ok(api.formatKeHtml("*tel:0812-3456*", escape, false, true)
+    .startsWith("*<a "));
+});
+
 test("permukaan: yang bisa diketuk dan yang tetap teks", () => {
   // gelembung, keterangan, sematan, berbintang, ekspor HTML
   assert.ok(html.includes(
@@ -300,8 +481,18 @@ test("keterangan jujur dan CSS tautan", () => {
     "Setelah diketuk, situs tujuan dapat melihat alamat IP " +
     "dan informasi browser seperti saat membuka tautan biasa."),
     "kalimat Lodurr persis di pengaturan");
-  assert.ok(html.includes("www., alamat tanpa http/https, email, " +
-    "dan skema lain tetap teks biasa"));
+  assert.ok(html.includes("www., alamat tanpa skema, email tanpa " +
+    "mailto:, nomor tanpa tel:, dan skema lain tetap teks biasa"));
+  assert.ok(html.includes(
+    "mailto: membuka aplikasi email dengan alamat tujuan terisi " +
+    "dan tel: membuka penelpon dengan nomor terisi; email tidak " +
+    "terkirim dan panggilan tidak dimulai sampai kamu menekan " +
+    "kirim atau panggil di aplikasi itu."));
+  // mailto/tel tanpa ikon panah tab baru, tinggi baris
+  // minimal 1,5, ekspor HTML sama
+  assert.ok(html.includes(".tautan-aksi::after{content:none}"));
+  assert.ok(/\.tautan-pesan\{[^}]*line-height:1\.5/.test(html));
+  assert.ok(html.includes('"a.tautan-aksi::after{content:none}"'));
   assert.ok(html.includes(
     "tujuan sebenarnya ditampilkan di samping tautan"));
   // garis bawah selalu + warna, tanpa beda dikunjungi,
