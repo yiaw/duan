@@ -1585,7 +1585,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <button class="btn" id="actReply">Balas pesan ini</button>
     <button class="btn ghost" id="actForward">Teruskan</button>
     <button class="btn ghost" id="actEdit" hidden>Edit pesan</button>
-    <button class="btn ghost" id="actCopy">Salin teks</button>
+    <button class="btn ghost" id="actCopy" aria-label="Salin teks pesan ini ke clipboard perangkat ini">Salin teks pesan</button>
     <button class="btn ghost" id="actStar">Beri bintang</button>
     <button class="btn ghost" id="actSelect" aria-label="Pilih banyak pesan">Pilih pesan</button>
     <button class="btn ghost" id="actPin">Sematkan pesan</button>
@@ -12735,9 +12735,79 @@ function terapkanReaksi(m, from, emoji, seq) {
     .concat([{ emoji: emoji || null, from, seq: waktu }]);
   return true;
 }
+/* ---------- salin teks pesan, clipboard perangkat ini saja ---------- */
+// Kontrak Odin/Saga 30 Des 01.07: tekan lama pesan teks biasa
+// ada "Salin teks pesan" yang menyalin isi teks mentah persis
+// (penanda format dan baris baru ikut apa adanya, tanpa nama,
+// jam, kutipan, atau label diteruskan) ke clipboard perangkat
+// ini saja. Hanya pesan teks biasa: foto/suara/berkas/stiker,
+// sekali lihat/dengar/baca, jajak, lokasi, kontak, sistem,
+// terhapus, dan media dibersihkan tidak ditawarkan. Hanya saat
+// PIN tidak terkunci: terkunci berarti pilihan disembunyikan,
+// dialog aksi ikut tertutup saat PIN mengunci, dan penangan
+// klik memeriksa lagi sebelum menyentuh clipboard. Clipboard
+// ditolak browser dicoba lewat textarea cadangan seperti
+// copyInvite; hasil cadangannya diperiksa, jadi toast gagal
+// jujur bila dua-duanya ditolak. Tanpa AI, tidak ke server
+// atau pasangan, tidak mengubah data tersimpan.
+/* SALIN-TEKS-PESAN-MULAI */
+function pesanTeksBiasa(m) {
+  if (!m || typeof m !== "object") return false;
+  if (typeof m.text !== "string" || m.text === "") return false;
+  if (m.deleted || m.system || m.mediaDibersihkan) return false;
+  if (m.sekaliLihat || m.sekaliDengar || m.sekaliBaca) return false;
+  if (m.poll || lokasiSah(m.lokasi) || kontakSah(m.kontak)) return false;
+  if (m.imgId || m.sticker || m.stickerPhoto || m.voice || m.fileName) return false;
+  if (m.imgData || m.dataUrl || m.audioData || m.fileData || m.mediaData) return false;
+  return true;
+}
+function teksSalinPesan(m, terkunci) {
+  if (terkunci || !pesanTeksBiasa(m)) return null;
+  return m.text;
+}
+function bolehTampilSalinPesan(m, terkunci) {
+  return teksSalinPesan(m, terkunci) !== null;
+}
+// env buat tes: { terkunci: () => bool,
+//   tulisClipboard: async (teks) => void (melempar bila ditolak),
+//   salinCadangan: (teks) => bool, toast: (pesan) => void }
+async function salinTeksPesan(m, env) {
+  const terkunci = env.terkunci || (() => false);
+  const beriTahu = env.toast || (() => {});
+  if (terkunci()) {
+    beriTahu("PIN terkunci, teks pesan tidak bisa disalin. Buka kunci dulu ya.");
+    return "terkunci";
+  }
+  const teks = teksSalinPesan(m, false);
+  if (teks === null) return "bukan-teks";
+  try {
+    await env.tulisClipboard(teks);
+    beriTahu("Teks pesan tersalin ke clipboard perangkat ini.");
+    return "tersalin";
+  } catch {}
+  // PIN bisa mengunci selagi clipboard utama menunggu; sesudah
+  // terkunci tidak ada jalan salin cadangan.
+  if (terkunci()) {
+    beriTahu("PIN terkunci, teks pesan tidak bisa disalin. Buka kunci dulu ya.");
+    return "terkunci";
+  }
+  let cadanganOk = false;
+  try { cadanganOk = !!env.salinCadangan(teks); } catch {}
+  if (cadanganOk) {
+    beriTahu("Teks pesan tersalin ke clipboard perangkat ini.");
+    return "tersalin";
+  }
+  beriTahu("Teks pesan gagal disalin, clipboard ditolak browser. Coba lagi ya.");
+  return "gagal";
+}
+/* SALIN-TEKS-PESAN-SELESAI */
+function salinPesanTerkunciPin() {
+  try { return !!pinTerkunci; }
+  catch { return document.body.classList.contains("terkunci"); }
+}
 function openActions(m) {
   actionMsg = m;
-  $("actCopy").hidden = !m.text || !!lokasiSah(m.lokasi) || !!kontakSah(m.kontak);
+  $("actCopy").hidden = !bolehTampilSalinPesan(m, salinPesanTerkunciPin());
   $("actForward").hidden = !bisaTeruskan(m);
   $("actEdit").hidden = !canEditMsg(m);
   $("actDeleteAll").hidden = !canDeleteForAll(m);
@@ -12809,11 +12879,19 @@ $("actForward").addEventListener("click", async () => {
   toast("Pesan diteruskan.");
 });
 $("actCopy").addEventListener("click", async () => {
-  if (actionMsg && actionMsg.text) {
-    const salin = labelTeruskan(actionMsg) ? labelTeruskan(actionMsg) + ": " + actionMsg.text : actionMsg.text;
-    try { await navigator.clipboard.writeText(salin); toast("teks tersalin"); } catch {}
-  }
+  const m = actionMsg;
   $("msgActions").close();
+  await salinTeksPesan(m, {
+    terkunci: salinPesanTerkunciPin,
+    tulisClipboard: (teks) => navigator.clipboard.writeText(teks),
+    salinCadangan: (teks) => {
+      const ta = document.createElement("textarea");
+      ta.value = teks; document.body.append(ta); ta.select();
+      try { return document.execCommand("copy"); }
+      finally { ta.remove(); }
+    },
+    toast,
+  });
 });
 $("actStar").addEventListener("click", () => {
   if (!actionMsg) return;
@@ -15676,6 +15754,9 @@ function pinKunci() {
   try { stagingPengaturan = null; } catch {}
   try { if ($("pengaturanDlg").open) $("pengaturanDlg").close(); } catch {}
   try { if ($("infoDlg").open) $("infoDlg").close(); $("infoIsi").replaceChildren(); } catch {}
+  // Dialog aksi pesan ikut tertutup saat PIN mengunci: tidak
+  // ada jalan salin teks pesan selagi terkunci.
+  try { if ($("msgActions").open) $("msgActions").close(); } catch {}
   try { if ($("jadwalDlg").open) $("jadwalDlg").close(); if ($("jadwalListDlg").open) $("jadwalListDlg").close(); $("jadwalListDlgIsi").replaceChildren(); $("jadwalList").replaceChildren(); } catch {}
   try { if (typeof keluarPilih === "function") keluarPilih(); } catch {}
   try { bersihkanBalasCepatLayar(); } catch {}
