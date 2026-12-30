@@ -224,7 +224,7 @@ test("permukaan: sekali-lihat/media dan PIN tidak dapat", async () => {
     { sekaliLihat: true }, { sekaliDengar: true },
     { sekaliBaca: true }, { imgId: "foto1" },
     { voice: true }, { fileName: "a.pdf" },
-    { sticker: "🙂" }, { deleted: true },
+    { sticker: "🙂" },
   ]) {
     const asli = pesanTeks({ text: PANJANG, ...lebih });
     assert.equal(api.bolehTampilSalinTeksPermukaan(
@@ -318,4 +318,173 @@ test("permukaan halaman: urutan tombol, dialog tetap, PIN", () => {
     'if ($("salinTeksDlg").open) $("salinTeksDlg").close();'));
   assert.ok(kunci.includes("bersihkanSalinTeks(false);"));
   assert.ok(kunci.includes('$("pinSalinTeks").hidden = true;'));
+});
+
+// --- permukaan hasil pencarian (30 Des 09.01) ---
+// Cuplikan hasil pencarian hanya di sekitar kata kunci dan
+// bisa berlabel diteruskan; yang disalin tetap teks mentah
+// lengkap versi terakhir pesan asli, bukan cuplikan itu.
+const CUPLIKAN_CARI = "diteruskan: …isi lengkap isi lengkap " +
+  "kata-kunci-di-tengah…";
+
+test("hasil pencarian: salinan lengkap terbaru, bukan cuplikan", async () => {
+  const asli = pesanTeks({ text: PANJANG });
+  assert.equal(api.bolehTampilSalinTeksPermukaan(
+    asli, CUPLIKAN_CARI, false), true);
+  assert.equal(api.teksSalinTeksPermukaan(
+    asli, CUPLIKAN_CARI, false), PANJANG);
+  const { env, catat } = lingkungan();
+  assert.equal(await api.salinTeksPermukaan(
+    asli, CUPLIKAN_CARI, env), "tersalin");
+  assert.deepEqual(catat.clipboard, [PANJANG]);
+  assert.notEqual(catat.clipboard[0], CUPLIKAN_CARI);
+  // pesan mengutip pesan lain: yang disalin teks pesannya
+  // sendiri persis, tanpa kutipan, nama, atau waktu
+  const berkutip = pesanTeks({ text: "*balasan* saya\nbaris dua",
+    quote: { name: "Dia", text: "kutipan lama sekali" } });
+  const q = lingkungan();
+  assert.equal(await api.salinTeksPermukaan(
+    berkutip, "…balasan saya…", q.env), "tersalin");
+  assert.deepEqual(q.catat.clipboard, ["*balasan* saya\nbaris dua"]);
+  // pesan diedit sesudah hasil pencarian tampil: klik
+  // mengambil ulang per id, jadi versi terakhir yang tersalin
+  const sesudahEdit = pesanTeks({ text: PANJANG + " (revisi cari)" });
+  const e = lingkungan();
+  assert.equal(await api.salinTeksPermukaan(
+    sesudahEdit, CUPLIKAN_CARI, e.env), "tersalin");
+  assert.deepEqual(e.catat.clipboard, [PANJANG + " (revisi cari)"]);
+});
+
+test("hasil pencarian: asli hilang/terhapus, cuplikan tidak disalin", async () => {
+  const hilang = [null,
+    pesanTeks({ text: "", deleted: true }),
+    pesanTeks({ text: PANJANG, deleted: true })];
+  for (const asli of hilang) {
+    assert.equal(api.bolehTampilSalinTeksPermukaan(
+      asli, CUPLIKAN_CARI, false), false);
+    const { env, catat } = lingkungan();
+    assert.equal(await api.salinTeksPermukaan(
+      asli, CUPLIKAN_CARI, env), "asli-hilang");
+    assert.deepEqual(catat.clipboard, []);
+    assert.deepEqual(catat.cadangan, []);
+    assert.deepEqual(catat.manual, []);
+    assert.deepEqual(catat.toast, [
+      "Pesan asli sudah tidak ada di riwayat perangkat ini, " +
+      "jadi teks lengkapnya tidak bisa disalin. " +
+      "Cuplikannya tidak disalin."]);
+  }
+});
+
+test("hasil pencarian: sekali-lihat/media dan PIN tidak dapat", async () => {
+  for (const lebih of [
+    { sekaliLihat: true }, { sekaliDengar: true },
+    { sekaliBaca: true }, { imgId: "foto1" },
+    { voice: true, imgId: "suara1" }, { fileName: "a.pdf" },
+    { sticker: "🙂" }, { stickerPhoto: true, imgId: "st1" },
+    { poll: { q: "pilih?", options: ["a", "b"] } },
+    { lokasi: { lat: -6.9, lon: 106.9, akurasi: 10 } },
+    { kontak: { nama: "Dia", nomor: "08123456789" } },
+    { mediaDibersihkan: true }, { system: true },
+  ]) {
+    // keterangan media ikut tercari, tapi tombol salin teks
+    // lengkap tidak tampil dan klik balapan tidak menyalin
+    const asli = pesanTeks({ text: PANJANG, ...lebih });
+    assert.equal(api.bolehTampilSalinTeksPermukaan(
+      asli, CUPLIKAN_CARI, false), false, JSON.stringify(lebih));
+    const { env, catat } = lingkungan();
+    assert.equal(await api.salinTeksPermukaan(
+      asli, CUPLIKAN_CARI, env), "bukan-teks");
+    assert.deepEqual(catat.clipboard, []);
+    assert.deepEqual(catat.manual, []);
+  }
+  const asli = pesanTeks({ text: PANJANG });
+  assert.equal(api.bolehTampilSalinTeksPermukaan(
+    asli, CUPLIKAN_CARI, true), false);
+  const { env, catat } = lingkungan({ terkunci: true });
+  assert.equal(await api.salinTeksPermukaan(
+    asli, CUPLIKAN_CARI, env), "terkunci");
+  assert.deepEqual(catat.clipboard, []);
+  assert.deepEqual(catat.cadangan, []);
+  assert.deepEqual(catat.manual, []);
+});
+
+test("hasil pencarian: clipboard gagal, manual lengkap + toast", async () => {
+  const asli = pesanTeks({ text: PANJANG });
+  const { env, catat } = lingkungan(
+    { clipboardGagal: true, cadanganOk: false });
+  assert.equal(await api.salinTeksPermukaan(
+    asli, CUPLIKAN_CARI, env), "gagal");
+  assert.deepEqual(catat.manual, [PANJANG]);
+  assert.deepEqual(catat.toast, [
+    "Teks pesan gagal disalin, clipboard ditolak browser. Coba lagi ya."]);
+  // PIN mengunci selagi clipboard menunggu: cadangan dan
+  // kolom manual sama-sama ditahan
+  const kunci = lingkungan(
+    { clipboardGagal: true, kunciSesudahClipboard: true });
+  assert.equal(await api.salinTeksPermukaan(
+    asli, CUPLIKAN_CARI, kunci.env), "terkunci");
+  assert.deepEqual(kunci.catat.cadangan, []);
+  assert.deepEqual(kunci.catat.manual, []);
+});
+
+test("hasil pencarian halaman: tombol, dialog tetap, PIN", () => {
+  const cari = potong("function runSearch() {",
+    '$("callBtn").addEventListener');
+  // tombol terpisah di baris hasil, label persis dan
+  // aria-label menyebut permukaan hasil pencarian
+  assert.ok(cari.includes(
+    'salinTeksCari.textContent = "Salin teks lengkap"'));
+  assert.ok(cari.includes(
+    '"Salin teks lengkap pesan dari hasil pencarian ini "'));
+  assert.ok(cari.includes("barisHasil.append(b);"));
+  assert.ok(cari.includes("barisHasil.append(salinTeksCari);"));
+  assert.ok(cari.includes("box.append(barisHasil);"));
+  // tampil hanya dari pesan asli + PIN tidak terkunci,
+  // bukan dari cuplikan hay
+  assert.ok(cari.includes(
+    "bolehTampilSalinTeksPermukaan(\n" +
+    "        messages.get(m.id), hay, salinPesanTerkunciPin())"));
+  // klik mencari ulang per id lewat alur permukaan yang
+  // sama, tanpa menutup dialog pencarian, tanpa mengubah
+  // kata kunci/hasil, tanpa peringatan modal (Amun)
+  const klik = potong("salinTeksCari.addEventListener",
+    "box.append(barisHasil);");
+  assert.ok(klik.includes(
+    "bukaSalinTeksPermukaan(m.id, hay, salinTeksCari)"));
+  assert.ok(klik.includes("e.stopPropagation()"));
+  assert.ok(!klik.includes('$("searchDlg").close()'));
+  assert.ok(!klik.includes("runSearch"));
+  assert.ok(!klik.includes("searchInput"));
+  assert.ok(!klik.includes("confirm("));
+  assert.ok(!klik.includes("sendSignal"));
+  assert.ok(!klik.includes("fetch("));
+  // alur bersama: ambil ulang per id, PIN dicek sebelum
+  // salin dan sebelum kolom manual tampil, dialog
+  // pencarian tidak ditutup, fokus kembali ke tombol
+  const alur = potong("async function bukaSalinTeksPermukaan",
+    '$("salinTeksDlg").addEventListener("close"');
+  assert.ok(alur.includes("messages.get(id) || null"));
+  assert.ok(alur.includes(
+    "if (salinPesanTerkunciPin()) { toast(\"Terkunci\"); return; }"));
+  assert.ok(alur.includes(
+    "tampilManual: (teks) => {\n" +
+    "      if (salinPesanTerkunciPin()) return;"));
+  assert.ok(!alur.includes('$("searchDlg").close()'));
+  assert.ok(!alur.includes("confirm("));
+  assert.ok(alur.includes("bersihkanSalinTeks(true)"));
+  const bersih = potong("function bersihkanSalinTeks",
+    "async function bukaSalinTeksPermukaan");
+  assert.ok(bersih.includes("pemicu.focus()"));
+  assert.ok(bersih.includes("!salinPesanTerkunciPin()"));
+  // PIN mengunci: dialog pencarian + salin manual tertutup
+  // dan dibersihkan, tidak ada tombol/cuplikan tertinggal
+  const kunci = potong("function pinKunci() {",
+    "function pinBukaLayar() {");
+  assert.ok(kunci.includes(
+    'if ($("searchDlg").open) $("searchDlg").close();'));
+  assert.ok(kunci.includes("bersihkanPencarian();"));
+  assert.ok(kunci.includes(
+    'if ($("salinTeksDlg").open) $("salinTeksDlg").close();'));
+  assert.ok(html.includes(
+    "body.terkunci #salinTeksDlg{display:none}"));
 });
