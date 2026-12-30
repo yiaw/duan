@@ -133,3 +133,149 @@ test("permukaan tombol dan urutan di halaman", () => {
   assert.ok(html.includes('$("pinBagikanTeks").hidden = true;'));
   assert.ok(html.includes("messages.get(menunggu.permukaanId)"));
 });
+
+// --- permukaan hasil pencarian (30 Des 10.01) ---
+// Cuplikan hasil pencarian hanya di sekitar kata kunci dan
+// bisa berlabel diteruskan; yang dibagikan tetap teks
+// mentah lengkap versi terakhir pesan asli, penanda format
+// ikut apa adanya, bukan cuplikan itu dan bukan pratinjau.
+const CUPLIKAN_CARI = "diteruskan: …isi lengkap " +
+  "kata-kunci-di-tengah…";
+
+test("hasil pencarian: bagikan lengkap terbaru, bukan cuplikan", async () => {
+  const berkutip = asli({
+    text: "*balasan* saya\nkata sandi: rahasia123\n" +
+      "https://contoh.id/x",
+    quote: { id: "q1", text: "kutipan orang lain" } });
+  assert.equal(api.bolehTampilBagikanTeksPermukaan(
+    berkutip, CUPLIKAN_CARI, false, true), true);
+  const satu = lingkungan();
+  assert.equal(await api.bagikanTeksPermukaan(
+    berkutip, CUPLIKAN_CARI, satu.env), "selesai");
+  // hanya teks pesan sendiri mentah persis: penanda, tautan,
+  // dan kata sandi ikut, tanpa nama/waktu/kutipan/diteruskan
+  assert.deepEqual(satu.catat.bagikan, [berkutip.text]);
+  // pesan diedit sesudah hasil pencarian tampil: klik dan
+  // persetujuan peringatan mengambil ulang per id, jadi
+  // versi terakhir yang dibagikan
+  const sesudahEdit = asli({ text: LENGKAP + " (revisi cari)" });
+  const dua = lingkungan();
+  assert.equal(await api.bagikanTeksPermukaan(
+    sesudahEdit, CUPLIKAN_CARI, dua.env), "selesai");
+  assert.deepEqual(dua.catat.bagikan, [LENGKAP + " (revisi cari)"]);
+});
+
+test("hasil pencarian: asli hilang/terhapus/media, cuplikan tidak dibagikan", async () => {
+  for (const hilang of [null, undefined,
+      asli({ text: "", deleted: true }),
+      asli({ deleted: true })]) {
+    const { env, catat } = lingkungan();
+    assert.equal(api.bolehTampilBagikanTeksPermukaan(
+      hilang, CUPLIKAN_CARI, false, true), false);
+    assert.equal(await api.bagikanTeksPermukaan(
+      hilang, CUPLIKAN_CARI, env), "asli-hilang");
+    assert.deepEqual(catat.bagikan, []);
+    assert.match(catat.toast[0], /Cuplikannya tidak dibagikan/);
+  }
+  // berubah jadi media sesudah hasil tampil: toast jujur,
+  // cuplikan pencarian tidak dibagikan diam-diam
+  for (const lebih of [{ imgId: "foto1" },
+      { fileName: "a.pdf" }, { sekaliLihat: true }]) {
+    const { env, catat } = lingkungan();
+    assert.equal(api.bolehTampilBagikanTeksPermukaan(
+      asli(lebih), CUPLIKAN_CARI, false, true), false);
+    assert.equal(await api.bagikanTeksPermukaan(
+      asli(lebih), CUPLIKAN_CARI, env), "bukan-teks");
+    assert.deepEqual(catat.bagikan, []);
+    assert.deepEqual(catat.toast,
+      ["Teks pesan ini tidak bisa dibagikan."]);
+  }
+});
+
+test("hasil pencarian: batas 4.000, tanpa dukungan, PIN dicek ulang", async () => {
+  const pas = asli({ text: "a".repeat(4000) });
+  const satu = lingkungan();
+  assert.equal(await api.bagikanTeksPermukaan(
+    pas, CUPLIKAN_CARI, satu.env), "selesai");
+  assert.deepEqual(satu.catat.bagikan, ["a".repeat(4000)]);
+  const lebih = asli({ text: "a".repeat(4001) });
+  const dua = lingkungan();
+  assert.equal(await api.bagikanTeksPermukaan(
+    lebih, CUPLIKAN_CARI, dua.env), "terlalu-panjang");
+  assert.deepEqual(dua.catat.bagikan, []);
+  assert.match(dua.catat.toast[0], /tidak dipotong/);
+  // tanpa dukungan bagikan teks: tombol disembunyikan dan
+  // klik balapan tidak jatuh ke salin/bagikan diam-diam
+  assert.equal(api.bolehTampilBagikanTeksPermukaan(
+    asli(), CUPLIKAN_CARI, false, false), false);
+  const tiga = lingkungan({ didukung: false });
+  assert.equal(await api.bagikanTeksPermukaan(
+    asli(), CUPLIKAN_CARI, tiga.env), "tidak-didukung");
+  assert.deepEqual(tiga.catat.bagikan, []);
+  // PIN mengunci sesudah peringatan disetujui, tepat
+  // sebelum lembar dibuka: ditahan, tidak dibagikan
+  let cekPin = 0;
+  const empat = lingkungan();
+  empat.env.terkunci = () => ++cekPin >= 3;
+  assert.equal(await api.bagikanTeksPermukaan(
+    asli(), CUPLIKAN_CARI, empat.env), "terkunci");
+  assert.deepEqual(empat.catat.bagikan, []);
+  assert.match(empat.catat.toast[0], /PIN terkunci/);
+});
+
+test("hasil pencarian halaman: tombol di samping salin, dialog tetap", () => {
+  const cari = potong("function runSearch() {",
+    '$("callBtn").addEventListener');
+  // tombol terpisah di baris hasil, label persis dan
+  // aria-label menyebut permukaan hasil pencarian
+  assert.ok(cari.includes(
+    'bagikanTeksCari.textContent = "Bagikan teks lengkap"'));
+  assert.ok(cari.includes(
+    '"Bagikan teks lengkap pesan dari hasil pencarian ini "'));
+  // urutan: sesudah Salin teks lengkap di baris yang sama
+  assert.ok(cari.indexOf("barisHasil.append(salinTeksCari);") <
+    cari.indexOf("barisHasil.append(bagikanTeksCari);"));
+  assert.ok(cari.indexOf("barisHasil.append(bagikanTeksCari);") <
+    cari.indexOf("box.append(barisHasil);"));
+  // tampil hanya dari pesan asli + PIN terbuka + dukungan
+  // bagikan teks, bukan dari cuplikan hay
+  assert.ok(cari.includes(
+    "bolehTampilBagikanTeksPermukaan(\n" +
+    "        messages.get(m.id), hay, salinPesanTerkunciPin(),\n" +
+    "        dukunganBagikanTeks(navigator))"));
+  // klik mencari ulang per id lewat alur permukaan yang
+  // sama dan menyerahkan tombolnya buat fokus kembali,
+  // tanpa menutup dialog pencarian atau mengubah kata
+  // kunci/hasil dari penangan klik itu
+  assert.ok(cari.includes(
+    "bukaBagikanTeksPermukaan(m.id, hay, bagikanTeksCari);"));
+  const klikCari = cari.slice(
+    cari.indexOf("bagikanTeksCari.addEventListener"));
+  assert.ok(!klikCari.includes('$("searchDlg").close()'));
+  assert.ok(!klikCari.includes("runSearch()"));
+  assert.ok(!klikCari.includes('$("searchInput")'));
+  // peringatan wajib pola lama tiap kali, tanpa pratinjau
+  // persis: dialog hanya diisi teks peringatan tetap
+  const buka = potong("function bukaBagikanTeksPermukaan(",
+    '$("bagikanTeksDlg").addEventListener("close"');
+  assert.ok(buka.includes(
+    '$("bagikanTeksNote").textContent = PERINGATAN_BAGIKAN_TEKS;'));
+  assert.ok(buka.includes("messages.get(id)"));
+  assert.ok(buka.includes("salinPesanTerkunciPin()"));
+  assert.ok(!buka.includes('$("searchDlg").close()'));
+  assert.ok(html.includes('"dan kata sandi apa adanya, akan keluar dari Duan ke "'));
+  // persetujuan peringatan mencari ulang per id, PIN
+  // dicek lagi di dalam bagikanTeksPermukaan/Pesan, dan
+  // fokus pulang ke pemicu termasuk sesudah AbortError
+  const jalan = potong(
+    '$("bagikanTeksJalan").addEventListener("click"',
+    '$("actStar").addEventListener');
+  assert.ok(jalan.includes("messages.get(menunggu.permukaanId)"));
+  assert.ok(jalan.includes("kembalikanFokusBagikanTeks(pemicu);"));
+  assert.ok(!jalan.includes('$("searchDlg").close()'));
+  assert.ok(html.includes("bersihkanBagikanTeks(true)"));
+  // catatan fitur di halaman menyebut permukaan ini
+  assert.ok(html.includes(
+    "tombol Bagikan teks lengkap ada di hasil pencarian " +
+    "di samping Salin teks lengkap"));
+});
