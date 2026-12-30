@@ -20,7 +20,8 @@ const kode =
   potong("/* SALIN-TEKS-PESAN-MULAI */", "/* SALIN-TEKS-PESAN-SELESAI */");
 const api = new Function(kode + `
   return { pesanTeksBiasa, teksSalinPesan, bolehTampilSalinPesan,
-    salinTeksPesan };`)();
+    salinTeksPesan, teksSalinTeksPermukaan,
+    bolehTampilSalinTeksPermukaan, salinTeksPermukaan };`)();
 
 const MENTAH = "  *tebal* _miring_ ~coret~ ```kode```\nbaris kedua\n\nbaris keempat  ";
 const pesanTeks = (lebih = {}) => ({
@@ -30,7 +31,8 @@ const pesanTeks = (lebih = {}) => ({
 });
 function lingkungan({ terkunci = false, clipboardGagal = false,
   cadanganOk = true, kunciSesudahClipboard = false } = {}) {
-  const catat = { clipboard: [], cadangan: [], toast: [] };
+  const catat = { clipboard: [], cadangan: [], toast: [],
+    manual: [] };
   let kiniTerkunci = terkunci;
   const env = {
     terkunci: () => kiniTerkunci,
@@ -41,6 +43,7 @@ function lingkungan({ terkunci = false, clipboardGagal = false,
     },
     salinCadangan: (teks) => { catat.cadangan.push(teks); return cadanganOk; },
     toast: (pesan) => catat.toast.push(pesan),
+    tampilManual: (teks) => catat.manual.push(teks),
   };
   return { env, catat };
 }
@@ -158,4 +161,161 @@ test("permukaan halaman: label, aria-label, penjaga PIN, tanpa kirim", () => {
   assert.ok(!klik.includes("labelTeruskan"));
   assert.ok(!klik.includes("sendSignal"));
   assert.ok(!klik.includes("fetch("));
+});
+
+// --- permukaan berbintang & sematan (30 Des 07.01) ---
+// Teks lengkap jauh di atas cuplikan berbintang 160 huruf,
+// dengan penanda format, tautan, kontak, dan baris baru.
+const PANJANG = "*penting* " + "isi lengkap ".repeat(30) +
+  "https://contoh.id/jalur mailto:budi@contoh.id\n" +
+  "baris terakhir _miring_";
+const CUPLIKAN_BINTANG = PANJANG.slice(0, 160);
+const CUPLIKAN_SEMAT = PANJANG.split("\n")[0].slice(0, 160);
+
+test("berbintang/sematan: salinan lengkap >160, bukan cuplikan", async () => {
+  assert.ok(PANJANG.length > 160);
+  assert.equal(CUPLIKAN_BINTANG.length, 160);
+  const asli = pesanTeks({ text: PANJANG });
+  for (const cuplikan of [CUPLIKAN_BINTANG, CUPLIKAN_SEMAT]) {
+    assert.equal(api.bolehTampilSalinTeksPermukaan(
+      asli, cuplikan, false), true);
+    assert.equal(api.teksSalinTeksPermukaan(
+      asli, cuplikan, false), PANJANG);
+    const { env, catat } = lingkungan();
+    assert.equal(await api.salinTeksPermukaan(
+      asli, cuplikan, env), "tersalin");
+    // persis lengkap: penanda ikut, tanpa nama/waktu, dan
+    // jelas bukan cuplikan terpotongnya
+    assert.deepEqual(catat.clipboard, [PANJANG]);
+    assert.notEqual(catat.clipboard[0], cuplikan);
+    assert.ok(catat.clipboard[0].endsWith("baris terakhir _miring_"));
+  }
+  // versi terakhir yang tersimpan yang disalin, bukan
+  // cuplikan lama dari sebelum pesan diedit
+  const sesudahEdit = pesanTeks({ text: PANJANG + " (revisi)" });
+  const { env, catat } = lingkungan();
+  assert.equal(await api.salinTeksPermukaan(
+    sesudahEdit, CUPLIKAN_BINTANG, env), "tersalin");
+  assert.deepEqual(catat.clipboard, [PANJANG + " (revisi)"]);
+});
+
+test("pesan asli hilang: tombol tidak tampil, cuplikan tidak disalin", async () => {
+  for (const cuplikan of [CUPLIKAN_BINTANG, CUPLIKAN_SEMAT,
+      "cuplikan pendek", ""]) {
+    assert.equal(api.bolehTampilSalinTeksPermukaan(
+      null, cuplikan, false), false);
+    assert.equal(api.teksSalinTeksPermukaan(
+      null, cuplikan, false), null);
+    const { env, catat } = lingkungan();
+    assert.equal(await api.salinTeksPermukaan(
+      null, cuplikan, env), "asli-hilang");
+    assert.deepEqual(catat.clipboard, []);
+    assert.deepEqual(catat.cadangan, []);
+    assert.deepEqual(catat.manual, []);
+    assert.deepEqual(catat.toast, [
+      "Pesan asli sudah tidak ada di riwayat perangkat ini, " +
+      "jadi teks lengkapnya tidak bisa disalin. " +
+      "Cuplikannya tidak disalin."]);
+  }
+});
+
+test("permukaan: sekali-lihat/media dan PIN tidak dapat", async () => {
+  for (const lebih of [
+    { sekaliLihat: true }, { sekaliDengar: true },
+    { sekaliBaca: true }, { imgId: "foto1" },
+    { voice: true }, { fileName: "a.pdf" },
+    { sticker: "🙂" }, { deleted: true },
+  ]) {
+    const asli = pesanTeks({ text: PANJANG, ...lebih });
+    assert.equal(api.bolehTampilSalinTeksPermukaan(
+      asli, CUPLIKAN_BINTANG, false), false, JSON.stringify(lebih));
+    const { env, catat } = lingkungan();
+    assert.equal(await api.salinTeksPermukaan(
+      asli, CUPLIKAN_BINTANG, env), "bukan-teks");
+    assert.deepEqual(catat.clipboard, []);
+    assert.deepEqual(catat.manual, []);
+  }
+  const asli = pesanTeks({ text: PANJANG });
+  assert.equal(api.bolehTampilSalinTeksPermukaan(
+    asli, CUPLIKAN_SEMAT, true), false);
+  const { env, catat } = lingkungan({ terkunci: true });
+  assert.equal(await api.salinTeksPermukaan(
+    asli, CUPLIKAN_SEMAT, env), "terkunci");
+  assert.deepEqual(catat.clipboard, []);
+  assert.deepEqual(catat.cadangan, []);
+  assert.deepEqual(catat.manual, []);
+});
+
+test("permukaan: clipboard gagal, kolom manual teks lengkap + toast", async () => {
+  const asli = pesanTeks({ text: PANJANG });
+  const { env, catat } = lingkungan(
+    { clipboardGagal: true, cadanganOk: false });
+  assert.equal(await api.salinTeksPermukaan(
+    asli, CUPLIKAN_BINTANG, env), "gagal");
+  // kolom manual menerima teks lengkap, bukan cuplikan
+  assert.deepEqual(catat.manual, [PANJANG]);
+  assert.deepEqual(catat.toast, [
+    "Teks pesan gagal disalin, clipboard ditolak browser. Coba lagi ya."]);
+  // PIN mengunci selagi clipboard menunggu: tidak ada
+  // cadangan dan tidak ada kolom manual yang bocor
+  const kunci = lingkungan(
+    { clipboardGagal: true, kunciSesudahClipboard: true });
+  assert.equal(await api.salinTeksPermukaan(
+    asli, CUPLIKAN_SEMAT, kunci.env), "terkunci");
+  assert.deepEqual(kunci.catat.cadangan, []);
+  assert.deepEqual(kunci.catat.manual, []);
+});
+
+test("permukaan halaman: urutan tombol, dialog tetap, PIN", () => {
+  // banner sematan: satu tombol ringkas sebelum tautan/kontak
+  const pin = html.indexOf('id="pinSalinTeks"');
+  assert.ok(pin > 0 && pin < html.indexOf('id="pinSalinTautan"'));
+  assert.ok(pin < html.indexOf('id="pinSalinKontak"'));
+  assert.ok(html.includes(
+    'id="pinSalinTeks" aria-label="Salin teks lengkap pesan ' +
+    'disematkan ke clipboard perangkat ini" hidden>Salin teks</button>'));
+  assert.ok(html.includes("@media(max-width:600px){.pinbar{"));
+  // renderPinned: tampil hanya dari pesan asli, bukan cuplikan
+  const renderPin = potong("function renderPinned() {",
+    "function unpin() {");
+  assert.ok(renderPin.includes(
+    '$("pinSalinTeks").hidden = !bolehTampilSalinTeksPermukaan('));
+  assert.ok(renderPin.includes("messages.get(p.id)"));
+  // klik sematan mencari ulang pesan asli lewat id
+  const klikPin = potong('$("pinSalinTeks").addEventListener',
+    '$("pinSalinTautan").addEventListener');
+  assert.ok(klikPin.includes(
+    'bukaSalinTeksPermukaan(p.id, p.text, $("pinSalinTeks"))'));
+  assert.ok(klikPin.includes("e.stopPropagation()"));
+  // berbintang: tombol sebelum salin tautan/kontak di baris
+  // yang sama, label membedakan dari tautan/kontak
+  const bintang = potong("function renderStarred() {",
+    '$("starredClearAll")');
+  assert.ok(bintang.includes('salinTeksBintang.textContent = "Salin teks pesan"'));
+  assert.ok(bintang.indexOf("if (salinTeksBintang) row.append") <
+    bintang.indexOf("if (salinBintang) row.append"));
+  assert.ok(bintang.indexOf("if (salinTeksBintang) row.append") <
+    bintang.indexOf("if (salinKontakBintang) row.append"));
+  assert.ok(bintang.includes(
+    "bukaSalinTeksPermukaan(x.id, x.text, salinTeksBintang)"));
+  // alur permukaan tidak menutup dialog berbintang dan
+  // mengembalikan fokus ke tombol pemicu
+  const alur = potong("async function bukaSalinTeksPermukaan",
+    '$("salinTeksDlg").addEventListener("close"');
+  assert.ok(!alur.includes('$("starredDlg").close()'));
+  assert.ok(alur.includes("messages.get(id) || null"));
+  assert.ok(alur.includes("bersihkanSalinTeks(true)"));
+  assert.ok(!alur.includes("sendSignal"));
+  assert.ok(!alur.includes("fetch("));
+  // kolom manual + penjaga PIN
+  assert.ok(html.includes(
+    '<textarea id="salinTeksManualInput" readonly'));
+  assert.ok(html.includes(
+    "body.terkunci #salinTeksDlg{display:none}"));
+  const kunci = potong("function pinKunci() {",
+    "function pinBukaLayar() {");
+  assert.ok(kunci.includes(
+    'if ($("salinTeksDlg").open) $("salinTeksDlg").close();'));
+  assert.ok(kunci.includes("bersihkanSalinTeks(false);"));
+  assert.ok(kunci.includes('$("pinSalinTeks").hidden = true;'));
 });
