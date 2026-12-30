@@ -236,7 +236,7 @@ test("permukaan halaman: tombol, dialog, PIN, bintang/semat, tanpa kirim", () =>
   const klik = potong('$("actCopyLink").addEventListener("click"',
     '$("actStar").addEventListener("click"');
   assert.ok(klik.includes("bukaSalinTautan(tautanSalinPesan(m,"));
-  const alur = potong("function bukaSalinTautan(daftar) {",
+  const alur = potong("function bukaSalinTautan(daftar, pemicu) {",
     '$("salinTautanClose").addEventListener("click"');
   assert.ok(alur.includes("salinTautanDipilih("));
   assert.ok(alur.includes("manualInput.value = seg.teks;"));
