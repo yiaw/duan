@@ -1301,7 +1301,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <div id="jadwalList" style="display:grid;gap:6px"></div>
     <p class="note">Pesan terjadwal cuma tersimpan di perangkat ini, tanpa AI, tidak ke server atau pasangan sebelum waktunya. Halaman ini harus terbuka dan tidak terkunci PIN saat waktunya tiba. Kalau halaman tertutup atau terkunci, pesan tidak terkirim sendiri; saat halaman dibuka lagi atau kunci dibuka, kamu diminta memilih kirim sekarang atau batalkan jadwal. Maksimal 20 pesan teks per ruangan, teks maksimal 2000 karakter, terjauh 30 hari. Foto belum bisa dijadwalkan. Kirim sekarang atau jadwalkan teksnya saja. Antre jadwal tidak masuk ekspor chat dan cadangan, dan ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <button class="btn ghost" id="starredBtn">Pesan berbintang</button>
-    <p class="note">Tekan lama pesan lalu pilih Beri bintang buat menyimpan pesan penting, atau ketuk Bintangi/Lepas bintang di baris hasil pencarian sebelum tombol Salin teks lengkap. Di hasil pencarian yang boleh dibintangi mengikuti aturan yang sama: teks, media biasa termasuk keterangan foto/berkas, stiker, jajak, lokasi, dan kontak boleh, pesan sekali-lihat/dengar/baca tidak, dan tombolnya tidak tampil saat PIN terkunci. Bintang dari hasil pencarian memakai pesan asli versi terakhir di perangkat ini, bukan cuplikan pencarian, dengan cuplikan berbintang yang sama seperti biasanya; dialog pencarian tetap terbuka dengan kata kunci dan hasil yang sama. Di daftar berbintang, tiap baris juga ada Sematkan/Ganti sematan/Lepas sematan sesudah Lepas bintang dan sebelum Salin teks pesan: satu sematan per ruangan, mengganti sematan lama minta konfirmasi dulu dan batal tidak mengubah apa pun, pesan asli yang sudah tidak ada di perangkat ini tidak bisa disematkan dari cuplikannya (yang sedang tersemat tetap bisa dilepas), pesan sekali-lihat/dengar/baca tidak bisa disematkan sedangkan media biasa boleh, tombolnya tidak tampil saat PIN terkunci, dialog berbintang tetap terbuka sesudahnya dan fokus kembali ke tombol baris yang sama. Sematan dari daftar berbintang cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan. Maksimal 200 pesan berbintang: kalau penuh, penambahan ditolak dan bintang lama tidak dihapus diam-diam, lepas bintang dari pesan lain dulu. Daftarnya cuma di perangkat ini, tidak terkirim ke dia atau server, tanpa AI, dan ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
+    <p class="note">Tekan lama pesan lalu pilih Beri bintang buat menyimpan pesan penting, atau ketuk Bintangi/Lepas bintang di baris hasil pencarian sebelum tombol Salin teks lengkap. Di hasil pencarian yang boleh dibintangi mengikuti aturan yang sama: teks, media biasa termasuk keterangan foto/berkas, stiker, jajak, lokasi, dan kontak boleh, pesan sekali-lihat/dengar/baca tidak, dan tombolnya tidak tampil saat PIN terkunci. Bintang dari hasil pencarian memakai pesan asli versi terakhir di perangkat ini, bukan cuplikan pencarian, dengan cuplikan berbintang yang sama seperti biasanya; dialog pencarian tetap terbuka dengan kata kunci dan hasil yang sama. Di daftar berbintang, tiap baris juga ada Sematkan/Ganti sematan/Lepas sematan sesudah Lepas bintang dan sebelum Salin teks pesan: satu sematan per ruangan, mengganti sematan lama minta konfirmasi dulu dan batal tidak mengubah apa pun, pesan asli yang sudah tidak ada di perangkat ini tidak bisa disematkan dari cuplikannya (yang sedang tersemat tetap bisa dilepas), pesan sekali-lihat/dengar/baca tidak bisa disematkan sedangkan media biasa boleh, tombolnya tidak tampil saat PIN terkunci, dialog berbintang tetap terbuka sesudahnya dan fokus kembali ke tombol baris yang sama. Sematan dari daftar berbintang cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan. Pengingat pesan juga bisa dipasang atau dibatalkan dari baris hasil pencarian sesudah tombol bintang dan sematan, sebelum Salin teks lengkap: penanda waktu pengingat yang sudah ada tampil di tombolnya plus tombol Batalkan pengingat, menu waktunya sama persis dengan tekan lama (1 jam lagi, 3 jam lagi, Besok 08.00), yang boleh sama seperti pengingat biasa (teks dan media biasa termasuk keterangan boleh, sekali-lihat/dengar/baca tidak), pesan asli dicari ulang per id saat diketuk dan saat waktu dipilih jadi pesan yang sudah hilang dijawab jujur dan pengingat tidak dipasang dari cuplikannya, maksimal 50 pengingat per ruangan dan yang penuh ditolak tanpa menghapus yang lama, tombolnya tidak tampil saat PIN terkunci dengan PIN dicek ulang tepat sebelum disimpan, dan dialog pencarian tetap terbuka dengan fokus kembali ke tombolnya. Pengingat dari hasil pencarian cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan. Maksimal 200 pesan berbintang: kalau penuh, penambahan ditolak dan bintang lama tidak dihapus diam-diam, lepas bintang dari pesan lain dulu. Daftarnya cuma di perangkat ini, tidak terkirim ke dia atau server, tanpa AI, dan ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <label id="balasCepatLabel">Balas cepat</label>
     <p class="note">Template tersimpan cuma di perangkat ini. Pasanganmu nggak ikut melihat atau mengubahnya. Ketuk template buat menyisipkannya ke kolom ketik; pesan nggak langsung terkirim.</p>
     <p class="note" id="balasCepatHitung">0 dari 20 template</p>
@@ -14212,6 +14212,158 @@ function rencanaSematBerbintang(opsi) {
           "tidak melihat sematan ini." };
 }
 /* SEMAT-BERBINTANG-SELESAI */
+
+/* ---------- pasang/batalkan pengingat dari hasil pencarian ---------- */
+// Kontrak Odin/Saga 30 Des 16.01 (Hermes/Freyr/Sobek/
+// Zhurong/Var/Kvasir/Kagutsuchi): baris hasil pencarian
+// ada tombol pengingat sesudah Bintangi/Lepas bintang dan
+// Sematkan/Lepas sematan/Ganti sematan, sebelum Salin teks
+// lengkap (Hermes). Pengingat yang sudah ada ditampilkan
+// sebagai penanda waktu di tombolnya plus tombol
+// "Batalkan pengingat" tersendiri di baris yang sama
+// (Var); menu waktunya dialog pengingat yang sama persis
+// dengan tekan lama gelembung: 1 jam lagi, 3 jam lagi,
+// Besok 08.00, Batalkan pengingat, Tutup (Sobek). Yang
+// boleh mengikuti aturan pengingat yang sudah ada: teks,
+// media biasa termasuk keterangan foto/berkas/suara,
+// stiker, jajak, lokasi, dan kontak boleh; sekali-lihat/
+// dengar/baca tidak boleh sama sekali (Kvasir), terhapus,
+// sistem, dan terjadwal juga tidak. Klik dan pilihan waktu
+// mencari ulang pesan asli per id di ruangan yang sama
+// (bukan cuplikan pencarian): hilang/terhapus dijawab
+// toast jujur dan pengingat tidak dipasang, berubah jadi
+// sekali-lihat ditolak dengan toast-nya sendiri, media
+// yang ada saat baris tampil lalu hilang membatalkan
+// pemasangan; membatalkan pengingat yang sudah ada tetap
+// boleh walau pesan aslinya hilang, buat membersihkan
+// rujukan rusak. Satu pengingat aktif per pesan, maks 50
+// per ruangan: pemasangan baru saat penuh ditolak tanpa
+// menghapus pengingat lama (Zhurong), mengganti waktu
+// pengingat pesan yang sama tidak memakai slot baru.
+// Keadaan pengingat yang sudah berubah dari yang tampil di
+// baris disinkronkan saja tanpa langsung ditimpa/dibatalkan
+// (pola bintang/sematan). PIN terkunci tombol tidak tampil
+// dan PIN dicek ulang saat diketuk, saat pilihan waktu
+// diketuk, dan tepat sebelum menulis; ketukan yang balapan
+// dengan kunci ditolak diam tanpa toast isi pesan dan
+// tanpa niat yang mengantre sesudah kunci dibuka
+// (Kagutsuchi). Baca-cek-tulis di dalam Web Lock antar-tab
+// bila tersedia. Dialog pencarian tetap terbuka di bawah
+// dialog pengingat, kata kunci/hasil/urutan/gulir tidak
+// disentuh, hanya penanda baris itu yang diperbarui dan
+// fokus kembali ke tombolnya. Lokal saja, tanpa AI, tidak
+// ke server/pasangan, remindersKey yang sama dan ikut
+// terhapus bareng riwayat perangkat seperti pengingat
+// biasa.
+/* PENGINGAT-PENCARIAN-MULAI */
+const MAKS_PENGINGAT_PENCARIAN = 50;
+function bolehPengingatPencarian(m, terkunci) {
+  if (terkunci || !m || typeof m !== "object") return false;
+  if (typeof m.id !== "string" || !m.id) return false;
+  if (m.deleted || m.system || m.status === "terjadwal")
+    return false;
+  if (m.sekaliLihat || m.sekaliDengar || m.sekaliBaca)
+    return false;
+  return true;
+}
+function pengingatUntukPencarian(daftar, id) {
+  if (!Array.isArray(daftar)) return null;
+  return daftar.find((x) => x && x.id === id &&
+    typeof x.at === "number" && x.at > 0) || null;
+}
+function labelTampilPengingatPencarian(at, teksWaktu) {
+  return at ? "🔔 Pengingat " + teksWaktu
+    : "🔔 Ingatkan saya";
+}
+function labelAksesPengingatPencarian(at, teksWaktu) {
+  return at
+    ? "Pengingat pesan ini sudah terpasang untuk " +
+      teksWaktu + ". Ketuk untuk mengganti waktunya"
+    : "Pasang pengingat untuk pesan ini";
+}
+// Pilihan waktu persis menu tekan lama (data-remind):
+// "3600000" | "10800000" | "besok" (besok 08.00 lokal).
+// Pilihan lain tidak sah dan tidak pernah dipasang.
+function waktuPengingatPencarian(pilihan, now) {
+  if (pilihan === "3600000") return now + 3600000;
+  if (pilihan === "10800000") return now + 10800000;
+  if (pilihan === "besok") {
+    const d = new Date(now);
+    d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0);
+    return d.getTime();
+  }
+  return null;
+}
+// Rencana murni pasang/ganti (aksi "pasang", at = waktu
+// pilihan yang sudah dihitung) atau batalkan (aksi
+// "batal"): asli = pesan asli versi terakhir hasil cari
+// ulang per id (atau null), daftar = pengingat segar yang
+// dibaca di dalam kunci, atBaris = waktu pengingat yang
+// tampil di baris (null bila belum ada), buatCuplikan =
+// starLabel. tulis false berarti tidak ada yang ditulis.
+function rencanaPengingatPencarian(opsi) {
+  const daftar = (Array.isArray(opsi.daftar)
+    ? opsi.daftar : [])
+    .filter((x) => x && typeof x.id === "string" && x.id &&
+      typeof x.at === "number" && x.at > 0);
+  const ada = pengingatUntukPencarian(daftar, opsi.id);
+  const atAda = ada ? ada.at : null;
+  const atBaris = typeof opsi.atBaris === "number" &&
+    opsi.atBaris > 0 ? opsi.atBaris : null;
+  const dasar = { tulis: false, daftarBaru: null,
+    atBaru: atAda, berubah: false };
+  if (opsi.terkunci)
+    return { ...dasar, kode: "terkunci", toast: null };
+  if (atAda !== atBaris)
+    return { ...dasar, kode: "status-berubah",
+      toast: "Pengingat pesan ini sudah berubah; baris " +
+        "diperbarui, ketuk lagi bila ingin mengubahnya." };
+  if (opsi.aksi === "batal") {
+    if (!ada)
+      return { ...dasar, kode: "tidak-ada",
+        toast: "Pengingat pesan ini sudah tidak ada." };
+    return { ...dasar, kode: "batal", tulis: true,
+      atBaru: null,
+      daftarBaru: daftar.filter((x) => x.id !== opsi.id),
+      toast: "Pengingat dibatalkan" };
+  }
+  const asli = opsi.asli;
+  if (asli && typeof asli === "object" &&
+      (asli.sekaliLihat || asli.sekaliDengar ||
+       asli.sekaliBaca) && opsi.ruanganSama)
+    return { ...dasar, kode: "sekali-lihat",
+      toast: "Pesan sekali-lihat, sekali dengar, atau " +
+        "sekali baca tidak bisa dipasangi pengingat." };
+  if (!opsi.ruanganSama ||
+      !bolehPengingatPencarian(asli, false) ||
+      asli.id !== opsi.id)
+    return { ...dasar, kode: "tidak-tersedia",
+      toast: "Pesan asli sudah tidak tersedia di " +
+        "perangkat ini, jadi pengingat tidak dipasang. " +
+        "Cuplikannya tidak dipakai." };
+  if (opsi.mediaBaris && !punyaMediaBintang(asli))
+    return { ...dasar, kode: "media-hilang",
+      toast: "Media asli sudah tidak tersedia di " +
+        "perangkat, jadi pengingat tidak dipasang." };
+  if (typeof opsi.at !== "number" || !(opsi.at > 0))
+    return { ...dasar, kode: "waktu-tidak-sah",
+      toast: "Waktu pengingat tidak sah, jadi pengingat " +
+        "tidak dipasang." };
+  if (!ada && daftar.length >= MAKS_PENGINGAT_PENCARIAN)
+    return { ...dasar, kode: "penuh",
+      toast: "pengingat sudah 50, batalkan yang lama dulu" };
+  const berubah = typeof opsi.sidikBaris === "string" &&
+    opsi.sidikBaris !== "" &&
+    opsi.sidikBaris !== sidikBintangPencarian(asli);
+  return { ...dasar,
+    kode: ada ? "ganti" : "pasang", tulis: true,
+    atBaru: opsi.at, berubah,
+    daftarBaru: [...daftar.filter((x) => x.id !== opsi.id),
+      { id: opsi.id, at: opsi.at,
+        text: opsi.buatCuplikan(asli) }],
+    toast: null };
+}
+/* PENGINGAT-PENCARIAN-SELESAI */
 // Daftar tautan buat permukaan cuplikan (berbintang/sematan):
 // pesan asli yang masih ada selalu jadi sumbernya; cuplikan
 // hanya dipakai bila jelas tidak terpotong (starLabel
@@ -15115,38 +15267,144 @@ $("actPin").addEventListener("click", () => {
   }
   $("msgActions").close();
 });
+// Target pengingat dari baris hasil pencarian, bila dialog
+// pengingat dibuka dari sana: { id, ruangan, atBaris,
+// sidikBaris, mediaBaris, segarkan, tombol }. Null berarti
+// dialog dibuka dari tekan lama gelembung (actionMsg).
+let pengingatPencarianTarget = null;
+function toastPengingatTerpasang(at, berubah) {
+  toast((berubah
+    ? "Pesan berubah sejak pencarian; pengingat " +
+      "dipasang ke versi terakhir. " : "") +
+    "🔔 Diingatkan " + fmtReminder(at) +
+    ". Pengingat lokal di perangkat ini saja, tidak " +
+    "terkirim ke pasangan." +
+    (("Notification" in window &&
+      Notification.permission === "granted") ? ""
+      : " Notifikasi mati, pengingat hanya di aplikasi."));
+}
+// Baca-cek-tulis pengingat pencarian di dalam Web Lock
+// antar-tab bila tersedia; PIN dicek ulang tepat sebelum
+// menulis (Kagutsuchi), balapan dengan kunci ditolak diam.
+async function terapkanPengingatPencarian(target, aksi, at) {
+  let hasil = null;
+  const jalan = () => {
+    const rencana = rencanaPengingatPencarian({
+      aksi, id: target.id, at,
+      asli: messages.get(target.id),
+      ruanganSama: roomId === target.ruangan,
+      daftar: loadReminders(), atBaris: target.atBaris,
+      sidikBaris: target.sidikBaris,
+      mediaBaris: target.mediaBaris,
+      terkunci: salinPesanTerkunciPin(),
+      buatCuplikan: starLabel,
+    });
+    if (rencana.tulis) {
+      if (salinPesanTerkunciPin()) {
+        hasil = { ...rencana, kode: "terkunci",
+          tulis: false, toast: null };
+        return;
+      }
+      saveReminders(rencana.daftarBaru);
+      render();
+    }
+    hasil = rencana;
+  };
+  let sudahJalan = false;
+  const sekali = () => {
+    if (sudahJalan) return;
+    sudahJalan = true; jalan();
+  };
+  try {
+    if (navigator.locks && navigator.locks.request)
+      await navigator.locks.request(
+        "duan-pengingat:" + target.ruangan, sekali);
+    else sekali();
+  } catch { if (!sudahJalan) sekali(); }
+  return hasil;
+}
 $("actRemind").addEventListener("click", () => {
   if (!actionMsg) return;
+  pengingatPencarianTarget = null;
   $("remindCancel").hidden = !reminderFor(actionMsg.id);
   $("msgActions").close();
   $("remindDlg").showModal();
 });
 for (const b of document.querySelectorAll("[data-remind]")) {
-  b.addEventListener("click", () => {
+  b.addEventListener("click", async () => {
+    const target = pengingatPencarianTarget;
+    if (target) {
+      if (target.sibuk) return;
+      target.sibuk = true;
+      // Dari hasil pencarian: pesan asli dicari ulang per
+      // id sekarang juga, PIN dicek ulang sebelum simpan;
+      // dialog pencarian tetap terbuka di bawahnya.
+      if (salinPesanTerkunciPin()) return;
+      const at = waktuPengingatPencarian(
+        b.dataset.remind, Date.now());
+      const rencana = await terapkanPengingatPencarian(
+        target, "pasang", at);
+      if (!rencana || rencana.kode === "terkunci") return;
+      if (rencana.kode === "penuh") {
+        toast(rencana.toast); return;
+      }
+      target.atBaris = rencana.atBaru;
+      target.segarkan(rencana.atBaru);
+      $("remindDlg").close();
+      if (rencana.tulis)
+        toastPengingatTerpasang(rencana.atBaru,
+          rencana.berubah);
+      else if (rencana.toast) toast(rencana.toast);
+      return;
+    }
     if (!actionMsg) return;
-    let at;
-    if (b.dataset.remind === "besok") {
-      const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0);
-      at = d.getTime();
-    } else at = Date.now() + Number(b.dataset.remind);
+    if (salinPesanTerkunciPin()) return;
+    const at = waktuPengingatPencarian(
+      b.dataset.remind, Date.now());
+    if (!at) return;
     const arr = loadReminders().filter((x) => x.id !== actionMsg.id);
     if (arr.length >= 50) { toast("pengingat sudah 50, batalkan yang lama dulu"); return; }
     arr.push({ id: actionMsg.id, at, text: starLabel(actionMsg) });
+    if (salinPesanTerkunciPin()) return;
     saveReminders(arr);
     $("remindDlg").close();
-    toast("🔔 Diingatkan " + fmtReminder(at) + ". Pengingat lokal di perangkat ini saja, tidak terkirim ke pasangan." +
-      (("Notification" in window && Notification.permission === "granted") ? "" : " Notifikasi mati, pengingat hanya di aplikasi."));
+    toastPengingatTerpasang(at, false);
     render();
   });
 }
-$("remindCancel").addEventListener("click", () => {
+$("remindCancel").addEventListener("click", async () => {
+  const target = pengingatPencarianTarget;
+  if (target) {
+    if (target.sibuk) return;
+    target.sibuk = true;
+    if (salinPesanTerkunciPin()) return;
+    const rencana = await terapkanPengingatPencarian(
+      target, "batal", null);
+    if (!rencana || rencana.kode === "terkunci") return;
+    target.atBaris = rencana.atBaru;
+    target.segarkan(rencana.atBaru);
+    $("remindDlg").close();
+    if (rencana.toast) toast(rencana.toast);
+    return;
+  }
   if (!actionMsg) return;
+  if (salinPesanTerkunciPin()) return;
   saveReminders(loadReminders().filter((x) => x.id !== actionMsg.id));
   $("remindDlg").close();
   toast("Pengingat dibatalkan");
   render();
 });
 $("remindClose").addEventListener("click", () => $("remindDlg").close());
+// Dialog pengingat ditutup (Tutup/Esc/selesai): fokus
+// kembali ke tombol pengingat baris hasil pencarian,
+// dialog pencarian tetap terbuka apa adanya.
+$("remindDlg").addEventListener("close", () => {
+  const target = pengingatPencarianTarget;
+  pengingatPencarianTarget = null;
+  if (target && target.tombol &&
+      document.contains(target.tombol))
+    target.tombol.focus();
+});
 $("actInfo").addEventListener("click", () => {
   if (!actionMsg || actionMsg.from !== clientId || actionMsg.deleted) return;
   $("msgActions").close();
@@ -17185,7 +17443,7 @@ renderBalasCepat();
    riwayat), pesan antre yang belum terkirim ikut sebagai
    pesan sendiri berlabel belum terkirim. Dialog ditutup
    atau PIN mengunci: kata, hasil, dan filter dibersihkan,
-   buka lagi mulai dari Semua. Baris hasil ada tombol Bintangi/Lepas bintang lalu Sematkan/Lepas sematan/Ganti sematan sebelum Salin teks lengkap buat pesan yang boleh dibintangi/disematkan menurut aturan berbintang/sematan yang sudah ada (teks, media biasa termasuk keterangan, stiker, jajak, lokasi, dan kontak; sekali-lihat/dengar/baca tidak; satu sematan per ruangan, ganti sematan lain minta konfirmasi jujur dan batal tidak mengubah apa pun, semat/lepas sama-sama digerbang PIN yang dicek ulang tepat sebelum disimpan, banner sematan memakai pesan asli yang sama), lalu baris hasil pesan teks biasa (termasuk yang mengutip pesan lain) ada tombol Salin teks lengkap di samping tombol lompatnya, lalu Salin tautan/Salin tautan… dan Salin kontak/Salin kontak… bila pesannya berisi tautan/kontak yang bisa diketuk, lalu Bagikan tautan/Bagikan tautan… dan Bagikan kontak/Bagikan kontak…, dan Bagikan teks lengkap sesudahnya bila perangkat mendukung bagikan teks, memakai alur salin/bagikan permukaan yang sama dengan berbintang/sematan dan selalu dari pesan asli versi terakhir yang dicari ulang per id saat tombol diketuk, bukan cuplikan hasil pencarian; sekali-lihat tidak dapat tombol bintang/sematan dan sekali-lihat/media termasuk keterangan foto/berkas tidak dapat tombol salin/bagikan itu, dialog pencarian tetap terbuka dengan kata kunci/hasil sama dan fokus kembali ke tombolnya. Lokal saja, tanpa AI,
+   buka lagi mulai dari Semua. Baris hasil ada tombol Bintangi/Lepas bintang lalu Sematkan/Lepas sematan/Ganti sematan sebelum Salin teks lengkap buat pesan yang boleh dibintangi/disematkan menurut aturan berbintang/sematan yang sudah ada (teks, media biasa termasuk keterangan, stiker, jajak, lokasi, dan kontak; sekali-lihat/dengar/baca tidak; satu sematan per ruangan, ganti sematan lain minta konfirmasi jujur dan batal tidak mengubah apa pun, semat/lepas sama-sama digerbang PIN yang dicek ulang tepat sebelum disimpan, banner sematan memakai pesan asli yang sama), lalu tombol pengingat (penanda waktu yang sudah ada plus Batalkan pengingat, menu waktu sama persis tekan lama, maks 50 per ruangan ditolak tanpa menghapus lama, pesan asli dicari ulang per id dan yang hilang tidak dipasangi pengingat dari cuplikannya, PIN dicek ulang tepat sebelum disimpan), lalu baris hasil pesan teks biasa (termasuk yang mengutip pesan lain) ada tombol Salin teks lengkap di samping tombol lompatnya, lalu Salin tautan/Salin tautan… dan Salin kontak/Salin kontak… bila pesannya berisi tautan/kontak yang bisa diketuk, lalu Bagikan tautan/Bagikan tautan… dan Bagikan kontak/Bagikan kontak…, dan Bagikan teks lengkap sesudahnya bila perangkat mendukung bagikan teks, memakai alur salin/bagikan permukaan yang sama dengan berbintang/sematan dan selalu dari pesan asli versi terakhir yang dicari ulang per id saat tombol diketuk, bukan cuplikan hasil pencarian; sekali-lihat tidak dapat tombol bintang/sematan/pengingat dan sekali-lihat/media termasuk keterangan foto/berkas tidak dapat tombol salin/bagikan itu, dialog pencarian tetap terbuka dengan kata kunci/hasil sama dan fokus kembali ke tombolnya. Lokal saja, tanpa AI,
    tidak ke server/pasangan, tidak masuk ekspor/cadangan. */
 /* FILTER-PENCARIAN-MULAI */
 function foldText(s) {
@@ -17642,6 +17900,134 @@ function runSearch() {
         } finally { sematSibuk = false; }
       });
       barisHasil.append(sematCari);
+    }
+    // Pasang/batalkan pengingat hasil pencarian: sesudah
+    // Bintangi/Lepas bintang dan Sematkan/Lepas sematan/
+    // Ganti sematan, sebelum Salin teks lengkap (Hermes),
+    // aturan bolehnya sama dengan pengingat tekan lama,
+    // jadi media biasa termasuk keterangan dapat tombol
+    // dan sekali-lihat/dengar/baca tidak (Kvasir). PIN
+    // terkunci tidak tampil (Kagutsuchi). Penanda waktu
+    // pengingat yang sudah ada tampil di tombolnya plus
+    // tombol Batalkan pengingat tersendiri (Var); menu
+    // waktunya dialog pengingat yang sama persis dengan
+    // tekan lama (Sobek). Klik mencari ulang pesan asli
+    // per id: hilang dijawab toast jujur dan pengingat
+    // tidak dipasang, baris tidak diganti supaya tombol
+    // batalkan tetap bisa membersihkan rujukan rusak.
+    // Dialog pencarian tetap terbuka, kata kunci/hasil/
+    // urutan/gulir sama, fokus kembali ke tombol ini.
+    const asliRenderPengingat = messages.get(m.id);
+    if (bolehPengingatPencarian(asliRenderPengingat,
+        salinPesanTerkunciPin())) {
+      const ruanganPengingat = roomId;
+      let atPengingatBaris =
+        reminderFor(m.id)?.at || null;
+      let sidikPengingatBaris =
+        sidikBintangPencarian(asliRenderPengingat);
+      let mediaPengingatBaris =
+        punyaMediaBintang(asliRenderPengingat);
+      let pengingatSibuk = false;
+      const pengingatCari = document.createElement("button");
+      pengingatCari.type = "button";
+      pengingatCari.className = "btn ghost";
+      pengingatCari.style.cssText =
+        "padding:12px 10px;min-height:48px";
+      const batalPengingatCari =
+        document.createElement("button");
+      batalPengingatCari.type = "button";
+      batalPengingatCari.className = "btn ghost danger";
+      batalPengingatCari.style.cssText =
+        "padding:12px 10px;min-height:48px";
+      batalPengingatCari.textContent =
+        "Batalkan pengingat";
+      batalPengingatCari.setAttribute("aria-label",
+        "Batalkan pengingat pesan ini");
+      const segarkanTombolPengingat = (atBaru) => {
+        atPengingatBaris = atBaru || null;
+        const teksWaktu = atPengingatBaris
+          ? fmtReminder(atPengingatBaris) : "";
+        pengingatCari.textContent =
+          labelTampilPengingatPencarian(
+            atPengingatBaris, teksWaktu);
+        pengingatCari.setAttribute("aria-label",
+          labelAksesPengingatPencarian(
+            atPengingatBaris, teksWaktu));
+        pengingatCari.setAttribute("aria-pressed",
+          atPengingatBaris ? "true" : "false");
+        batalPengingatCari.hidden = !atPengingatBaris;
+        const kini = messages.get(m.id);
+        if (kini) {
+          sidikPengingatBaris =
+            sidikBintangPencarian(kini);
+          mediaPengingatBaris = punyaMediaBintang(kini);
+        }
+      };
+      segarkanTombolPengingat(atPengingatBaris);
+      pengingatCari.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (pengingatSibuk ||
+            salinPesanTerkunciPin()) return;
+        const asli = messages.get(m.id);
+        if (asli && (asli.sekaliLihat ||
+            asli.sekaliDengar || asli.sekaliBaca)) {
+          toast("Pesan sekali-lihat, sekali dengar, " +
+            "atau sekali baca tidak bisa dipasangi " +
+            "pengingat.");
+          pengingatCari.focus();
+          return;
+        }
+        if (roomId !== ruanganPengingat ||
+            !bolehPengingatPencarian(asli, false)) {
+          toast("Pesan asli sudah tidak tersedia di " +
+            "perangkat ini, jadi pengingat tidak " +
+            "dipasang. Cuplikannya tidak dipakai.");
+          pengingatCari.focus();
+          return;
+        }
+        const atAda = reminderFor(m.id)?.at || null;
+        if (atAda !== atPengingatBaris) {
+          segarkanTombolPengingat(atAda);
+          toast("Pengingat pesan ini sudah berubah; " +
+            "baris diperbarui, ketuk lagi bila ingin " +
+            "mengubahnya.");
+          pengingatCari.focus();
+          return;
+        }
+        pengingatPencarianTarget = {
+          id: m.id, ruangan: ruanganPengingat,
+          atBaris: atPengingatBaris,
+          sidikBaris: sidikPengingatBaris,
+          mediaBaris: mediaPengingatBaris,
+          segarkan: segarkanTombolPengingat,
+          tombol: pengingatCari,
+        };
+        $("remindCancel").hidden = !atPengingatBaris;
+        $("remindDlg").showModal();
+      });
+      batalPengingatCari.addEventListener("click",
+        async (e) => {
+          e.stopPropagation();
+          if (pengingatSibuk ||
+              salinPesanTerkunciPin()) return;
+          pengingatSibuk = true;
+          try {
+            const rencana =
+              await terapkanPengingatPencarian({
+                id: m.id, ruangan: ruanganPengingat,
+                atBaris: atPengingatBaris,
+                sidikBaris: sidikPengingatBaris,
+                mediaBaris: mediaPengingatBaris,
+              }, "batal", null);
+            if (!rencana ||
+                rencana.kode === "terkunci") return;
+            segarkanTombolPengingat(rencana.atBaru);
+            if (rencana.toast) toast(rencana.toast);
+            pengingatCari.focus();
+          } finally { pengingatSibuk = false; }
+        });
+      barisHasil.append(pengingatCari);
+      barisHasil.append(batalPengingatCari);
     }
     // Salin teks lengkap hasil pencarian: hanya pesan teks
     // biasa/kutipan berteks dari pesan aslinya (bukan dari
@@ -18771,6 +19157,10 @@ function pinKunci() {
   // Dialog aksi pesan ikut tertutup saat PIN mengunci: tidak
   // ada jalan salin teks pesan selagi terkunci.
   try { if ($("msgActions").open) $("msgActions").close(); } catch {}
+  // Dialog pengingat ikut tertutup saat PIN mengunci:
+  // tidak ada pemasangan/pembatalan yang mengantre
+  // sesudah kunci dibuka (Kagutsuchi).
+  try { pengingatPencarianTarget = null; if ($("remindDlg").open) $("remindDlg").close(); } catch {}
   // Dialog salin tautan ikut tertutup dan dikosongkan saat PIN
   // mengunci: tidak ada alamat tertinggal di layar kunci, dan
   // label tombol yang menyebut host tujuan direset generik.
