@@ -1301,7 +1301,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <div id="jadwalList" style="display:grid;gap:6px"></div>
     <p class="note">Pesan terjadwal cuma tersimpan di perangkat ini, tanpa AI, tidak ke server atau pasangan sebelum waktunya. Halaman ini harus terbuka dan tidak terkunci PIN saat waktunya tiba. Kalau halaman tertutup atau terkunci, pesan tidak terkirim sendiri; saat halaman dibuka lagi atau kunci dibuka, kamu diminta memilih kirim sekarang atau batalkan jadwal. Maksimal 20 pesan teks per ruangan, teks maksimal 2000 karakter, terjauh 30 hari. Foto belum bisa dijadwalkan. Kirim sekarang atau jadwalkan teksnya saja. Antre jadwal tidak masuk ekspor chat dan cadangan, dan ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <button class="btn ghost" id="starredBtn">Pesan berbintang</button>
-    <p class="note">Tekan lama pesan lalu pilih Beri bintang buat menyimpan pesan penting. Daftarnya cuma di perangkat ini, tidak terkirim ke dia, dan ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
+    <p class="note">Tekan lama pesan lalu pilih Beri bintang buat menyimpan pesan penting, atau ketuk Bintangi/Lepas bintang di baris hasil pencarian sebelum tombol Salin teks lengkap. Di hasil pencarian yang boleh dibintangi mengikuti aturan yang sama: teks, media biasa termasuk keterangan foto/berkas, stiker, jajak, lokasi, dan kontak boleh, pesan sekali-lihat/dengar/baca tidak, dan tombolnya tidak tampil saat PIN terkunci. Bintang dari hasil pencarian memakai pesan asli versi terakhir di perangkat ini, bukan cuplikan pencarian, dengan cuplikan berbintang yang sama seperti biasanya; dialog pencarian tetap terbuka dengan kata kunci dan hasil yang sama. Maksimal 200 pesan berbintang: kalau penuh, penambahan ditolak dan bintang lama tidak dihapus diam-diam, lepas bintang dari pesan lain dulu. Daftarnya cuma di perangkat ini, tidak terkirim ke dia atau server, tanpa AI, dan ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <label id="balasCepatLabel">Balas cepat</label>
     <p class="note">Template tersimpan cuma di perangkat ini. Pasanganmu nggak ikut melihat atau mengubahnya. Ketuk template buat menyisipkannya ke kolom ketik; pesan nggak langsung terkirim.</p>
     <p class="note" id="balasCepatHitung">0 dari 20 template</p>
@@ -13796,6 +13796,135 @@ function segarBagikanKontakPencarian(asli, seg, terkunci) {
       nilaiBagikanKontak(s) === nilai) || null;
 }
 /* BAGIKAN-TAUTAN-KONTAK-PENCARIAN-SELESAI */
+
+/* ---------- bintangi/lepas bintang dari hasil pencarian ---------- */
+// Kontrak Odin/Saga 30 Des 13.01 (Hermes/Sobek/Zhurong/
+// Freyr/Var/Kvasir/Kagutsuchi): baris hasil pencarian ada
+// "Bintangi"/"Lepas bintang" sebelum Salin teks lengkap
+// (Hermes), label aksesibel "Bintangi pesan ini"/"Lepas
+// bintang pesan ini" dengan aria-pressed. Yang boleh
+// mengikuti aturan berbintang yang sudah ada (tekan lama +
+// pilih banyak): teks, media biasa termasuk keterangan
+// foto/berkas/suara, stiker, jajak, lokasi, dan kontak
+// boleh (Var); sekali-lihat/dengar/baca, terhapus, sistem,
+// dan terjadwal tidak. Cuplikan berbintang dari pesan asli
+// versi terakhir mengikuti batas yang sudah ada, starLabel
+// 160 huruf (bukan cuplikan pencarian, bukan teks lengkap).
+// Klik mencari ulang pesan asli per id (Sobek): hilang/
+// terhapus/berubah jadi sekali-lihat berarti bintang tidak
+// diubah dan baris jadi "Pesan tidak tersedia" tanpa
+// cuplikan lama; status bintang yang sudah berubah dari
+// baris disinkronkan saja tanpa langsung dibalik; pesan
+// yang berubah dengan status sama diterapkan ke versi
+// terakhir. Media yang ada saat baris tampil lalu hilang
+// membatalkan penambahan (Var), melepas tetap boleh.
+// Batas 200: penambahan ditolak jujur dengan aksi membuka
+// daftar berbintang, yang lama tidak dihapus diam-diam
+// (Zhurong); baca-cek-tulis di dalam Web Lock antar-tab
+// bila tersedia. PIN terkunci tombol tidak tampil dan
+// dicek ulang saat render, saat diketuk, dan tepat sebelum
+// menulis; ketukan yang balapan dengan kunci ditolak diam
+// tanpa toast isi pesan (Freyr). Dialog pencarian tetap
+// terbuka, kata kunci/hasil/urutan/gulir tidak disentuh,
+// hanya status tombol baris itu yang diperbarui dan fokus
+// kembali ke tombolnya (Kvasir). Lokal saja, tanpa AI,
+// tidak ke server/pasangan.
+/* BINTANG-PENCARIAN-MULAI */
+const MAKS_BINTANG_PENCARIAN = 200;
+function bolehBintangPencarian(m, terkunci) {
+  if (terkunci || !m || typeof m !== "object") return false;
+  if (typeof m.id !== "string" || !m.id) return false;
+  if (m.deleted || m.system || m.status === "terjadwal")
+    return false;
+  if (m.sekaliLihat || m.sekaliDengar || m.sekaliBaca)
+    return false;
+  return true;
+}
+function punyaMediaBintang(m) {
+  return !!(m && (m.imgId || m.fileName || m.voice ||
+    m.sticker || m.stickerPhoto || m.imgData || m.dataUrl ||
+    m.audioData || m.fileData || m.mediaData));
+}
+// Sidik isi yang relevan buat bintang saja: status kirim
+// dan koordinat/nomor kontak tidak ikut, jadi antre yang
+// terkirim tidak dianggap pesan berubah.
+function sidikBintangPencarian(m) {
+  if (!m || typeof m !== "object") return "";
+  return JSON.stringify([
+    m.id || "", m.ts || 0, m.from || "",
+    typeof m.text === "string" ? m.text : "",
+    m.editedAt || 0, m.forwarded || 0,
+    m.imgId || "", m.fileName || "", m.fileSize || 0,
+    m.imgType || "", !!m.voice, m.sticker || "",
+    !!m.stickerPhoto, !!m.mediaDibersihkan,
+    m.poll ? [m.poll.q || "",
+      Array.isArray(m.poll.options) ? m.poll.options : []]
+      : null,
+    !!m.lokasi, !!m.kontak,
+  ]);
+}
+function labelTampilBintangPencarian(berbintang) {
+  return berbintang ? "★ Lepas bintang" : "☆ Bintangi";
+}
+function labelAksesBintangPencarian(berbintang) {
+  return berbintang
+    ? "Lepas bintang pesan ini" : "Bintangi pesan ini";
+}
+// Rencana murni satu ketukan: asli = pesan asli versi
+// terakhir hasil cari ulang per id (atau null), daftar =
+// daftar berbintang segar yang dibaca di dalam kunci,
+// buatCuplikan = starLabel. daftarBaru null berarti tidak
+// ada yang ditulis.
+function rencanaBintangPencarian(opsi) {
+  const daftar = Array.isArray(opsi.daftar)
+    ? opsi.daftar : [];
+  const statusBaris = !!opsi.statusBaris;
+  if (opsi.terkunci)
+    return { kode: "terkunci", daftarBaru: null,
+      statusBaru: statusBaris, toast: null };
+  const asli = opsi.asli;
+  if (!bolehBintangPencarian(asli, false))
+    return { kode: "tidak-tersedia", daftarBaru: null,
+      statusBaru: statusBaris,
+      toast: "Pesan asli sudah tidak tersedia, jadi " +
+        "bintang tidak diubah." };
+  const berbintang = daftar.some((x) => x && x.id === asli.id);
+  if (berbintang !== statusBaris)
+    return { kode: "status-berubah", daftarBaru: null,
+      statusBaru: berbintang,
+      toast: "Status bintang sudah berubah; baris " +
+        "diperbarui, ketuk lagi bila ingin mengubahnya." };
+  if (!berbintang && opsi.mediaBaris &&
+      !punyaMediaBintang(asli))
+    return { kode: "media-hilang", daftarBaru: null,
+      statusBaru: false,
+      toast: "Media pesan ini sudah tidak tersedia, " +
+        "jadi bintang tidak diubah." };
+  if (!berbintang &&
+      daftar.length >= MAKS_BINTANG_PENCARIAN)
+    return { kode: "penuh", daftarBaru: null,
+      statusBaru: false,
+      toast: "Batas 200 pesan berbintang tercapai. " +
+        "Lepas bintang dari pesan lain dulu untuk " +
+        "menambah yang ini." };
+  const berubah = typeof opsi.sidikBaris === "string" &&
+    opsi.sidikBaris !== "" &&
+    opsi.sidikBaris !== sidikBintangPencarian(asli);
+  const daftarBaru = berbintang
+    ? daftar.filter((x) => !x || x.id !== asli.id)
+    : [...daftar, { id: asli.id, ts: asli.ts,
+        from: asli.from, text: opsi.buatCuplikan(asli) }];
+  return { kode: berbintang ? "lepas" : "tambah",
+    daftarBaru, statusBaru: !berbintang,
+    toast: berubah
+      ? "Pesan berubah sejak pencarian; bintang " +
+        "diterapkan ke versi terakhir."
+      : berbintang
+        ? "Bintang dilepas dari pesan ini."
+        : "Pesan dibintangi. Lihat di Pengaturan, " +
+          "Pesan berbintang." };
+}
+/* BINTANG-PENCARIAN-SELESAI */
 // Daftar tautan buat permukaan cuplikan (berbintang/sematan):
 // pesan asli yang masih ada selalu jadi sumbernya; cuplikan
 // hanya dipakai bila jelas tidak terpotong (starLabel
@@ -16615,7 +16744,7 @@ renderBalasCepat();
    riwayat), pesan antre yang belum terkirim ikut sebagai
    pesan sendiri berlabel belum terkirim. Dialog ditutup
    atau PIN mengunci: kata, hasil, dan filter dibersihkan,
-   buka lagi mulai dari Semua. Baris hasil pesan teks biasa (termasuk yang mengutip pesan lain) ada tombol Salin teks lengkap di samping tombol lompatnya, lalu Salin tautan/Salin tautan… dan Salin kontak/Salin kontak… bila pesannya berisi tautan/kontak yang bisa diketuk, lalu Bagikan tautan/Bagikan tautan… dan Bagikan kontak/Bagikan kontak…, dan Bagikan teks lengkap sesudahnya bila perangkat mendukung bagikan teks, memakai alur salin/bagikan permukaan yang sama dengan berbintang/sematan dan selalu dari pesan asli versi terakhir yang dicari ulang per id saat tombol diketuk, bukan cuplikan hasil pencarian; sekali-lihat dan media termasuk keterangan foto/berkas tidak dapat tombol-tombol itu, dialog pencarian tetap terbuka dengan kata kunci/hasil sama dan fokus kembali ke tombolnya. Lokal saja, tanpa AI,
+   buka lagi mulai dari Semua. Baris hasil ada tombol Bintangi/Lepas bintang sebelum Salin teks lengkap buat pesan yang boleh dibintangi menurut aturan berbintang yang sudah ada (teks, media biasa termasuk keterangan, stiker, jajak, lokasi, dan kontak; sekali-lihat/dengar/baca tidak), lalu baris hasil pesan teks biasa (termasuk yang mengutip pesan lain) ada tombol Salin teks lengkap di samping tombol lompatnya, lalu Salin tautan/Salin tautan… dan Salin kontak/Salin kontak… bila pesannya berisi tautan/kontak yang bisa diketuk, lalu Bagikan tautan/Bagikan tautan… dan Bagikan kontak/Bagikan kontak…, dan Bagikan teks lengkap sesudahnya bila perangkat mendukung bagikan teks, memakai alur salin/bagikan permukaan yang sama dengan berbintang/sematan dan selalu dari pesan asli versi terakhir yang dicari ulang per id saat tombol diketuk, bukan cuplikan hasil pencarian; sekali-lihat tidak dapat tombol bintang dan sekali-lihat/media termasuk keterangan foto/berkas tidak dapat tombol salin/bagikan itu, dialog pencarian tetap terbuka dengan kata kunci/hasil sama dan fokus kembali ke tombolnya. Lokal saja, tanpa AI,
    tidak ke server/pasangan, tidak masuk ekspor/cadangan. */
 /* FILTER-PENCARIAN-MULAI */
 function foldText(s) {
@@ -16818,6 +16947,121 @@ function runSearch() {
       }
     });
     barisHasil.append(b);
+    // Bintangi/Lepas bintang hasil pencarian: sebelum
+    // Salin teks lengkap (Hermes), aturan bolehnya sama
+    // dengan berbintang yang sudah ada, jadi media biasa
+    // termasuk keterangan dapat tombol dan sekali-lihat
+    // tidak (Var). PIN terkunci tidak tampil (Freyr).
+    // Klik mencari ulang pesan asli per id di dalam Web
+    // Lock antar-tab bila tersedia, rencana murni di
+    // BINTANG-PENCARIAN yang memutuskan; dialog pencarian
+    // tetap terbuka, kata kunci/hasil/urutan/gulir sama,
+    // hanya status tombol ini yang diperbarui dan fokus
+    // kembali ke tombol ini (Kvasir).
+    const asliRenderBintang = messages.get(m.id);
+    if (bolehBintangPencarian(asliRenderBintang,
+        salinPesanTerkunciPin())) {
+      let statusBintangBaris = isStarred(m.id);
+      let sidikBintangBaris =
+        sidikBintangPencarian(asliRenderBintang);
+      let mediaBintangBaris =
+        punyaMediaBintang(asliRenderBintang);
+      const bintangCari = document.createElement("button");
+      bintangCari.type = "button";
+      bintangCari.className = "btn ghost";
+      bintangCari.style.cssText =
+        "padding:12px 10px;min-height:48px";
+      const segarkanTombolBintang = () => {
+        bintangCari.textContent =
+          labelTampilBintangPencarian(statusBintangBaris);
+        bintangCari.setAttribute("aria-label",
+          labelAksesBintangPencarian(statusBintangBaris));
+        bintangCari.setAttribute("aria-pressed",
+          statusBintangBaris ? "true" : "false");
+      };
+      segarkanTombolBintang();
+      bintangCari.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        if (salinPesanTerkunciPin()) return;
+        let sudahJalan = false;
+        const jalan = () => {
+          if (sudahJalan) return;
+          sudahJalan = true;
+          const rencana = rencanaBintangPencarian({
+            asli: messages.get(m.id),
+            statusBaris: statusBintangBaris,
+            sidikBaris: sidikBintangBaris,
+            mediaBaris: mediaBintangBaris,
+            daftar: loadStarred(),
+            terkunci: salinPesanTerkunciPin(),
+            buatCuplikan: starLabel,
+          });
+          if (rencana.kode === "terkunci") return;
+          if (rencana.kode === "tidak-tersedia") {
+            const tidakAda = document.createElement("div");
+            tidakAda.className = "menuitem";
+            tidakAda.style.cssText =
+              "flex:1 1 160px;text-align:left;" +
+              "min-height:44px;min-width:0";
+            tidakAda.setAttribute("aria-disabled", "true");
+            tidakAda.tabIndex = -1;
+            tidakAda.textContent = "Pesan tidak tersedia";
+            barisHasil.replaceChildren(tidakAda);
+            toast(rencana.toast);
+            tidakAda.focus();
+            return;
+          }
+          if (rencana.daftarBaru) {
+            saveStarred(rencana.daftarBaru);
+            render();
+          }
+          statusBintangBaris = rencana.statusBaru;
+          const kini = messages.get(m.id);
+          if (kini) {
+            sidikBintangBaris = sidikBintangPencarian(kini);
+            mediaBintangBaris = punyaMediaBintang(kini);
+          }
+          segarkanTombolBintang();
+          if (rencana.kode === "penuh" &&
+              !barisHasil.querySelector(
+                "[data-lihat-berbintang]")) {
+            // Aksi membuka daftar berbintang tombol beneran
+            // di baris ini: tombol aksi toast tidak bisa
+            // diketuk di bawah dialog modal pencarian.
+            const lihatBintangCari =
+              document.createElement("button");
+            lihatBintangCari.type = "button";
+            lihatBintangCari.className = "btn ghost";
+            lihatBintangCari.style.cssText =
+              "padding:12px 10px;min-height:48px";
+            lihatBintangCari.dataset.lihatBerbintang = "1";
+            lihatBintangCari.textContent =
+              "Lihat daftar berbintang";
+            lihatBintangCari.setAttribute("aria-label",
+              "Lihat daftar berbintang buat melepas bintang " +
+              "dari pesan lain");
+            lihatBintangCari.addEventListener("click",
+              (ev) => {
+                ev.stopPropagation();
+                if (salinPesanTerkunciPin()) return;
+                renderStarred();
+                $("starredDlg").showModal();
+              });
+            barisHasil.insertBefore(lihatBintangCari,
+              bintangCari.nextSibling);
+          }
+          toast(rencana.toast);
+          bintangCari.focus();
+        };
+        try {
+          if (navigator.locks && navigator.locks.request)
+            await navigator.locks.request(
+              "duan-bintang:" + roomId, jalan);
+          else jalan();
+        } catch { if (!sudahJalan) jalan(); }
+      });
+      barisHasil.append(bintangCari);
+    }
     // Salin teks lengkap hasil pencarian: hanya pesan teks
     // biasa/kutipan berteks dari pesan aslinya (bukan dari
     // cuplikan hay), PIN terkunci tidak tampil; klik mencari
