@@ -9444,6 +9444,11 @@ function renderPinned() {
     const elPin = $("pinText"); elPin.replaceChildren();
     elPin.append(document.createTextNode(
       "📌 Disematkan di perangkat ini: "));
+    // Banner memakai pesan asli versi terakhir yang sama
+    // dengan sematannya (Kagutsuchi): cuplikan tersimpan
+    // hanya cadangan bila pesan aslinya sudah tidak ada.
+    const asliPin = messages.get(p.id);
+    if (asliPin) p = { ...p, text: starLabel(asliPin) };
     tambahFormatKe(elPin, p.text || "", document, formatTeksAktif, true);
   }
   // Salin teks sematan: hanya dari pesan asli versi
@@ -13925,6 +13930,155 @@ function rencanaBintangPencarian(opsi) {
           "Pesan berbintang." };
 }
 /* BINTANG-PENCARIAN-SELESAI */
+
+/* ---------- sematkan/lepas sematan dari hasil pencarian ---------- */
+// Kontrak Odin/Saga 30 Des 14.01 (Hermes/Freyr/Sobek/
+// Zhurong/Var/Kvasir/Kagutsuchi): baris hasil pencarian
+// ada "Sematkan"/"Lepas sematan"/"Ganti sematan" sesudah
+// Bintangi/Lepas bintang dan sebelum Salin teks lengkap
+// (Hermes), label aksesibel eksplisit per keadaan dengan
+// aria-pressed hanya saat pesan ini yang tersemat
+// (Zhurong). Yang boleh mengikuti aturan sematan yang
+// sudah ada (tekan lama): teks, media biasa termasuk
+// keterangan, stiker, jajak, lokasi, dan kontak boleh;
+// sekali-lihat/dengar/baca, terhapus, sistem, dan
+// terjadwal tidak (Sobek). Satu sematan per ruangan:
+// sematan lain wajib konfirmasi ganti yang jujur dengan
+// pratinjau sematan lama, batal tidak mengubah apa pun
+// (Freyr/Kvasir), dan sesudah konfirmasi disetujui
+// semuanya dicek ulang dari pesan asli per id + sematan
+// terbaru, jadi sematan yang berubah saat konfirmasi
+// terbuka tidak pernah diganti diam-diam. Klik mencari
+// ulang pesan asli per id di ruangan yang sama (bukan
+// cuplikan pencarian): hilang/terhapus berarti sematan
+// tidak diubah dan baris jadi "Pesan tidak tersedia";
+// berubah jadi sekali-lihat ditolak dengan toast-nya
+// sendiri; media yang ada saat baris tampil lalu hilang
+// membatalkan penyematan, melepas tetap boleh (Sobek).
+// Keadaan sematan yang sudah berubah dari baris
+// disinkronkan saja tanpa langsung dibalik/diganti
+// (Zhurong); pesan yang berubah dengan keadaan sama
+// diterapkan ke versi terakhir, cuplikan sematan dari
+// pesan asli itu (starLabel, sama seperti sematan biasa)
+// dan banner memakai pesan asli yang sama (Kagutsuchi).
+// Semat maupun lepas sama-sama digerbang PIN: tombol
+// tidak tampil saat terkunci dan PIN dicek ulang saat
+// diketuk, sesudah konfirmasi, dan tepat sebelum menulis;
+// ketukan yang balapan dengan kunci ditolak diam tanpa
+// toast isi pesan (Var). Baca-cek-tulis di dalam Web Lock
+// antar-tab bila tersedia, konfirmasi di luar kunci.
+// Dialog pencarian tetap terbuka, kata kunci/hasil/
+// urutan/gulir tidak disentuh, hanya status tombol baris
+// itu yang diperbarui dan fokus kembali ke tombolnya.
+// Lokal saja, tanpa AI, tidak ke server/pasangan, dan
+// ikut terhapus bareng riwayat perangkat seperti sematan
+// biasa (pinnedKey yang sama).
+/* SEMAT-PENCARIAN-MULAI */
+function bolehSematPencarian(m, terkunci) {
+  if (terkunci || !m || typeof m !== "object") return false;
+  if (typeof m.id !== "string" || !m.id) return false;
+  if (m.deleted || m.system || m.status === "terjadwal")
+    return false;
+  if (m.sekaliLihat || m.sekaliDengar || m.sekaliBaca)
+    return false;
+  return true;
+}
+function keadaanSematPencarian(sematan, id) {
+  if (!sematan || typeof sematan.id !== "string" ||
+      !sematan.id) return "kosong";
+  return sematan.id === id ? "ini" : "lain";
+}
+function labelTampilSematPencarian(keadaan) {
+  return keadaan === "ini" ? "📌 Lepas sematan"
+    : keadaan === "lain" ? "📌 Ganti sematan"
+    : "📌 Sematkan";
+}
+function labelAksesSematPencarian(keadaan) {
+  return keadaan === "ini" ? "Lepas sematan pesan ini"
+    : keadaan === "lain"
+      ? "Ganti sematan ruangan dengan pesan ini"
+      : "Sematkan pesan ini";
+}
+function teksKonfirmasiGantiSemat(sematanLama) {
+  let teks = "Ganti sematan? Sematan lama di ruangan " +
+    "ini akan dilepas, pesan ini yang disematkan. " +
+    "Hanya di perangkat ini.";
+  const cuplikan = sematanLama &&
+    typeof sematanLama.text === "string"
+    ? sematanLama.text.trim() : "";
+  if (cuplikan) teks += "\n\nSematan lama: " + cuplikan;
+  return teks;
+}
+// Rencana murni satu ketukan (atau fase sesudah konfirmasi
+// ganti disetujui, konfirmasiUntukId = id sematan lama
+// yang ditampilkan di konfirmasi): asli = pesan asli versi
+// terakhir hasil cari ulang per id (atau null), sematan =
+// sematan segar yang dibaca di dalam kunci,
+// sematanBarisId = id sematan saat baris terakhir
+// disegarkan (null bila kosong), buatCuplikan = starLabel.
+// tulis false berarti tidak ada yang ditulis.
+function rencanaSematPencarian(opsi) {
+  const sematan = opsi.sematan &&
+    typeof opsi.sematan.id === "string" && opsi.sematan.id
+    ? opsi.sematan : null;
+  const sematanId = sematan ? sematan.id : null;
+  const dasar = { tulis: false, sematanBaru: null,
+    sematanIdBaru: sematanId, konfirmasi: null };
+  if (opsi.terkunci)
+    return { ...dasar, kode: "terkunci", toast: null };
+  const asli = opsi.asli;
+  if (asli && typeof asli === "object" &&
+      (asli.sekaliLihat || asli.sekaliDengar ||
+       asli.sekaliBaca) && opsi.ruanganSama)
+    return { ...dasar, kode: "sekali-lihat",
+      toast: "Pesan sekali-lihat, sekali dengar, atau " +
+        "sekali baca tidak bisa disematkan." };
+  if (!opsi.ruanganSama ||
+      !bolehSematPencarian(asli, false))
+    return { ...dasar, kode: "tidak-tersedia",
+      toast: "Pesan asli sudah tidak tersedia, jadi " +
+        "sematan tidak diubah." };
+  const keadaan = keadaanSematPencarian(sematan, asli.id);
+  const barisId = typeof opsi.sematanBarisId === "string" &&
+    opsi.sematanBarisId ? opsi.sematanBarisId : null;
+  if (sematanId !== barisId)
+    return { ...dasar, kode: "status-berubah",
+      toast: "Sematan ruangan sudah berubah; baris " +
+        "diperbarui, ketuk lagi bila ingin mengubahnya." };
+  if (keadaan !== "ini" && opsi.mediaBaris &&
+      !punyaMediaBintang(asli))
+    return { ...dasar, kode: "media-hilang",
+      toast: "Media asli sudah tidak tersedia di " +
+        "perangkat, jadi pesan tidak disematkan." };
+  if (keadaan === "lain" &&
+      opsi.konfirmasiUntukId !== sematanId)
+    return { ...dasar, kode: "perlu-konfirmasi",
+      toast: null,
+      konfirmasi: teksKonfirmasiGantiSemat(sematan) };
+  const berubah = typeof opsi.sidikBaris === "string" &&
+    opsi.sidikBaris !== "" &&
+    opsi.sidikBaris !== sidikBintangPencarian(asli);
+  if (keadaan === "ini")
+    return { ...dasar, kode: "lepas", tulis: true,
+      sematanBaru: null, sematanIdBaru: null,
+      toast: berubah
+        ? "Pesan berubah sejak pencarian; sematan " +
+          "dilepas dari versi terakhirnya."
+        : "Sematan dilepas dari perangkat ini." };
+  return { ...dasar,
+    kode: keadaan === "lain" ? "ganti" : "semat",
+    tulis: true, sematanIdBaru: asli.id,
+    sematanBaru: { id: asli.id, ts: asli.ts,
+      from: asli.from, text: opsi.buatCuplikan(asli) },
+    toast: berubah
+      ? "Pesan berubah sejak pencarian; sematan " +
+        "diterapkan ke versi terakhir."
+      : keadaan === "lain"
+        ? "Sematan diganti. Sematan lama sudah dilepas."
+        : "Disematkan di perangkat ini. Pasanganmu " +
+          "tidak melihat sematan ini." };
+}
+/* SEMAT-PENCARIAN-SELESAI */
 // Daftar tautan buat permukaan cuplikan (berbintang/sematan):
 // pesan asli yang masih ada selalu jadi sumbernya; cuplikan
 // hanya dipakai bila jelas tidak terpotong (starLabel
@@ -16744,7 +16898,7 @@ renderBalasCepat();
    riwayat), pesan antre yang belum terkirim ikut sebagai
    pesan sendiri berlabel belum terkirim. Dialog ditutup
    atau PIN mengunci: kata, hasil, dan filter dibersihkan,
-   buka lagi mulai dari Semua. Baris hasil ada tombol Bintangi/Lepas bintang sebelum Salin teks lengkap buat pesan yang boleh dibintangi menurut aturan berbintang yang sudah ada (teks, media biasa termasuk keterangan, stiker, jajak, lokasi, dan kontak; sekali-lihat/dengar/baca tidak), lalu baris hasil pesan teks biasa (termasuk yang mengutip pesan lain) ada tombol Salin teks lengkap di samping tombol lompatnya, lalu Salin tautan/Salin tautan… dan Salin kontak/Salin kontak… bila pesannya berisi tautan/kontak yang bisa diketuk, lalu Bagikan tautan/Bagikan tautan… dan Bagikan kontak/Bagikan kontak…, dan Bagikan teks lengkap sesudahnya bila perangkat mendukung bagikan teks, memakai alur salin/bagikan permukaan yang sama dengan berbintang/sematan dan selalu dari pesan asli versi terakhir yang dicari ulang per id saat tombol diketuk, bukan cuplikan hasil pencarian; sekali-lihat tidak dapat tombol bintang dan sekali-lihat/media termasuk keterangan foto/berkas tidak dapat tombol salin/bagikan itu, dialog pencarian tetap terbuka dengan kata kunci/hasil sama dan fokus kembali ke tombolnya. Lokal saja, tanpa AI,
+   buka lagi mulai dari Semua. Baris hasil ada tombol Bintangi/Lepas bintang lalu Sematkan/Lepas sematan/Ganti sematan sebelum Salin teks lengkap buat pesan yang boleh dibintangi/disematkan menurut aturan berbintang/sematan yang sudah ada (teks, media biasa termasuk keterangan, stiker, jajak, lokasi, dan kontak; sekali-lihat/dengar/baca tidak; satu sematan per ruangan, ganti sematan lain minta konfirmasi jujur dan batal tidak mengubah apa pun, semat/lepas sama-sama digerbang PIN yang dicek ulang tepat sebelum disimpan, banner sematan memakai pesan asli yang sama), lalu baris hasil pesan teks biasa (termasuk yang mengutip pesan lain) ada tombol Salin teks lengkap di samping tombol lompatnya, lalu Salin tautan/Salin tautan… dan Salin kontak/Salin kontak… bila pesannya berisi tautan/kontak yang bisa diketuk, lalu Bagikan tautan/Bagikan tautan… dan Bagikan kontak/Bagikan kontak…, dan Bagikan teks lengkap sesudahnya bila perangkat mendukung bagikan teks, memakai alur salin/bagikan permukaan yang sama dengan berbintang/sematan dan selalu dari pesan asli versi terakhir yang dicari ulang per id saat tombol diketuk, bukan cuplikan hasil pencarian; sekali-lihat tidak dapat tombol bintang/sematan dan sekali-lihat/media termasuk keterangan foto/berkas tidak dapat tombol salin/bagikan itu, dialog pencarian tetap terbuka dengan kata kunci/hasil sama dan fokus kembali ke tombolnya. Lokal saja, tanpa AI,
    tidak ke server/pasangan, tidak masuk ekspor/cadangan. */
 /* FILTER-PENCARIAN-MULAI */
 function foldText(s) {
@@ -17061,6 +17215,146 @@ function runSearch() {
         } catch { if (!sudahJalan) jalan(); }
       });
       barisHasil.append(bintangCari);
+    }
+    // Sematkan/Lepas sematan/Ganti sematan hasil
+    // pencarian: sesudah Bintangi/Lepas bintang, sebelum
+    // Salin teks lengkap (Hermes), aturan bolehnya sama
+    // dengan sematan yang sudah ada, jadi media biasa
+    // termasuk keterangan dapat tombol dan sekali-lihat
+    // tidak (Sobek). PIN terkunci tidak tampil (Var).
+    // Klik mencari ulang pesan asli per id di ruangan
+    // yang sama di dalam Web Lock antar-tab bila tersedia,
+    // rencana murni di SEMAT-PENCARIAN yang memutuskan;
+    // ganti sematan lain minta konfirmasi jujur di luar
+    // kunci lalu dicek ulang sesudah disetujui, batal
+    // tidak mengubah apa pun (Freyr/Kvasir). Dialog
+    // pencarian tetap terbuka, kata kunci/hasil/urutan/
+    // gulir sama, hanya status tombol ini yang diperbarui
+    // dan fokus kembali ke tombol ini (Zhurong).
+    const asliRenderSemat = messages.get(m.id);
+    if (bolehSematPencarian(asliRenderSemat,
+        salinPesanTerkunciPin())) {
+      const ruanganSemat = roomId;
+      let sematanBarisId = loadPinned()?.id || null;
+      let sidikSematBaris =
+        sidikBintangPencarian(asliRenderSemat);
+      let mediaSematBaris =
+        punyaMediaBintang(asliRenderSemat);
+      let sematSibuk = false;
+      const sematCari = document.createElement("button");
+      sematCari.type = "button";
+      sematCari.className = "btn ghost";
+      sematCari.style.cssText =
+        "padding:12px 10px;min-height:48px";
+      const segarkanTombolSemat = () => {
+        const keadaan = keadaanSematPencarian(
+          sematanBarisId ? { id: sematanBarisId } : null,
+          m.id);
+        sematCari.textContent =
+          labelTampilSematPencarian(keadaan);
+        sematCari.setAttribute("aria-label",
+          labelAksesSematPencarian(keadaan));
+        sematCari.setAttribute("aria-pressed",
+          keadaan === "ini" ? "true" : "false");
+      };
+      segarkanTombolSemat();
+      sematCari.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        if (sematSibuk || salinPesanTerkunciPin()) return;
+        sematSibuk = true;
+        const buatRencanaSemat = (konfirmasiUntukId) =>
+          rencanaSematPencarian({
+            asli: messages.get(m.id),
+            ruanganSama: roomId === ruanganSemat,
+            sematanBarisId,
+            sematan: loadPinned(),
+            sidikBaris: sidikSematBaris,
+            mediaBaris: mediaSematBaris,
+            terkunci: salinPesanTerkunciPin(),
+            konfirmasiUntukId: konfirmasiUntukId || null,
+            buatCuplikan: starLabel,
+          });
+        const terapkanRencanaSemat = (rencana) => {
+          if (rencana.kode === "terkunci" ||
+              rencana.kode === "perlu-konfirmasi")
+            return rencana;
+          if (rencana.kode === "tidak-tersedia" ||
+              rencana.kode === "sekali-lihat") {
+            const tidakAda = document.createElement("div");
+            tidakAda.className = "menuitem";
+            tidakAda.style.cssText =
+              "flex:1 1 160px;text-align:left;" +
+              "min-height:44px;min-width:0";
+            tidakAda.setAttribute("aria-disabled", "true");
+            tidakAda.tabIndex = -1;
+            tidakAda.textContent = "Pesan tidak tersedia";
+            barisHasil.replaceChildren(tidakAda);
+            renderPinned();
+            toast(rencana.toast);
+            tidakAda.focus();
+            return rencana;
+          }
+          if (rencana.tulis) {
+            // PIN dicek ulang tepat sebelum perubahan
+            // disimpan, semat maupun lepas (Var): balapan
+            // dengan kunci ditolak diam, tanpa toast.
+            if (salinPesanTerkunciPin())
+              return { ...rencana, kode: "terkunci",
+                tulis: false, toast: null };
+            try {
+              if (rencana.sematanBaru)
+                localStorage.setItem(pinnedKey(),
+                  JSON.stringify(rencana.sematanBaru));
+              else localStorage.removeItem(pinnedKey());
+            } catch {}
+            render();
+            renderPinned();
+          }
+          sematanBarisId = rencana.sematanIdBaru;
+          const kini = messages.get(m.id);
+          if (kini) {
+            sidikSematBaris = sidikBintangPencarian(kini);
+            mediaSematBaris = punyaMediaBintang(kini);
+          }
+          segarkanTombolSemat();
+          if (rencana.toast) toast(rencana.toast);
+          sematCari.focus();
+          return rencana;
+        };
+        const denganKunciSemat = async (fn) => {
+          let sudahJalan = false;
+          const jalan = () => {
+            if (sudahJalan) return undefined;
+            sudahJalan = true;
+            return fn();
+          };
+          try {
+            if (navigator.locks && navigator.locks.request)
+              return await navigator.locks.request(
+                "duan-semat:" + ruanganSemat, jalan);
+            return jalan();
+          } catch { if (!sudahJalan) return jalan(); }
+          return undefined;
+        };
+        try {
+          const rencana = await denganKunciSemat(() =>
+            terapkanRencanaSemat(buatRencanaSemat(null)));
+          if (rencana &&
+              rencana.kode === "perlu-konfirmasi") {
+            if (salinPesanTerkunciPin()) return;
+            if (!confirm(rencana.konfirmasi)) {
+              // Batal: sematan lama tetap, tidak ada toast
+              // sukses, dialog pencarian tetap terbuka.
+              sematCari.focus();
+              return;
+            }
+            await denganKunciSemat(() =>
+              terapkanRencanaSemat(
+                buatRencanaSemat(rencana.sematanIdBaru)));
+          }
+        } finally { sematSibuk = false; }
+      });
+      barisHasil.append(sematCari);
     }
     // Salin teks lengkap hasil pencarian: hanya pesan teks
     // biasa/kutipan berteks dari pesan aslinya (bukan dari
