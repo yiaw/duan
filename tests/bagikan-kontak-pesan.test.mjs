@@ -168,7 +168,7 @@ test("permukaan halaman: gelembung, berbintang, sematan, PIN", () => {
   const jadwal = potong("function renderJadwal() {",
     "async function checkJadwal() {");
   assert.ok(!jadwal.includes("bagikanBintang"));
-  const alur = potong("function bukaBagikanKontak(daftar, pemicu) {",
+  const alur = potong("function bukaBagikanKontak(daftar, pemicu, segarkan) {",
     "function salinPesanTerkunciPin() {");
   assert.ok(alur.includes(
     "bagikan: (teks) => navigator.share({ text: teks })"));

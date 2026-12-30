@@ -277,5 +277,6 @@ test("hasil pencarian halaman: tombol di samping salin, dialog tetap", () => {
   // catatan fitur di halaman menyebut permukaan ini
   assert.ok(html.includes(
     "tombol Bagikan teks lengkap ada di hasil pencarian " +
-    "di samping Salin teks lengkap"));
+    "sesudah Salin teks/tautan/kontak dan Bagikan " +
+    "tautan/kontak"));
 });

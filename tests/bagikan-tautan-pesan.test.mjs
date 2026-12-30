@@ -254,7 +254,7 @@ test("permukaan halaman: gelembung, berbintang, sematan, PIN", () => {
   assert.ok(html.includes("daftarBagikanTautanCuplikan(x.id, x.text)"));
   assert.ok(html.includes("daftarBagikanTautanCuplikan(p.id, p.text)"));
   // share hanya url mentah, tanpa judul/teks/salin/server/AI
-  const alur = potong("function bukaBagikanTautan(daftar, pemicu) {",
+  const alur = potong("function bukaBagikanTautan(daftar, pemicu, segarkan) {",
     "// Alur bagikan kontak:");
   assert.ok(alur.includes(
     "bagikan: (url) => navigator.share({ url })"));
