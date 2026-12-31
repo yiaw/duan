@@ -391,7 +391,9 @@ test("permukaan berbintang: urutan, dialog sama, fokus", () => {
   assert.ok(handler.includes(
     'if (rencana.kode === "penuh")'));
   assert.ok(handler.includes(
-    '"daftar berbintang dibuka" : "pencarian"'));
+    '"daftar berbintang dibuka"'));
+  assert.ok(handler.includes(
+    '"banner sematan dibuka" : "pencarian"'));
   assert.ok(handler.includes(
     '$("remindDlg").addEventListener("close"'));
   assert.ok(handler.includes("target.tombol.focus();"));
