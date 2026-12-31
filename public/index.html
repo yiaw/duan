@@ -133,6 +133,7 @@ body.pratinjau-buram .app{filter:blur(18px)}
   border:0;color:inherit;font-size:1.1rem;cursor:pointer}
 .pinbar .pinlihat{flex:none;min-height:44px;background:none;border:0;
   color:inherit;font:inherit;font-weight:700;cursor:pointer;padding:0 6px}
+.pinbar .pinlihat:disabled{opacity:.55;cursor:default}
 .pinbar .pinbintang{width:44px;min-width:44px;padding:0;
   font-size:1.25rem;line-height:1}
 @media(max-width:600px){.pinbar{gap:2px;padding-left:10px}
@@ -1269,7 +1270,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <p class="note">Ukuran teks cuma mengubah tampilan di perangkat ini, tidak terkirim ke dia dan tidak ke server. Foto, stiker, dan tombol tidak ikut membesar.</p>
     <button class="btn ghost" id="formatTeksBtn" aria-pressed="true">Format teks &amp; pratinjau: nyala</button>
     <p class="note" id="formatTeksContoh"></p>
-    <p class="note">Tulis *tebal*, _miring_, ~coret~, atau ```kode``` di pesan. Tampilkan teks tebal, miring, coret, dan monospace, beserta pratinjau saat mengetik di atas kolom ketik. Tombol format kecil (tebal, miring, coret, monospace) di atas kolom ketik membungkus teks terpilih atau kata di kursor dengan penanda yang sama, dan menekan tombol yang sama lagi melepasnya; tombol hanya tampil bila sakelar ini nyala dan PIN tidak terkunci, termasuk saat mengedit pesan. Petunjuk sekali pakai sesudah tombol format pertama dipakai tersimpan hanya di perangkat ini. Format, pratinjau, dan tombol format hanya mengubah tampilan dan teks di kolom ketik perangkat ini. Isi terkirim tetap teks mentah dengan penanda format; tampilan pasangan bisa berbeda bila sakelar formatnya mati atau versinya lama, jadi penerima mungkin melihat penandanya apa adanya. Penanda harus menempel kata dan tidak berpasangan tampil apa adanya. Alamat yang diawali http:// atau https://, mailto: berisi satu alamat email polos tanpa subjek/isi/penerima tambahan, dan tel: berisi nomor telepon sah tanpa kode * atau # jadi tautan yang bisa diketuk di gelembung pesan, pesan berbintang, dan sematan, dan di ekspor HTML kecuali tautan lokal/privat di bawah yang jadi teks biasa di ekspor, termasuk di dalam teks tebal/miring dan walau sakelar format ini mati; www., alamat tanpa skema, email tanpa mailto:, nomor tanpa tel:, dan skema lain tetap teks biasa, dan alamat/nomor di dalam monospace, kutipan, hasil pencarian, pratinjau mengetik, pesan sekali-lihat, dan cetak tidak bisa diketuk. Tautan hanya dibuat bisa diketuk di perangkat ini. Duan tidak mengambil pratinjau atau ikon situs dan tidak menghubungi situs tujuan sebelum kamu mengetuknya. Setelah diketuk, situs tujuan dapat melihat alamat IP dan informasi browser seperti saat membuka tautan biasa. Tautan http/https dibuka di tab baru; kalau alamatnya berisi bagian sebelum tanda @, tujuan sebenarnya ditampilkan di bawah tautan karena bagian sebelum @ bukan alamat tujuan. Kalau tujuannya alamat IP publik, catatan kecil di bawah tautan menyebut jenis tujuannya apa adanya dan tautan tetap bisa diketuk tanpa konfirmasi. Kalau tujuannya localhost, nama .local jaringan setempat, atau alamat IP perangkat ini sendiri, jaringan lokal, link-local, atau khusus/cadangan (termasuk bentuk angka menyamar yang dinormalisasi), mengetuknya membuka dialog konfirmasi dulu yang menyebut tujuan sebenarnya, dengan tombol Batal dan Tetap buka dan tanpa pilihan jangan tanya lagi; di ekspor HTML tautan seperti itu jadi teks biasa, bukan tautan, dan saat PIN terkunci dialognya tidak muncul. Catatan dan dialog itu dibuat lokal dari alamatnya saja, tanpa menghubungi tujuan. Tekan lama pesan berisi tautan bisa diketuk ada pilihan Salin tautan buat menyalin alamat persisnya ke clipboard perangkat ini tanpa membuka atau menghubungi tujuannya; pesan berisi banyak tautan menawarkan pilihan per tautan maksimal 20 tautan unik urutan kemunculan (duplikat digabung, sisanya dicatat tidak ditampilkan dan tidak disalin), tautan ber-userinfo atau ke jaringan privat minta konfirmasi tujuan sebenarnya dulu, dan pilihan yang sama ada di pesan berbintang, sematan, dan baris hasil pencarian buat pesan teks biasa, sedangkan ekspor tetap teks biasa. Di hasil pencarian yang disalin tautan dari pesan asli versi terakhir di perangkat ini, bukan cuplikan di sekitar kata kunci; pesan sekali-lihat dan media termasuk keterangan foto/berkas tidak dapat tombol ini di hasil pencarian, dialog pencarian tetap terbuka dengan kata kunci dan hasil yang sama, dan fokus kembali ke tombolnya. Tekan lama pesan yang sama juga ada pilihan Bagikan tautan buat menyerahkan alamat http/https persisnya saja, bukan seluruh teks pesan, ke lembar bagikan perangkat; mailto/tel tidak ikut di pilihan itu, banyak tautan dipilih satu dulu dari daftar maksimal 20 tautan unik, tautan ber-userinfo atau ke alamat lokal/privat minta konfirmasi host sebenarnya dulu, pilihan yang sama ada di pesan berbintang dan sematan, dan tombol yang sama ada di hasil pencarian buat pesan teks biasa sesudah Salin teks/tautan/kontak dan sebelum Bagikan teks lengkap. Di hasil pencarian tautannya diambil dari pesan asli versi terakhir di perangkat ini yang dicari ulang saat tombol diketuk dan lagi saat konfirmasi disetujui, bukan cuplikan hasil pencarian di sekitar kata kunci; pesan yang sudah hilang atau berubah jadi bukan teks, atau tautannya sudah tidak ada, dijawab toast jujur tanpa membagikan cuplikannya, pesan sekali-lihat dan media termasuk keterangan foto/berkas tidak dapat tombol ini di hasil pencarian, dialog pencarian tetap terbuka dengan kata kunci dan hasil yang sama, dan fokus kembali ke tombolnya. Kalau perangkat tidak mendukung bagikan tautan, Duan bilang terus terang dan tautan tidak disalin diam-diam; kamu bisa memilih Salin tautan sendiri. Tekan lama pesan berisi mailto/tel yang bisa diketuk juga ada pilihan Bagikan kontak buat menyerahkan alamat email atau nomor telepon persisnya saja, tanpa skema mailto:/tel:, nama, subjek, atau isi pesan, ke lembar bagikan perangkat sesudah peringatan wajib bahwa kontak pribadi itu keluar dari Duan; banyak kontak dipilih satu dulu dari daftar maksimal 20 kontak unik, pilihan yang sama ada di pesan berbintang dan sematan, tombol yang sama ada di hasil pencarian buat pesan teks biasa sesudah Bagikan tautan dan sebelum Bagikan teks lengkap, peringatan wajibnya tampil tiap kali tanpa pilihan jangan tampilkan lagi, dan tidak saat PIN terkunci. Di hasil pencarian kontaknya diambil dari pesan asli versi terakhir di perangkat ini yang dicari ulang saat tombol diketuk dan lagi saat peringatan disetujui, bukan cuplikan hasil pencarian di sekitar kata kunci; pesan yang sudah hilang atau berubah jadi bukan teks, atau kontaknya sudah tidak ada, dijawab toast jujur tanpa membagikan cuplikannya, pesan sekali-lihat dan media termasuk keterangan foto/berkas tidak dapat tombol ini di hasil pencarian, dialog pencarian tetap terbuka dengan kata kunci dan hasil yang sama, dan fokus kembali ke tombolnya. Membatalkan lembar bagikan kontak tidak menampilkan pesan apa pun, galat lain diberitahukan jujur, dan kontak tidak disalin diam-diam. Tekan lama pesan yang sama juga ada pilihan Salin kontak buat menyalin alamat email atau nomor telepon persisnya saja, tanpa skema mailto:/tel:, nama, subjek, atau isi pesan, ke clipboard perangkat ini tanpa membuka aplikasi email/penelpon atau menghubungi siapa pun; banyak kontak dipilih satu dulu dari daftar maksimal 20 kontak unik urutan kemunculan (duplikat digabung, sisanya dicatat tidak ditampilkan dan tidak disalin), pilihan yang sama ada di pesan berbintang, sematan, dan baris hasil pencarian buat pesan teks biasa, dan tidak saat PIN terkunci. Di hasil pencarian kontaknya diambil dari pesan asli versi terakhir di perangkat ini, bukan cuplikan di sekitar kata kunci; pesan sekali-lihat dan media termasuk keterangan foto/berkas tidak dapat tombol ini di hasil pencarian, dialog pencarian tetap terbuka dengan kata kunci dan hasil yang sama, dan fokus kembali ke tombolnya. Kalau clipboard ditolak, kontak ditampilkan dalam kolom buat disalin sendiri, tidak pura-pura berhasil. Salin teks pesan juga ada di pesan berbintang dan banner sematan, sebelum Salin tautan/kontak: yang disalin teks mentah lengkap versi terakhir dari pesan aslinya di perangkat ini, penanda format ikut apa adanya tanpa nama dan waktu, bukan cuplikan berbintang yang terpotong atau cuplikan sematan satu baris. Kalau pesan asli sudah tidak ada di riwayat perangkat ini tombol salin teksnya tidak tampil dan cuplikannya tidak disalin diam-diam; pesan sekali-lihat dan media tidak dapat pilihan ini, tidak tampil dan tidak jalan saat PIN terkunci, dan kalau clipboard ditolak teks lengkapnya tampil dalam kolom buat disalin sendiri sesudah toast jujur. Dialog berbintang tetap terbuka sesudah menyalin. Hasil pencarian juga ada tombol Salin teks lengkap di baris hasilnya buat pesan teks biasa, termasuk pesan yang mengutip pesan lain (yang disalin teks pesannya sendiri, bukan kutipannya): yang disalin teks mentah lengkap versi terakhir pesan asli di perangkat ini, bukan cuplikan hasil pencarian di sekitar kata kunci, dan pesan asli dicari ulang saat tombol diketuk jadi suntingan terakhir ikut tersalin sedangkan pesan yang sudah berubah jadi bukan teks atau sudah hilang dijawab toast jujur tanpa menyalin cuplikannya. Dialog pencarian tetap terbuka sesudah menyalin dengan kata kunci dan hasil yang sama dan fokus kembali ke tombolnya; pesan sekali-lihat dan media (termasuk keterangan foto/berkas) tidak dapat tombol ini, tidak tampil dan tidak jalan saat PIN terkunci dengan PIN dicek ulang tepat sebelum menyalin dan sebelum kolom salin manual tampil, kalau clipboard ditolak teks lengkapnya tampil dalam kolom buat disalin sendiri sesudah toast jujur, dan menyalin ke clipboard perangkat sendiri tidak minta peringatan modal tiap kali. Tanpa AI, salinan hanya ke clipboard perangkat ini, tidak ke server atau pasangan. Bagikan teks juga ada di pesan berbintang dan banner sematan, sesudah Bagikan tautan/kontak, dan tombol Bagikan teks lengkap ada di hasil pencarian sesudah Salin teks/tautan/kontak dan Bagikan tautan/kontak: yang dibagikan teks mentah lengkap versi terakhir dari pesan aslinya di perangkat ini, penanda format ikut apa adanya tanpa nama dan waktu, bukan cuplikan berbintang yang terpotong, cuplikan sematan satu baris, atau cuplikan hasil pencarian di sekitar kata kunci, maksimal 4.000 karakter dan lebih panjang ditolak jelas tidak dipotong. Pesan asli dicari ulang saat tombol diketuk dan saat peringatan disetujui, jadi suntingan terakhir ikut dibagikan sedangkan pesan yang sudah hilang, terhapus, atau berubah jadi bukan teks dijawab toast jujur tanpa membagikan cuplikannya. Kalau pesan asli sudah tidak ada di riwayat perangkat ini tombol bagikan teksnya tidak tampil dan cuplikannya tidak dibagikan diam-diam; pesan sekali-lihat dan media (termasuk keterangan foto/berkas) tidak dapat pilihan ini, tombolnya disembunyikan bila perangkat tidak mendukung bagikan teks, tidak tampil dan tidak jalan saat PIN terkunci dengan PIN dicek ulang saat tombol diketuk dan tepat sebelum lembar bagikan dibuka, peringatan wajib tampil tiap kali sebelum lembar bagikan dibuka bahwa teks termasuk tautan dan kata sandi apa adanya akan keluar dari Duan, dan dialog berbintang/pencarian tetap terbuka sesudahnya dengan kata kunci dan hasil pencarian yang sama serta fokus kembali ke tombolnya. Membatalkan lembar bagikan tidak menampilkan pesan apa pun, galat lain diberitahukan jujur, dan sesudah lembar selesai Duan tidak tahu apakah tautan benar-benar terkirim. Tanpa AI, Duan tidak mengambil pratinjau dan tidak menghubungi tujuan, server, atau pasangan buat pilihan ini. Tekan lama pesan teks biasa juga ada pilihan Bagikan teks pesan… buat menyerahkan teks mentah persisnya, penanda format ikut apa adanya tanpa nama pengirim dan waktu, ke lembar bagikan perangkat dan aplikasi yang kamu pilih, sesudah peringatan bahwa teks termasuk tautan dan kata sandi apa adanya akan keluar dari Duan; pilihan itu hanya tampil bila perangkat mendukung bagikan teks, hanya buat teks maksimal 4.000 karakter (lebih panjang ditolak jelas, tidak dipotong), tidak buat foto, stiker, suara, berkas, atau pesan sekali lihat/dengar/baca, dan tidak saat PIN terkunci. Membatalkan lembar bagikan tidak menampilkan pesan apa pun, dan sesudah lembar selesai Duan tidak tahu apakah teks benar-benar terkirim karena tujuan akhirnya ada di aplikasi pilihanmu; tanpa AI, tidak ke server atau pasangan. mailto: membuka aplikasi email dengan alamat tujuan terisi dan tel: membuka penelpon dengan nomor terisi; email tidak terkirim dan panggilan tidak dimulai sampai kamu menekan kirim atau panggil di aplikasi itu. Pratinjau hanya dari teks yang sedang kamu ketik, tidak menyimpan salinan, tidak mengirim sinyal apa pun, dan hilang saat pesan terkirim atau PIN terkunci. Kutipan, pesan berbintang, sematan, ekspor HTML, dan cetak mengikuti tampilan format ini, sedangkan pencarian dan ekspor .txt/.md menampilkan teks mentah dengan penandanya. Matikan sakelar ini buat melihat teks mentah persis seperti terkirim dan menyembunyikan pratinjau serta tombol format. Pilihan ini cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
+    <p class="note">Tulis *tebal*, _miring_, ~coret~, atau ```kode``` di pesan. Tampilkan teks tebal, miring, coret, dan monospace, beserta pratinjau saat mengetik di atas kolom ketik. Tombol format kecil (tebal, miring, coret, monospace) di atas kolom ketik membungkus teks terpilih atau kata di kursor dengan penanda yang sama, dan menekan tombol yang sama lagi melepasnya; tombol hanya tampil bila sakelar ini nyala dan PIN tidak terkunci, termasuk saat mengedit pesan. Petunjuk sekali pakai sesudah tombol format pertama dipakai tersimpan hanya di perangkat ini. Format, pratinjau, dan tombol format hanya mengubah tampilan dan teks di kolom ketik perangkat ini. Isi terkirim tetap teks mentah dengan penanda format; tampilan pasangan bisa berbeda bila sakelar formatnya mati atau versinya lama, jadi penerima mungkin melihat penandanya apa adanya. Penanda harus menempel kata dan tidak berpasangan tampil apa adanya. Alamat yang diawali http:// atau https://, mailto: berisi satu alamat email polos tanpa subjek/isi/penerima tambahan, dan tel: berisi nomor telepon sah tanpa kode * atau # jadi tautan yang bisa diketuk di gelembung pesan, pesan berbintang, dan sematan, dan di ekspor HTML kecuali tautan lokal/privat di bawah yang jadi teks biasa di ekspor, termasuk di dalam teks tebal/miring dan walau sakelar format ini mati; www., alamat tanpa skema, email tanpa mailto:, nomor tanpa tel:, dan skema lain tetap teks biasa, dan alamat/nomor di dalam monospace, kutipan, hasil pencarian, pratinjau mengetik, pesan sekali-lihat, dan cetak tidak bisa diketuk. Tautan hanya dibuat bisa diketuk di perangkat ini. Duan tidak mengambil pratinjau atau ikon situs dan tidak menghubungi situs tujuan sebelum kamu mengetuknya. Setelah diketuk, situs tujuan dapat melihat alamat IP dan informasi browser seperti saat membuka tautan biasa. Tautan http/https dibuka di tab baru; kalau alamatnya berisi bagian sebelum tanda @, tujuan sebenarnya ditampilkan di bawah tautan karena bagian sebelum @ bukan alamat tujuan. Kalau tujuannya alamat IP publik, catatan kecil di bawah tautan menyebut jenis tujuannya apa adanya dan tautan tetap bisa diketuk tanpa konfirmasi. Kalau tujuannya localhost, nama .local jaringan setempat, atau alamat IP perangkat ini sendiri, jaringan lokal, link-local, atau khusus/cadangan (termasuk bentuk angka menyamar yang dinormalisasi), mengetuknya membuka dialog konfirmasi dulu yang menyebut tujuan sebenarnya, dengan tombol Batal dan Tetap buka dan tanpa pilihan jangan tanya lagi; di ekspor HTML tautan seperti itu jadi teks biasa, bukan tautan, dan saat PIN terkunci dialognya tidak muncul. Catatan dan dialog itu dibuat lokal dari alamatnya saja, tanpa menghubungi tujuan. Tekan lama pesan berisi tautan bisa diketuk ada pilihan Salin tautan buat menyalin alamat persisnya ke clipboard perangkat ini tanpa membuka atau menghubungi tujuannya; pesan berisi banyak tautan menawarkan pilihan per tautan maksimal 20 tautan unik urutan kemunculan (duplikat digabung, sisanya dicatat tidak ditampilkan dan tidak disalin), tautan ber-userinfo atau ke jaringan privat minta konfirmasi tujuan sebenarnya dulu, dan pilihan yang sama ada di pesan berbintang, sematan, dan baris hasil pencarian buat pesan teks biasa, sedangkan ekspor tetap teks biasa. Di hasil pencarian yang disalin tautan dari pesan asli versi terakhir di perangkat ini, bukan cuplikan di sekitar kata kunci; pesan sekali-lihat dan media termasuk keterangan foto/berkas tidak dapat tombol ini di hasil pencarian, dialog pencarian tetap terbuka dengan kata kunci dan hasil yang sama, dan fokus kembali ke tombolnya. Tekan lama pesan yang sama juga ada pilihan Bagikan tautan buat menyerahkan alamat http/https persisnya saja, bukan seluruh teks pesan, ke lembar bagikan perangkat; mailto/tel tidak ikut di pilihan itu, banyak tautan dipilih satu dulu dari daftar maksimal 20 tautan unik, tautan ber-userinfo atau ke alamat lokal/privat minta konfirmasi host sebenarnya dulu, pilihan yang sama ada di pesan berbintang dan sematan, dan tombol yang sama ada di hasil pencarian buat pesan teks biasa sesudah Salin teks/tautan/kontak dan sebelum Bagikan teks lengkap. Di hasil pencarian tautannya diambil dari pesan asli versi terakhir di perangkat ini yang dicari ulang saat tombol diketuk dan lagi saat konfirmasi disetujui, bukan cuplikan hasil pencarian di sekitar kata kunci; pesan yang sudah hilang atau berubah jadi bukan teks, atau tautannya sudah tidak ada, dijawab toast jujur tanpa membagikan cuplikannya, pesan sekali-lihat dan media termasuk keterangan foto/berkas tidak dapat tombol ini di hasil pencarian, dialog pencarian tetap terbuka dengan kata kunci dan hasil yang sama, dan fokus kembali ke tombolnya. Kalau perangkat tidak mendukung bagikan tautan, Duan bilang terus terang dan tautan tidak disalin diam-diam; kamu bisa memilih Salin tautan sendiri. Tekan lama pesan berisi mailto/tel yang bisa diketuk juga ada pilihan Bagikan kontak buat menyerahkan alamat email atau nomor telepon persisnya saja, tanpa skema mailto:/tel:, nama, subjek, atau isi pesan, ke lembar bagikan perangkat sesudah peringatan wajib bahwa kontak pribadi itu keluar dari Duan; banyak kontak dipilih satu dulu dari daftar maksimal 20 kontak unik, pilihan yang sama ada di pesan berbintang dan sematan, tombol yang sama ada di hasil pencarian buat pesan teks biasa sesudah Bagikan tautan dan sebelum Bagikan teks lengkap, peringatan wajibnya tampil tiap kali tanpa pilihan jangan tampilkan lagi, dan tidak saat PIN terkunci. Di hasil pencarian kontaknya diambil dari pesan asli versi terakhir di perangkat ini yang dicari ulang saat tombol diketuk dan lagi saat peringatan disetujui, bukan cuplikan hasil pencarian di sekitar kata kunci; pesan yang sudah hilang atau berubah jadi bukan teks, atau kontaknya sudah tidak ada, dijawab toast jujur tanpa membagikan cuplikannya, pesan sekali-lihat dan media termasuk keterangan foto/berkas tidak dapat tombol ini di hasil pencarian, dialog pencarian tetap terbuka dengan kata kunci dan hasil yang sama, dan fokus kembali ke tombolnya. Membatalkan lembar bagikan kontak tidak menampilkan pesan apa pun, galat lain diberitahukan jujur, dan kontak tidak disalin diam-diam. Tekan lama pesan yang sama juga ada pilihan Salin kontak buat menyalin alamat email atau nomor telepon persisnya saja, tanpa skema mailto:/tel:, nama, subjek, atau isi pesan, ke clipboard perangkat ini tanpa membuka aplikasi email/penelpon atau menghubungi siapa pun; banyak kontak dipilih satu dulu dari daftar maksimal 20 kontak unik urutan kemunculan (duplikat digabung, sisanya dicatat tidak ditampilkan dan tidak disalin), pilihan yang sama ada di pesan berbintang, sematan, dan baris hasil pencarian buat pesan teks biasa, dan tidak saat PIN terkunci. Di hasil pencarian kontaknya diambil dari pesan asli versi terakhir di perangkat ini, bukan cuplikan di sekitar kata kunci; pesan sekali-lihat dan media termasuk keterangan foto/berkas tidak dapat tombol ini di hasil pencarian, dialog pencarian tetap terbuka dengan kata kunci dan hasil yang sama, dan fokus kembali ke tombolnya. Kalau clipboard ditolak, kontak ditampilkan dalam kolom buat disalin sendiri, tidak pura-pura berhasil. Salin teks pesan juga ada di pesan berbintang dan banner sematan, sebelum Salin tautan/kontak: yang disalin teks mentah lengkap versi terakhir dari pesan aslinya di perangkat ini, penanda format ikut apa adanya tanpa nama dan waktu, bukan cuplikan berbintang yang terpotong atau cuplikan sematan satu baris. Kalau pesan asli sudah tidak ada di riwayat perangkat ini tombol salin teksnya tidak tampil dan cuplikannya tidak disalin diam-diam; pesan sekali-lihat tidak dapat pilihan ini, media biasa berketerangan hanya di banner sematan lewat tombol Salin keterangan yang menyalin keterangannya saja persis tanpa nama/waktu dan berkasnya tidak ikut (media tanpa keterangan tidak dapat tombol, dan di pesan berbintang media tetap tidak dapat), tombol banner nonaktif selama menyalin dan keberhasilan menyebut jumlah karakternya, tidak tampil dan tidak jalan saat PIN terkunci, dan kalau clipboard ditolak teks lengkapnya tampil dalam kolom buat disalin sendiri sesudah toast jujur. Dialog berbintang tetap terbuka sesudah menyalin. Hasil pencarian juga ada tombol Salin teks lengkap di baris hasilnya buat pesan teks biasa, termasuk pesan yang mengutip pesan lain (yang disalin teks pesannya sendiri, bukan kutipannya): yang disalin teks mentah lengkap versi terakhir pesan asli di perangkat ini, bukan cuplikan hasil pencarian di sekitar kata kunci, dan pesan asli dicari ulang saat tombol diketuk jadi suntingan terakhir ikut tersalin sedangkan pesan yang sudah berubah jadi bukan teks atau sudah hilang dijawab toast jujur tanpa menyalin cuplikannya. Dialog pencarian tetap terbuka sesudah menyalin dengan kata kunci dan hasil yang sama dan fokus kembali ke tombolnya; pesan sekali-lihat dan media (termasuk keterangan foto/berkas) tidak dapat tombol ini, tidak tampil dan tidak jalan saat PIN terkunci dengan PIN dicek ulang tepat sebelum menyalin dan sebelum kolom salin manual tampil, kalau clipboard ditolak teks lengkapnya tampil dalam kolom buat disalin sendiri sesudah toast jujur, dan menyalin ke clipboard perangkat sendiri tidak minta peringatan modal tiap kali. Tanpa AI, salinan hanya ke clipboard perangkat ini, tidak ke server atau pasangan. Bagikan teks juga ada di pesan berbintang dan banner sematan, sesudah Bagikan tautan/kontak, dan tombol Bagikan teks lengkap ada di hasil pencarian sesudah Salin teks/tautan/kontak dan Bagikan tautan/kontak: yang dibagikan teks mentah lengkap versi terakhir dari pesan aslinya di perangkat ini, penanda format ikut apa adanya tanpa nama dan waktu, bukan cuplikan berbintang yang terpotong, cuplikan sematan satu baris, atau cuplikan hasil pencarian di sekitar kata kunci, maksimal 4.000 karakter dan lebih panjang ditolak jelas tidak dipotong. Pesan asli dicari ulang saat tombol diketuk dan saat peringatan disetujui, jadi suntingan terakhir ikut dibagikan sedangkan pesan yang sudah hilang, terhapus, atau berubah jadi bukan teks dijawab toast jujur tanpa membagikan cuplikannya. Kalau pesan asli sudah tidak ada di riwayat perangkat ini tombol bagikan teksnya tidak tampil dan cuplikannya tidak dibagikan diam-diam; pesan sekali-lihat dan media (termasuk keterangan foto/berkas) tidak dapat pilihan ini, tombolnya disembunyikan bila perangkat tidak mendukung bagikan teks, tidak tampil dan tidak jalan saat PIN terkunci dengan PIN dicek ulang saat tombol diketuk dan tepat sebelum lembar bagikan dibuka, peringatan wajib tampil tiap kali sebelum lembar bagikan dibuka bahwa teks termasuk tautan dan kata sandi apa adanya akan keluar dari Duan, dan dialog berbintang/pencarian tetap terbuka sesudahnya dengan kata kunci dan hasil pencarian yang sama serta fokus kembali ke tombolnya. Membatalkan lembar bagikan tidak menampilkan pesan apa pun, galat lain diberitahukan jujur, dan sesudah lembar selesai Duan tidak tahu apakah tautan benar-benar terkirim. Tanpa AI, Duan tidak mengambil pratinjau dan tidak menghubungi tujuan, server, atau pasangan buat pilihan ini. Tekan lama pesan teks biasa juga ada pilihan Bagikan teks pesan… buat menyerahkan teks mentah persisnya, penanda format ikut apa adanya tanpa nama pengirim dan waktu, ke lembar bagikan perangkat dan aplikasi yang kamu pilih, sesudah peringatan bahwa teks termasuk tautan dan kata sandi apa adanya akan keluar dari Duan; pilihan itu hanya tampil bila perangkat mendukung bagikan teks, hanya buat teks maksimal 4.000 karakter (lebih panjang ditolak jelas, tidak dipotong), tidak buat foto, stiker, suara, berkas, atau pesan sekali lihat/dengar/baca, dan tidak saat PIN terkunci. Membatalkan lembar bagikan tidak menampilkan pesan apa pun, dan sesudah lembar selesai Duan tidak tahu apakah teks benar-benar terkirim karena tujuan akhirnya ada di aplikasi pilihanmu; tanpa AI, tidak ke server atau pasangan. mailto: membuka aplikasi email dengan alamat tujuan terisi dan tel: membuka penelpon dengan nomor terisi; email tidak terkirim dan panggilan tidak dimulai sampai kamu menekan kirim atau panggil di aplikasi itu. Pratinjau hanya dari teks yang sedang kamu ketik, tidak menyimpan salinan, tidak mengirim sinyal apa pun, dan hilang saat pesan terkirim atau PIN terkunci. Kutipan, pesan berbintang, sematan, ekspor HTML, dan cetak mengikuti tampilan format ini, sedangkan pencarian dan ekspor .txt/.md menampilkan teks mentah dengan penandanya. Matikan sakelar ini buat melihat teks mentah persis seperti terkirim dan menyembunyikan pratinjau serta tombol format. Pilihan ini cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan, tidak masuk ekspor dan cadangan, dan tidak ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <label id="temaLabel">Tema</label>
     <div id="temaList" role="radiogroup" aria-labelledby="temaLabel" style="display:grid;gap:8px">
       <button type="button" class="btn ghost" role="radio" aria-checked="false" data-tema="system"><span class="tema-nama">Ikut sistem</span> <span class="tema-status"></span><small>Mengikuti tema perangkat ini.</small></button>
@@ -9497,11 +9498,17 @@ function renderPinned() {
     if (asliPin) p = { ...p, text: starLabel(asliPin) };
     tambahFormatKe(elPin, p.text || "", document, formatTeksAktif, true);
   }
-  // Salin teks sematan: hanya dari pesan asli versi
-  // terakhir; cuplikan sematan tidak pernah disalin.
-  $("pinSalinTeks").hidden = !bolehTampilSalinTeksPermukaan(
-    p ? messages.get(p.id) : null, p ? p.text : "",
-    salinPesanTerkunciPin());
+  // Salin teks/keterangan sematan: hanya dari pesan asli
+  // versi terakhir; cuplikan sematan tidak pernah disalin.
+  // Media biasa berketerangan dapat tombol "Salin
+  // keterangan" (Sobek/Freyr), sekali-lihat tidak dapat.
+  const jenisPinSalin = p ? jenisSalinSematan(
+    messages.get(p.id), salinPesanTerkunciPin()) : null;
+  $("pinSalinTeks").hidden = !jenisPinSalin;
+  $("pinSalinTeks").textContent =
+    labelTampilSalinSematan(jenisPinSalin);
+  $("pinSalinTeks").setAttribute("aria-label",
+    labelAksesSalinSematan(jenisPinSalin));
   const daftarPin = p ? daftarSalinTautanCuplikan(p.id, p.text) : [];
   $("pinSalinTautan").hidden = !daftarPin.length;
   $("pinSalinTautan").textContent = labelTampilSalinTautan(daftarPin);
@@ -9580,10 +9587,23 @@ function unpin() {
   toast("Sematan dilepas dari perangkat ini.");
 }
 $("pinX").addEventListener("click", (e) => { e.stopPropagation(); unpin(); });
-$("pinSalinTeks").addEventListener("click", (e) => {
+$("pinSalinTeks").addEventListener("click", async (e) => {
   e.stopPropagation();
+  const tombol = $("pinSalinTeks");
+  if (tombol.disabled) return;
   const p = loadPinned();
-  if (p) bukaSalinTeksPermukaan(p.id, p.text, $("pinSalinTeks"));
+  if (!p) return;
+  // Nonaktif selama menyalin agar tidak dobel (Kvasir);
+  // klik tombol tidak ikut lompat ke pesan (Hermes).
+  tombol.disabled = true;
+  try {
+    await bukaSalinTeksPermukaan(p.id, p.text, tombol, "sematan");
+  } finally {
+    tombol.disabled = false;
+    if (!$("salinTeksDlg").open && !salinPesanTerkunciPin()) {
+      try { tombol.focus(); } catch {}
+    }
+  }
 });
 $("pinSalinTautan").addEventListener("click", (e) => {
   e.stopPropagation();
@@ -13144,20 +13164,25 @@ function bolehTampilSalinPesan(m, terkunci) {
 // env buat tes: { terkunci: () => bool,
 //   tulisClipboard: async (teks) => void (melempar bila ditolak),
 //   salinCadangan: (teks) => bool, toast: (pesan) => void }
-async function salinTeksPesan(m, env) {
+async function salinTeksMentah(teks, env) {
   const terkunci = env.terkunci || (() => false);
   const beriTahu = env.toast || (() => {});
+  const pesanSukses = env.teksSukses
+    ? env.teksSukses(teks)
+    : "Teks pesan tersalin ke clipboard perangkat ini.";
   if (terkunci()) {
     beriTahu("PIN terkunci, teks pesan tidak bisa disalin. Buka kunci dulu ya.");
     return "terkunci";
   }
-  const teks = teksSalinPesan(m, false);
-  if (teks === null) return "bukan-teks";
   try {
     await env.tulisClipboard(teks);
-    beriTahu("Teks pesan tersalin ke clipboard perangkat ini.");
+    beriTahu(pesanSukses);
     return "tersalin";
-  } catch {}
+  } catch (e) {
+    // AbortError berarti penyalinan dibatalkan; diam saja,
+    // tanpa cadangan, toast, atau kolom manual.
+    if (e && e.name === "AbortError") return "batal";
+  }
   // PIN bisa mengunci selagi clipboard utama menunggu; sesudah
   // terkunci tidak ada jalan salin cadangan.
   if (terkunci()) {
@@ -13167,17 +13192,30 @@ async function salinTeksPesan(m, env) {
   let cadanganOk = false;
   try { cadanganOk = !!env.salinCadangan(teks); } catch {}
   if (cadanganOk) {
-    beriTahu("Teks pesan tersalin ke clipboard perangkat ini.");
+    beriTahu(pesanSukses);
     return "tersalin";
   }
-  beriTahu("Teks pesan gagal disalin, clipboard ditolak browser. Coba lagi ya.");
+  beriTahu(env.teksGagal ||
+    "Teks pesan gagal disalin, clipboard ditolak browser. Coba lagi ya.");
   // Permukaan berbintang/sematan menampilkan teks lengkap
   // dalam kolom salin manual (pola salin kontak); PIN yang
   // baru mengunci menahan kolom itu juga.
   if (env.tampilManual && !terkunci()) {
-    try { env.tampilManual(teks); } catch {}
+    try { env.tampilManual(teks, env.jenisSalin || "teks"); }
+    catch {}
   }
   return "gagal";
+}
+async function salinTeksPesan(m, env) {
+  const terkunci = env.terkunci || (() => false);
+  const beriTahu = env.toast || (() => {});
+  if (terkunci()) {
+    beriTahu("PIN terkunci, teks pesan tidak bisa disalin. Buka kunci dulu ya.");
+    return "terkunci";
+  }
+  const teks = teksSalinPesan(m, false);
+  if (teks === null) return "bukan-teks";
+  return salinTeksMentah(teks, env);
 }
 // Salin teks dari permukaan cuplikan (berbintang/sematan/
 // hasil pencarian, kontrak Odin/Saga 30 Des 07.01 + 09.01,
@@ -13217,6 +13255,75 @@ async function salinTeksPermukaan(asli, cuplikan, env) {
     return "bukan-teks";
   }
   return salinTeksPesan(asli, env);
+}
+// Salin dari banner sematan (kontrak Odin/Saga 1 Jan 00.01,
+// masukan hermes/freyr/sobek/var/kvasir/kagutsuchi): pesan
+// teks biasa disalin teks lengkapnya, media biasa (foto,
+// berkas, suara) hanya keterangannya persis dengan label
+// jujur "Salin keterangan" (berkasnya tidak ikut, nama
+// berkas/URL/metadata tidak pernah jadi pengganti), media
+// tanpa keterangan dan sekali-lihat/dengar/baca tidak
+// dapat tombol. Sumbernya selalu pesan asli versi terakhir
+// per id; cuplikan banner tidak pernah disalin, pesan asli
+// hilang dijawab jujur tanpa menyentuh clipboard (Var),
+// PIN dicek ulang sebelum menyalin dan sebelum kolom
+// manual tampil, teks tidak dipotong diam-diam dan sukses
+// menyebut jumlah karakternya (Kvasir).
+function jenisSalinSematan(asli, terkunci) {
+  if (terkunci || !asli || typeof asli !== "object") return null;
+  if (pesanTeksBiasa(asli)) return "teks";
+  if (typeof asli.text !== "string" || asli.text === "") return null;
+  if (asli.deleted || asli.system || asli.mediaDibersihkan)
+    return null;
+  if (asli.sekaliLihat || asli.sekaliDengar || asli.sekaliBaca)
+    return null;
+  if (asli.poll || lokasiSah(asli.lokasi) ||
+      kontakSah(asli.kontak)) return null;
+  if (asli.sticker || asli.stickerPhoto) return null;
+  if (asli.imgId || asli.imgData || asli.voice ||
+      asli.audioData || asli.fileName || asli.fileData ||
+      asli.mediaData) return "keterangan";
+  return null;
+}
+function labelTampilSalinSematan(jenis) {
+  return jenis === "keterangan" ? "Salin keterangan" : "Salin teks";
+}
+function labelAksesSalinSematan(jenis) {
+  return jenis === "keterangan"
+    ? "Salin keterangan lengkap pesan disematkan " +
+      "ke clipboard perangkat ini"
+    : "Salin teks lengkap pesan disematkan " +
+      "ke clipboard perangkat ini";
+}
+async function salinSematan(asli, cuplikan, env) {
+  const terkunci = env.terkunci || (() => false);
+  const beriTahu = env.toast || (() => {});
+  if (terkunci()) {
+    beriTahu("PIN terkunci, teks pesan tidak bisa disalin. Buka kunci dulu ya.");
+    return "terkunci";
+  }
+  if (!asli || asli.deleted) {
+    beriTahu("Teks lengkap tidak disalin karena pesan asli " +
+      "tidak tersedia di perangkat ini. Cuplikannya tidak disalin.");
+    return "asli-hilang";
+  }
+  const jenis = jenisSalinSematan(asli, false);
+  if (!jenis) {
+    beriTahu(asli.sekaliLihat || asli.sekaliDengar ||
+        asli.sekaliBaca
+      ? "Pesan sekali-lihat tidak bisa disalin."
+      : "Media ini tidak punya teks untuk disalin.");
+    return "bukan-teks";
+  }
+  const nama = jenis === "keterangan" ? "Keterangan" : "Teks";
+  return salinTeksMentah(asli.text, {
+    ...env,
+    jenisSalin: jenis,
+    teksSukses: (teks) => nama + " tersalin (" +
+      [...teks].length + " karakter) ke clipboard perangkat ini.",
+    teksGagal: nama + " gagal disalin, clipboard ditolak " +
+      "browser. Coba lagi ya.",
+  });
 }
 /* SALIN-TEKS-PESAN-SELESAI */
 /* ---------- salin tautan pesan, clipboard perangkat ini saja ---------- */
@@ -15226,6 +15333,7 @@ let salinTeksPemicu = null;
 function bersihkanSalinTeks(kembalikanFokus) {
   const pemicu = salinTeksPemicu;
   salinTeksPemicu = null;
+  $("salinTeksTitle").textContent = "Salin teks pesan";
   $("salinTeksNote").textContent = "";
   $("salinTeksManualInput").value = "";
   if (kembalikanFokus && pemicu && pemicu.isConnected &&
@@ -15233,18 +15341,25 @@ function bersihkanSalinTeks(kembalikanFokus) {
     try { pemicu.focus(); } catch {}
   }
 }
-async function bukaSalinTeksPermukaan(id, cuplikan, pemicu) {
+async function bukaSalinTeksPermukaan(id, cuplikan, pemicu, mode) {
   if (salinPesanTerkunciPin()) { toast("Terkunci"); return; }
   salinTeksPemicu = pemicu || null;
   const asli = messages.get(id) || null;
-  const hasil = await salinTeksPermukaan(asli, cuplikan, {
+  const salin = mode === "sematan"
+    ? salinSematan : salinTeksPermukaan;
+  const hasil = await salin(asli, cuplikan, {
     ...lingkunganSalinTautan(),
-    tampilManual: (teks) => {
+    tampilManual: (teks, jenis) => {
       if (salinPesanTerkunciPin()) return;
+      const keterangan = jenis === "keterangan";
+      $("salinTeksTitle").textContent = keterangan
+        ? "Salin keterangan pesan" : "Salin teks pesan";
       $("salinTeksNote").textContent =
-        "Clipboard ditolak browser, jadi teks pesan belum " +
-        "tersalin. Salin sendiri teks lengkap persis di " +
-        "bawah ini ya.";
+        "Clipboard ditolak browser, jadi " +
+        (keterangan ? "keterangan" : "teks pesan") +
+        " belum tersalin. Salin sendiri " +
+        (keterangan ? "keterangan" : "teks") +
+        " lengkap persis di bawah ini ya.";
       $("salinTeksManualInput").value = teks;
       const dlg = $("salinTeksDlg");
       if (!dlg.open) dlg.showModal();

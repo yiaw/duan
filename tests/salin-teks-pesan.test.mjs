@@ -278,14 +278,15 @@ test("permukaan halaman: urutan tombol, dialog tetap, PIN", () => {
   // renderPinned: tampil hanya dari pesan asli, bukan cuplikan
   const renderPin = potong("function renderPinned() {",
     "function unpin() {");
+  assert.ok(renderPin.includes("jenisSalinSematan("));
   assert.ok(renderPin.includes(
-    '$("pinSalinTeks").hidden = !bolehTampilSalinTeksPermukaan('));
+    '$("pinSalinTeks").hidden = !jenisPinSalin;'));
   assert.ok(renderPin.includes("messages.get(p.id)"));
   // klik sematan mencari ulang pesan asli lewat id
   const klikPin = potong('$("pinSalinTeks").addEventListener',
     '$("pinSalinTautan").addEventListener');
   assert.ok(klikPin.includes(
-    'bukaSalinTeksPermukaan(p.id, p.text, $("pinSalinTeks"))'));
+    'bukaSalinTeksPermukaan(p.id, p.text, tombol, "sematan")'));
   assert.ok(klikPin.includes("e.stopPropagation()"));
   // berbintang: tombol sebelum salin tautan/kontak di baris
   // yang sama, label membedakan dari tautan/kontak
@@ -467,7 +468,7 @@ test("hasil pencarian halaman: tombol, dialog tetap, PIN", () => {
   assert.ok(alur.includes(
     "if (salinPesanTerkunciPin()) { toast(\"Terkunci\"); return; }"));
   assert.ok(alur.includes(
-    "tampilManual: (teks) => {\n" +
+    "tampilManual: (teks, jenis) => {\n" +
     "      if (salinPesanTerkunciPin()) return;"));
   assert.ok(!alur.includes('$("searchDlg").close()'));
   assert.ok(!alur.includes("confirm("));
