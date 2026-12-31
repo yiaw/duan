@@ -380,12 +380,12 @@ test("permukaan banner: urutan, dialog sama, fokus", () => {
   // catatan pengaturan + README menyebut permukaan ini
   assert.ok(html.includes(
     "Pengingat pesan juga bisa dipasang atau " +
-    "dibatalkan dari banner sematan sesudah cuplikan " +
-    "sematan dan sebelum Salin teks"));
+    "dibatalkan dari banner sematan sesudah tombol " +
+    "bintang cuplikan sematan dan sebelum Salin teks"));
   assert.ok(readme.includes(
     "The same reminder button also appears on the " +
-    "pinned-message banner, after the pinned snippet " +
-    'and before "Salin teks"'));
+    "pinned-message banner, after the pinned snippet's " +
+    'star button and before "Salin teks"'));
   assert.ok(readme.includes(
     "never the pinned snippet, so a gone message is " +
     "refused honestly"));

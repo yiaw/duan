@@ -133,6 +133,8 @@ body.pratinjau-buram .app{filter:blur(18px)}
   border:0;color:inherit;font-size:1.1rem;cursor:pointer}
 .pinbar .pinlihat{flex:none;min-height:44px;background:none;border:0;
   color:inherit;font:inherit;font-weight:700;cursor:pointer;padding:0 6px}
+.pinbar .pinbintang{width:44px;min-width:44px;padding:0;
+  font-size:1.25rem;line-height:1}
 @media(max-width:600px){.pinbar{gap:2px;padding-left:10px}
   .pinbar .pinlihat{padding:0 4px;font-size:.82rem}}
 .bisubar{display:none;align-items:center;gap:8px;padding:4px 8px 4px 16px;
@@ -1079,7 +1081,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <div class="bisubar" id="belumBar" role="status" aria-label="Ruangan ditandai belum dibaca"><span class="bisutext" id="belumText"></span><button type="button" class="bisuoff" id="belumOff" aria-label="Tandai ruangan ini sudah dibaca">Sudah dibaca</button></div>
     <div class="pilihbar" id="pilihBar" role="toolbar" aria-label="Pilih banyak pesan"><span class="pilihtext" id="pilihText" role="status">Belum ada pesan dipilih</span><button type="button" id="pilihStar" disabled>☆ Beri bintang</button><button type="button" id="pilihDelete" disabled>Hapus dari perangkat ini</button><button type="button" id="pilihCancel" aria-label="Batal memilih pesan">✕ Batal</button></div>
     <div class="antrebar" id="antreUnggahBar" aria-label="Antre unggah lampiran"></div>
-    <div class="pinbar" id="pinBar"><div class="pintext" id="pinText"></div><button type="button" class="pinlihat" id="pinPengingat" aria-label="Pasang pengingat pesan disematkan ini" aria-pressed="false" hidden>🔔 Ingatkan saya</button><button type="button" class="pinlihat" id="pinBatalPengingat" aria-label="Batalkan pengingat pesan disematkan ini" hidden>Batalkan pengingat</button><button type="button" class="pinlihat" id="pinSalinTeks" aria-label="Salin teks lengkap pesan disematkan ke clipboard perangkat ini" hidden>Salin teks</button><button type="button" class="pinlihat" id="pinSalinTautan" aria-label="Salin tautan dari pesan disematkan" hidden>Salin tautan</button><button type="button" class="pinlihat" id="pinSalinKontak" aria-label="Salin kontak dari pesan disematkan" hidden>Salin kontak</button><button type="button" class="pinlihat" id="pinBagikanTautan" aria-label="Bagikan tautan dari pesan disematkan" hidden>Bagikan tautan</button><button type="button" class="pinlihat" id="pinBagikanKontak" aria-label="Bagikan kontak dari pesan disematkan" hidden>Bagikan kontak</button><button type="button" class="pinlihat" id="pinBagikanTeks" aria-label="Bagikan teks lengkap pesan disematkan lewat aplikasi lain di perangkat ini" hidden>Bagikan teks</button><button type="button" class="pinlihat" id="pinLihat" aria-label="Lihat pesan disematkan">Lihat</button><button type="button" class="pinx" id="pinX" aria-label="Lepas sematan">×</button></div>
+    <div class="pinbar" id="pinBar"><div class="pintext" id="pinText"></div><button type="button" class="pinlihat pinbintang" id="pinBintang" aria-label="Bintangi pesan disematkan ini" aria-pressed="false" hidden>☆</button><button type="button" class="pinlihat" id="pinPengingat" aria-label="Pasang pengingat pesan disematkan ini" aria-pressed="false" hidden>🔔 Ingatkan saya</button><button type="button" class="pinlihat" id="pinBatalPengingat" aria-label="Batalkan pengingat pesan disematkan ini" hidden>Batalkan pengingat</button><button type="button" class="pinlihat" id="pinSalinTeks" aria-label="Salin teks lengkap pesan disematkan ke clipboard perangkat ini" hidden>Salin teks</button><button type="button" class="pinlihat" id="pinSalinTautan" aria-label="Salin tautan dari pesan disematkan" hidden>Salin tautan</button><button type="button" class="pinlihat" id="pinSalinKontak" aria-label="Salin kontak dari pesan disematkan" hidden>Salin kontak</button><button type="button" class="pinlihat" id="pinBagikanTautan" aria-label="Bagikan tautan dari pesan disematkan" hidden>Bagikan tautan</button><button type="button" class="pinlihat" id="pinBagikanKontak" aria-label="Bagikan kontak dari pesan disematkan" hidden>Bagikan kontak</button><button type="button" class="pinlihat" id="pinBagikanTeks" aria-label="Bagikan teks lengkap pesan disematkan lewat aplikasi lain di perangkat ini" hidden>Bagikan teks</button><button type="button" class="pinlihat" id="pinLihat" aria-label="Lihat pesan disematkan">Lihat</button><button type="button" class="pinx" id="pinX" aria-label="Lepas sematan">×</button></div>
 
     <main class="thread" id="thread" aria-live="polite" aria-label="Pesan">
       <div class="thread-inner" id="threadInner">
@@ -1301,7 +1303,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
     <div id="jadwalList" style="display:grid;gap:6px"></div>
     <p class="note">Pesan terjadwal cuma tersimpan di perangkat ini, tanpa AI, tidak ke server atau pasangan sebelum waktunya. Halaman ini harus terbuka dan tidak terkunci PIN saat waktunya tiba. Kalau halaman tertutup atau terkunci, pesan tidak terkirim sendiri; saat halaman dibuka lagi atau kunci dibuka, kamu diminta memilih kirim sekarang atau batalkan jadwal. Maksimal 20 pesan teks per ruangan, teks maksimal 2000 karakter, terjauh 30 hari. Foto belum bisa dijadwalkan. Kirim sekarang atau jadwalkan teksnya saja. Antre jadwal tidak masuk ekspor chat dan cadangan, dan ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <button class="btn ghost" id="starredBtn">Pesan berbintang</button>
-    <p class="note">Tekan lama pesan lalu pilih Beri bintang buat menyimpan pesan penting, atau ketuk Bintangi/Lepas bintang di baris hasil pencarian sebelum tombol Salin teks lengkap. Di hasil pencarian yang boleh dibintangi mengikuti aturan yang sama: teks, media biasa termasuk keterangan foto/berkas, stiker, jajak, lokasi, dan kontak boleh, pesan sekali-lihat/dengar/baca tidak, dan tombolnya tidak tampil saat PIN terkunci. Bintang dari hasil pencarian memakai pesan asli versi terakhir di perangkat ini, bukan cuplikan pencarian, dengan cuplikan berbintang yang sama seperti biasanya; dialog pencarian tetap terbuka dengan kata kunci dan hasil yang sama. Di daftar berbintang, tiap baris juga ada Sematkan/Ganti sematan/Lepas sematan sesudah Lepas bintang dan sebelum Salin teks pesan: satu sematan per ruangan, mengganti sematan lama minta konfirmasi dulu dan batal tidak mengubah apa pun, pesan asli yang sudah tidak ada di perangkat ini tidak bisa disematkan dari cuplikannya (yang sedang tersemat tetap bisa dilepas), pesan sekali-lihat/dengar/baca tidak bisa disematkan sedangkan media biasa boleh, tombolnya tidak tampil saat PIN terkunci, dialog berbintang tetap terbuka sesudahnya dan fokus kembali ke tombol baris yang sama. Sematan dari daftar berbintang cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan. Pengingat pesan juga bisa dipasang atau dibatalkan dari baris daftar berbintang sesudah tombol sematan dan sebelum Salin teks pesan: penanda waktu pengingat yang sudah ada tampil di tombolnya plus tombol Batalkan pengingat, menu waktunya sama persis dengan tekan lama (1 jam lagi, 3 jam lagi, Besok 08.00), yang boleh sama seperti pengingat biasa (teks dan media biasa termasuk keterangan boleh, sekali-lihat/dengar/baca tidak), pesan asli dicari ulang per id saat diketuk dan saat waktu dipilih jadi pesan yang sudah hilang dijawab jujur dan pengingat tidak dipasang dari cuplikan berbintangnya (membatalkan pengingat yang sudah ada tetap boleh), maksimal 50 pengingat per ruangan dan yang penuh ditolak tanpa menghapus yang lama, tombolnya tidak tampil saat PIN terkunci dengan PIN dicek ulang tepat sebelum disimpan, dan dialog berbintang tetap terbuka dengan fokus kembali ke tombolnya. Pengingat dari daftar berbintang cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan. Baris daftar berbintang dan baris hasil pencarian juga ada tombol Lihat di percakapan sesudah cuplikannya, sebelum Lepas bintang/Bintangi: mengetuknya menutup dialog, menggulir percakapan ke pesan aslinya, dan menyorot barisnya sebentar, termasuk pesan lama yang belum tampil. Pesan asli dicari ulang per id saat diketuk, jadi pesan yang sudah hilang, terhapus, atau berubah jadi sekali-lihat dijawab jujur dan dialognya tetap terbuka, cuplikannya tidak dipakai buat lompat. Tombolnya tidak tampil saat PIN terkunci. Lihat di percakapan cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan, dan tidak mengubah pesan atau bintangnya. Pengingat yang sama juga bisa dipasang atau dibatalkan dari baris hasil pencarian sesudah tombol bintang dan sematan, sebelum Salin teks lengkap: penanda waktu pengingat yang sudah ada tampil di tombolnya plus tombol Batalkan pengingat, menu waktunya sama persis dengan tekan lama (1 jam lagi, 3 jam lagi, Besok 08.00), yang boleh sama seperti pengingat biasa (teks dan media biasa termasuk keterangan boleh, sekali-lihat/dengar/baca tidak), pesan asli dicari ulang per id saat diketuk dan saat waktu dipilih jadi pesan yang sudah hilang dijawab jujur dan pengingat tidak dipasang dari cuplikannya, maksimal 50 pengingat per ruangan dan yang penuh ditolak tanpa menghapus yang lama, tombolnya tidak tampil saat PIN terkunci dengan PIN dicek ulang tepat sebelum disimpan, dan dialog pencarian tetap terbuka dengan fokus kembali ke tombolnya. Pengingat dari hasil pencarian cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan. Pengingat pesan juga bisa dipasang atau dibatalkan dari banner sematan sesudah cuplikan sematan dan sebelum Salin teks: penanda waktu pengingat yang sudah ada tampil di tombolnya plus tombol Batalkan pengingat, menu waktunya sama persis dengan tekan lama (1 jam lagi, 3 jam lagi, Besok 08.00), yang boleh sama seperti pengingat biasa (teks dan media biasa termasuk keterangan boleh, sekali-lihat/dengar/baca tidak), pesan asli dicari ulang per id saat diketuk dan saat waktu dipilih jadi pesan yang sudah hilang dijawab jujur dan pengingat tidak dipasang dari cuplikan sematannya (membatalkan pengingat yang sudah ada tetap boleh, sematan tidak ikut dilepas), maksimal 50 pengingat per ruangan dan yang penuh ditolak tanpa menghapus yang lama, tombolnya tidak tampil saat PIN terkunci dengan PIN dicek ulang tepat sebelum disimpan, dan fokus kembali ke tombol pengingat banner. Pengingat dari banner sematan cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan. Maksimal 200 pesan berbintang: kalau penuh, penambahan ditolak dan bintang lama tidak dihapus diam-diam, lepas bintang dari pesan lain dulu. Daftarnya cuma di perangkat ini, tidak terkirim ke dia atau server, tanpa AI, dan ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
+    <p class="note">Tekan lama pesan lalu pilih Beri bintang buat menyimpan pesan penting, atau ketuk Bintangi/Lepas bintang di baris hasil pencarian sebelum tombol Salin teks lengkap. Bintang juga bisa diberi atau dilepas langsung dari banner sematan lewat tombol bintang sesudah cuplikan sematan dan sebelum tombol pengingat, tanpa ikut lompat ke pesannya: yang boleh sama seperti bintang biasa (teks dan media biasa termasuk keterangan boleh, sekali-lihat/dengar/baca tidak bisa dibintangi), pesan asli dicari ulang per id saat diketuk jadi pesan yang sudah hilang dijawab jujur dan bintang tidak diubah dari cuplikan sematannya (melepas bintang yang sudah ada tetap boleh), maksimal 200 pesan berbintang dan yang penuh ditolak tanpa menghapus bintang lama, tombolnya tidak tampil saat PIN terkunci dengan PIN dicek ulang tepat sebelum disimpan, dan fokus kembali ke tombol bintang banner. Di hasil pencarian yang boleh dibintangi mengikuti aturan yang sama: teks, media biasa termasuk keterangan foto/berkas, stiker, jajak, lokasi, dan kontak boleh, pesan sekali-lihat/dengar/baca tidak, dan tombolnya tidak tampil saat PIN terkunci. Bintang dari hasil pencarian memakai pesan asli versi terakhir di perangkat ini, bukan cuplikan pencarian, dengan cuplikan berbintang yang sama seperti biasanya; dialog pencarian tetap terbuka dengan kata kunci dan hasil yang sama. Di daftar berbintang, tiap baris juga ada Sematkan/Ganti sematan/Lepas sematan sesudah Lepas bintang dan sebelum Salin teks pesan: satu sematan per ruangan, mengganti sematan lama minta konfirmasi dulu dan batal tidak mengubah apa pun, pesan asli yang sudah tidak ada di perangkat ini tidak bisa disematkan dari cuplikannya (yang sedang tersemat tetap bisa dilepas), pesan sekali-lihat/dengar/baca tidak bisa disematkan sedangkan media biasa boleh, tombolnya tidak tampil saat PIN terkunci, dialog berbintang tetap terbuka sesudahnya dan fokus kembali ke tombol baris yang sama. Sematan dari daftar berbintang cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan. Pengingat pesan juga bisa dipasang atau dibatalkan dari baris daftar berbintang sesudah tombol sematan dan sebelum Salin teks pesan: penanda waktu pengingat yang sudah ada tampil di tombolnya plus tombol Batalkan pengingat, menu waktunya sama persis dengan tekan lama (1 jam lagi, 3 jam lagi, Besok 08.00), yang boleh sama seperti pengingat biasa (teks dan media biasa termasuk keterangan boleh, sekali-lihat/dengar/baca tidak), pesan asli dicari ulang per id saat diketuk dan saat waktu dipilih jadi pesan yang sudah hilang dijawab jujur dan pengingat tidak dipasang dari cuplikan berbintangnya (membatalkan pengingat yang sudah ada tetap boleh), maksimal 50 pengingat per ruangan dan yang penuh ditolak tanpa menghapus yang lama, tombolnya tidak tampil saat PIN terkunci dengan PIN dicek ulang tepat sebelum disimpan, dan dialog berbintang tetap terbuka dengan fokus kembali ke tombolnya. Pengingat dari daftar berbintang cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan. Baris daftar berbintang dan baris hasil pencarian juga ada tombol Lihat di percakapan sesudah cuplikannya, sebelum Lepas bintang/Bintangi: mengetuknya menutup dialog, menggulir percakapan ke pesan aslinya, dan menyorot barisnya sebentar, termasuk pesan lama yang belum tampil. Pesan asli dicari ulang per id saat diketuk, jadi pesan yang sudah hilang, terhapus, atau berubah jadi sekali-lihat dijawab jujur dan dialognya tetap terbuka, cuplikannya tidak dipakai buat lompat. Tombolnya tidak tampil saat PIN terkunci. Lihat di percakapan cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan, dan tidak mengubah pesan atau bintangnya. Pengingat yang sama juga bisa dipasang atau dibatalkan dari baris hasil pencarian sesudah tombol bintang dan sematan, sebelum Salin teks lengkap: penanda waktu pengingat yang sudah ada tampil di tombolnya plus tombol Batalkan pengingat, menu waktunya sama persis dengan tekan lama (1 jam lagi, 3 jam lagi, Besok 08.00), yang boleh sama seperti pengingat biasa (teks dan media biasa termasuk keterangan boleh, sekali-lihat/dengar/baca tidak), pesan asli dicari ulang per id saat diketuk dan saat waktu dipilih jadi pesan yang sudah hilang dijawab jujur dan pengingat tidak dipasang dari cuplikannya, maksimal 50 pengingat per ruangan dan yang penuh ditolak tanpa menghapus yang lama, tombolnya tidak tampil saat PIN terkunci dengan PIN dicek ulang tepat sebelum disimpan, dan dialog pencarian tetap terbuka dengan fokus kembali ke tombolnya. Pengingat dari hasil pencarian cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan. Pengingat pesan juga bisa dipasang atau dibatalkan dari banner sematan sesudah tombol bintang cuplikan sematan dan sebelum Salin teks: penanda waktu pengingat yang sudah ada tampil di tombolnya plus tombol Batalkan pengingat, menu waktunya sama persis dengan tekan lama (1 jam lagi, 3 jam lagi, Besok 08.00), yang boleh sama seperti pengingat biasa (teks dan media biasa termasuk keterangan boleh, sekali-lihat/dengar/baca tidak), pesan asli dicari ulang per id saat diketuk dan saat waktu dipilih jadi pesan yang sudah hilang dijawab jujur dan pengingat tidak dipasang dari cuplikan sematannya (membatalkan pengingat yang sudah ada tetap boleh, sematan tidak ikut dilepas), maksimal 50 pengingat per ruangan dan yang penuh ditolak tanpa menghapus yang lama, tombolnya tidak tampil saat PIN terkunci dengan PIN dicek ulang tepat sebelum disimpan, dan fokus kembali ke tombol pengingat banner. Pengingat dari banner sematan cuma di perangkat ini, tanpa AI, tidak ke server atau pasangan. Maksimal 200 pesan berbintang: kalau penuh, penambahan ditolak dan bintang lama tidak dihapus diam-diam, lepas bintang dari pesan lain dulu. Daftarnya cuma di perangkat ini, tidak terkirim ke dia atau server, tanpa AI, dan ikut terhapus kalau riwayat di perangkat ini dihapus.</p>
     <label id="balasCepatLabel">Balas cepat</label>
     <p class="note">Template tersimpan cuma di perangkat ini. Pasanganmu nggak ikut melihat atau mengubahnya. Ketuk template buat menyisipkannya ke kolom ketik; pesan nggak langsung terkirim.</p>
     <p class="note" id="balasCepatHitung">0 dari 20 template</p>
@@ -9434,6 +9436,26 @@ $("belumBtn").addEventListener("click", toggleBelum);
 $("menuBelum").addEventListener("click", () => { $("menuDlg").close(); toggleBelum(); });
 renderBelum();
 
+let pinBintangState = { id: null, berbintang: false,
+  sidik: "", media: false };
+function segarkanTombolBintangSematan(berbintang) {
+  pinBintangState.berbintang = !!berbintang;
+  const tombol = $("pinBintang");
+  tombol.textContent =
+    labelTampilBintangSematan(pinBintangState.berbintang);
+  tombol.setAttribute("aria-label",
+    labelAksesBintangSematan(pinBintangState.berbintang));
+  tombol.setAttribute("aria-pressed",
+    pinBintangState.berbintang ? "true" : "false");
+  const kini = pinBintangState.id
+    ? messages.get(pinBintangState.id) : null;
+  if (kini) {
+    pinBintangState.sidik =
+      sidikBintangPencarian(kini);
+    pinBintangState.media =
+      punyaMediaBintang(kini);
+  }
+}
 let pinPengingatState = { id: null, at: null,
   sidik: "", media: false };
 function segarkanTombolPengingatSematan(atBaru) {
@@ -9541,6 +9563,16 @@ function renderPinned() {
     !tampilPengingatSematan(messages.get(p.id),
       atPinPengingat, salinPesanTerkunciPin());
   segarkanTombolPengingatSematan(atPinPengingat);
+  // Bintang banner sematan: sesudah cuplikan, sebelum
+  // pengingat (urutan pencarian). Status dibaca segar
+  // dari daftar berbintang lokal tiap render (Var);
+  // PIN terkunci tidak tampil sama sekali.
+  const berbintangPin = p ? isStarred(p.id) : false;
+  pinBintangState.id = p ? p.id : null;
+  $("pinBintang").hidden = !p ||
+    !tampilBintangSematan(messages.get(p.id),
+      berbintangPin, salinPesanTerkunciPin());
+  segarkanTombolBintangSematan(berbintangPin);
 }
 function unpin() {
   localStorage.removeItem(pinnedKey());
@@ -9653,6 +9685,49 @@ $("pinBatalPengingat").addEventListener("click",
     if (rencana.toast) toast(rencana.toast);
     $("pinPengingat").focus();
   });
+$("pinBintang").addEventListener("click", async (e) => {
+  e.stopPropagation();
+  if (salinPesanTerkunciPin()) return;
+  const p = loadPinned();
+  if (!p || p.id !== pinBintangState.id) {
+    renderPinned();
+    toast("Sematan ruangan sudah berubah; banner " +
+      "diperbarui, ketuk lagi bila ingin mengubahnya.");
+    return;
+  }
+  const ruanganBintang = roomId;
+  let sudahJalan = false;
+  const jalan = () => {
+    if (sudahJalan) return;
+    sudahJalan = true;
+    const rencana = rencanaBintangSematan({
+      id: p.id,
+      asli: messages.get(p.id),
+      ruanganSama: roomId === ruanganBintang,
+      masihTersemat: loadPinned()?.id === p.id,
+      statusBaris: pinBintangState.berbintang,
+      sidikBaris: pinBintangState.sidik,
+      mediaBaris: pinBintangState.media,
+      daftar: loadStarred(),
+      terkunci: salinPesanTerkunciPin(),
+      buatCuplikan: starLabel,
+    });
+    if (rencana.kode === "terkunci") return;
+    if (rencana.daftarBaru) {
+      saveStarred(rencana.daftarBaru);
+      render();
+    } else renderPinned();
+    if (rencana.toast) toast(rencana.toast);
+    if (!$("pinBintang").hidden) $("pinBintang").focus();
+    else $("pinX").focus();
+  };
+  try {
+    if (navigator.locks && navigator.locks.request)
+      await navigator.locks.request(
+        "duan-bintang:" + ruanganBintang, jalan);
+    else jalan();
+  } catch { if (!sudahJalan) jalan(); }
+});
 $("pinBar").addEventListener("click", () => {
   const p = loadPinned();
   if (!p || !messages.has(p.id)) { renderPinned(); return; }
@@ -14614,6 +14689,148 @@ function rencanaPengingatSematan(opsi) {
   return rencanaPengingatPencarian(opsi);
 }
 /* PENGINGAT-SEMATAN-SELESAI */
+
+/* ---------- bintangi/lepas bintang dari banner sematan ---------- */
+// Kontrak tim Duan (Hermes/Freyr/Sobek/Var/Kvasir/
+// Kagutsuchi): banner sematan permukaan pesan terakhir
+// yang belum bisa membintangi pesannya sendiri. Tombol
+// bintang ikon tersendiri sesudah cuplikan sematan dan
+// sebelum pengingat (urutan bintang -> pengingat -> Salin
+// teks yang sama dengan pencarian), area ketuk 44px
+// sendiri dan tidak ikut lompat ke pesan seperti ketukan
+// banner (Hermes/Kagutsuchi); tombol pengingat, Lihat, dan
+// lepas sematan yang sudah ada tidak bergeser. Yang boleh
+// sama persis dengan bintang yang sudah ada: teks dan
+// media biasa termasuk keterangan boleh, sekali-lihat/
+// dengar/baca tidak boleh dibintangi, terhapus/sistem/
+// terjadwal juga tidak. Satu sumber kebenaran daftar
+// berbintang lokal yang sudah ada (Var): banner membaca
+// statusnya dari daftar itu tiap render dan tidak
+// menyimpan himpunan sendiri. Klik mencari ulang pesan
+// asli per id di ruangan yang sama dan sematan segar
+// dicek ulang di dalam Web Lock bintang yang sama dengan
+// pencarian (Kvasir), bukan cuplikan sematan: hilang
+// ditolak jujur buat menambah, berubah jadi sekali-lihat
+// ditolak dengan toast-nya sendiri, media yang hilang
+// membatalkan penambahan; melepas bintang yang sudah ada
+// tetap boleh walau aslinya hilang/berubah jadi sekali-
+// lihat, buat membersihkan rujukan rusak (pola batal
+// pengingat/lepas sematan banner). Batas 200 penuh
+// ditolak utuh tanpa menghapus bintang lama diam-diam
+// (Freyr). Status yang sudah berubah dari banner
+// disinkronkan saja tanpa langsung dibalik; pesan yang
+// berubah dengan status sama diterapkan ke versi
+// terakhir, cuplikan berbintang starLabel dari pesan asli
+// itu. PIN terkunci tombol tidak tampil, isi banner di
+// bawah layar kunci, dan PIN dicek ulang saat diketuk
+// dan tepat sebelum menulis, tanpa toast isi pesan
+// (Sobek). Banner tetap tampil, fokus kembali ke tombol
+// bintang banner. Lokal saja, tanpa AI, tidak ke
+// server/pasangan, starredKey yang sama.
+/* BINTANG-SEMATAN-MULAI */
+function labelTampilBintangSematan(berbintang) {
+  return berbintang ? "★" : "☆";
+}
+function labelAksesBintangSematan(berbintang) {
+  return berbintang
+    ? "Lepas bintang pesan disematkan ini"
+    : "Bintangi pesan disematkan ini";
+}
+// Tombol tampil bila pesan asli boleh dibintangi, atau
+// bintangnya sudah ada (lepas tetap tampil walau aslinya
+// hilang/berubah jadi sekali-lihat). PIN terkunci tidak
+// pernah tampil.
+function tampilBintangSematan(asli, berbintang, terkunci) {
+  if (terkunci) return false;
+  if (berbintang) return true;
+  return bolehBintangPencarian(asli, false);
+}
+// Rencana murni satu ketukan banner: id = id pesan
+// tersemat, asli = pesan asli versi terakhir hasil cari
+// ulang per id (atau null), daftar = daftar berbintang
+// segar yang dibaca di dalam kunci, statusBaris = status
+// bintang yang tampil di banner, masihTersemat = sematan
+// segar masih pesan ini, buatCuplikan = starLabel.
+// daftarBaru null berarti tidak ada yang ditulis.
+function rencanaBintangSematan(opsi) {
+  const daftar = Array.isArray(opsi.daftar)
+    ? opsi.daftar : [];
+  const statusBaris = !!opsi.statusBaris;
+  const berbintang = daftar.some(
+    (x) => x && x.id === opsi.id);
+  if (opsi.terkunci)
+    return { kode: "terkunci", daftarBaru: null,
+      statusBaru: statusBaris, toast: null };
+  if (opsi.masihTersemat === false)
+    return { kode: "tidak-tersemat", daftarBaru: null,
+      statusBaru: berbintang,
+      toast: "Pesan ini sudah tidak tersemat, jadi " +
+        "bintang tidak diubah." };
+  if (berbintang !== statusBaris)
+    return { kode: "status-berubah", daftarBaru: null,
+      statusBaru: berbintang,
+      toast: "Status bintang sudah berubah; banner " +
+        "diperbarui, ketuk lagi bila ingin mengubahnya." };
+  // Lepas bintang yang sudah ada selalu boleh, termasuk
+  // pesan asli hilang/terhapus/berubah jadi sekali-lihat/
+  // media hilang: rujukan rusak harus bisa dibersihkan.
+  if (berbintang) {
+    const berubahLepas = opsi.asli &&
+      typeof opsi.sidikBaris === "string" &&
+      opsi.sidikBaris !== "" &&
+      opsi.sidikBaris !==
+        sidikBintangPencarian(opsi.asli);
+    return { kode: "lepas",
+      daftarBaru: daftar.filter(
+        (x) => !x || x.id !== opsi.id),
+      statusBaru: false,
+      toast: berubahLepas
+        ? "Pesan berubah sejak banner tampil; bintang " +
+          "dilepas dari versi terakhirnya."
+        : "Bintang dilepas dari pesan ini." };
+  }
+  const asli = opsi.asli;
+  if (asli && typeof asli === "object" &&
+      (asli.sekaliLihat || asli.sekaliDengar ||
+       asli.sekaliBaca) && opsi.ruanganSama &&
+      asli.id === opsi.id)
+    return { kode: "sekali-lihat", daftarBaru: null,
+      statusBaru: false,
+      toast: "Pesan sekali-lihat, sekali dengar, atau " +
+        "sekali baca tidak bisa dibintangi." };
+  if (!opsi.ruanganSama ||
+      !bolehBintangPencarian(asli, false) ||
+      asli.id !== opsi.id)
+    return { kode: "tidak-tersedia", daftarBaru: null,
+      statusBaru: false,
+      toast: "Pesan asli sudah tidak tersedia di " +
+        "perangkat ini, jadi bintang tidak diubah. " +
+        "Cuplikannya tidak dipakai." };
+  if (opsi.mediaBaris && !punyaMediaBintang(asli))
+    return { kode: "media-hilang", daftarBaru: null,
+      statusBaru: false,
+      toast: "Media pesan ini sudah tidak tersedia, " +
+        "jadi bintang tidak diubah." };
+  if (daftar.length >= MAKS_BINTANG_PENCARIAN)
+    return { kode: "penuh", daftarBaru: null,
+      statusBaru: false,
+      toast: "Batas 200 pesan berbintang tercapai. " +
+        "Lepas bintang dari pesan lain dulu untuk " +
+        "menambah yang ini." };
+  const berubah = typeof opsi.sidikBaris === "string" &&
+    opsi.sidikBaris !== "" &&
+    opsi.sidikBaris !== sidikBintangPencarian(asli);
+  return { kode: "tambah",
+    daftarBaru: [...daftar, { id: asli.id, ts: asli.ts,
+      from: asli.from, text: opsi.buatCuplikan(asli) }],
+    statusBaru: true,
+    toast: berubah
+      ? "Pesan berubah sejak banner tampil; bintang " +
+        "diterapkan ke versi terakhir."
+      : "Pesan dibintangi. Lihat di Pengaturan, " +
+        "Pesan berbintang." };
+}
+/* BINTANG-SEMATAN-SELESAI */
 
 /* ---------- lihat di percakapan dari pencarian/berbintang ---------- */
 // Baris hasil pencarian dan baris daftar berbintang ada
@@ -19754,6 +19971,11 @@ function pinKunci() {
     bersihkanSalinTeks(false);
     $("pinSalinTeks").hidden = true;
     $("pinBagikanTeks").hidden = true;
+    $("pinBintang").hidden = true;
+    $("pinBintang").textContent = "☆";
+    $("pinBintang").setAttribute("aria-label",
+      "Bintangi pesan disematkan ini");
+    $("pinBintang").setAttribute("aria-pressed", "false");
     if ($("starredDlg").open) $("starredDlg").close();
     $("starredList").replaceChildren();
   } catch {}
