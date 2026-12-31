@@ -495,11 +495,12 @@ test("permukaan: yang bisa diketuk dan yang tetap teks", () => {
   // PIN terkunci menyembunyikan seluruh aplikasi
   assert.ok(html.includes("body.terkunci .app{visibility:hidden}"));
   // sematan/berbintang: tautan tidak di dalam tombol,
-  // lompat lewat tombol Lihat terpisah
+  // lompat lewat tombol Lihat di percakapan terpisah
   assert.ok(html.includes('<div class="pintext" id="pinText"></div>'));
   assert.ok(html.includes('id="pinLihat"'));
-  assert.ok(html.includes('lihat.textContent = "Lihat";'));
-  assert.ok(html.includes("row.append(b, lihat);"));
+  assert.ok(html.includes(
+    "lihat.textContent = labelTampilLihatPercakapan();"));
+  assert.ok(html.includes("if (lihat) row.append(lihat);"));
   assert.ok(html.includes("if (salinBintang) row.append(salinBintang);"));
   assert.ok(html.includes("row.append(del);"));
 });
