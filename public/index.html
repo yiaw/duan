@@ -13325,6 +13325,64 @@ async function salinSematan(asli, cuplikan, env) {
       "browser. Coba lagi ya.",
   });
 }
+// Salin dari daftar berbintang (kontrak Odin/Saga
+// 1 Jan 01.01, masukan hermes/freyr/sobek/var/kvasir/
+// kagutsuchi): sejajar banner sematan. Pesan teks biasa
+// tetap "Salin teks pesan", media biasa berketerangan
+// dapat "Salin keterangan" yang menyalin hanya keterangan
+// persis versi terakhir pesan asli per id (bukan cuplikan
+// 160 huruf daftar berbintang, bukan nama berkas/URL/
+// metadata). Media tanpa keterangan tidak dapat tombol,
+// sekali-lihat/dengar/baca ditolak termasuk keterangannya
+// (Var), pesan asli hilang/berubah sesudah daftar dibuka
+// dijawab jujur tanpa menyentuh clipboard (Hermes), PIN
+// dicek ulang sebelum menyalin dan sebelum kolom manual
+// tampil, sukses keterangan menyebut jumlah karakternya.
+function jenisSalinBerbintang(asli, terkunci) {
+  return jenisSalinSematan(asli, terkunci);
+}
+function labelTampilSalinBerbintang(jenis) {
+  return jenis === "keterangan"
+    ? "Salin keterangan" : "Salin teks pesan";
+}
+function labelAksesSalinBerbintang(jenis) {
+  return jenis === "keterangan"
+    ? "Salin keterangan lengkap pesan berbintang ini " +
+      "ke clipboard perangkat ini"
+    : "Salin teks lengkap pesan berbintang ini " +
+      "ke clipboard perangkat ini";
+}
+async function salinBerbintang(asli, cuplikan, env) {
+  const terkunci = env.terkunci || (() => false);
+  const beriTahu = env.toast || (() => {});
+  if (terkunci()) {
+    beriTahu("PIN terkunci, teks pesan tidak bisa disalin. Buka kunci dulu ya.");
+    return "terkunci";
+  }
+  if (!asli || asli.deleted) {
+    beriTahu("Pesan asli tidak tersedia di perangkat ini, " +
+      "jadi teks lengkapnya tidak bisa disalin. " +
+      "Cuplikannya tidak disalin.");
+    return "asli-hilang";
+  }
+  const jenis = jenisSalinBerbintang(asli, false);
+  if (!jenis) {
+    beriTahu(asli.sekaliLihat || asli.sekaliDengar ||
+        asli.sekaliBaca
+      ? "Pesan sekali-lihat tidak bisa disalin."
+      : "Media ini tidak punya keterangan untuk disalin.");
+    return "bukan-teks";
+  }
+  if (jenis === "teks") return salinTeksPesan(asli, env);
+  return salinTeksMentah(asli.text, {
+    ...env,
+    jenisSalin: "keterangan",
+    teksSukses: (teks) => "Keterangan tersalin (" +
+      [...teks].length + " karakter) ke clipboard perangkat ini.",
+    teksGagal: "Keterangan gagal disalin, clipboard ditolak " +
+      "browser. Coba lagi ya.",
+  });
+}
 /* SALIN-TEKS-PESAN-SELESAI */
 /* ---------- salin tautan pesan, clipboard perangkat ini saja ---------- */
 // Kontrak Odin/Saga 30 Des 02.01: menu tekan lama pesan yang
@@ -15345,8 +15403,9 @@ async function bukaSalinTeksPermukaan(id, cuplikan, pemicu, mode) {
   if (salinPesanTerkunciPin()) { toast("Terkunci"); return; }
   salinTeksPemicu = pemicu || null;
   const asli = messages.get(id) || null;
-  const salin = mode === "sematan"
-    ? salinSematan : salinTeksPermukaan;
+  const salin = mode === "sematan" ? salinSematan
+    : mode === "berbintang" ? salinBerbintang
+    : salinTeksPermukaan;
   const hasil = await salin(asli, cuplikan, {
     ...lingkunganSalinTautan(),
     tampilManual: (teks, jenis) => {
@@ -17258,20 +17317,44 @@ function renderStarred() {
           } finally { pengingatBintangSibuk = false; }
         });
     }
+    // Salin teks/keterangan baris berbintang: jenisnya
+    // dari pesan asli per id, bukan cuplikan daftar;
+    // media biasa berketerangan berlabel jujur "Salin
+    // keterangan", media tanpa keterangan dan sekali-
+    // lihat tidak dapat tombol. Klik mencari ulang pesan
+    // asli lewat jalur bersama mode berbintang, tombol
+    // nonaktif selama menyalin, dialog tetap terbuka dan
+    // fokus kembali ke tombol baris ini.
     let salinTeksBintang = null;
-    if (bolehTampilSalinTeksPermukaan(
-        messages.get(x.id), x.text, salinPesanTerkunciPin())) {
+    const jenisSalinBintang = jenisSalinBerbintang(
+      messages.get(x.id), salinPesanTerkunciPin());
+    if (jenisSalinBintang) {
       salinTeksBintang = document.createElement("button");
       salinTeksBintang.type = "button";
       salinTeksBintang.className = "btn ghost";
       salinTeksBintang.style.cssText =
         "padding:12px 10px;min-height:48px";
-      salinTeksBintang.textContent = "Salin teks pesan";
+      salinTeksBintang.textContent =
+        labelTampilSalinBerbintang(jenisSalinBintang);
       salinTeksBintang.setAttribute("aria-label",
-        "Salin teks lengkap pesan berbintang ini ke " +
-        "clipboard perangkat ini");
-      salinTeksBintang.addEventListener("click", () =>
-        bukaSalinTeksPermukaan(x.id, x.text, salinTeksBintang));
+        labelAksesSalinBerbintang(jenisSalinBintang));
+      salinTeksBintang.dataset.salinBerbintang = x.id;
+      salinTeksBintang.addEventListener("click",
+        async (e) => {
+          e.stopPropagation();
+          if (salinTeksBintang.disabled) return;
+          salinTeksBintang.disabled = true;
+          try {
+            await bukaSalinTeksPermukaan(x.id, x.text,
+              salinTeksBintang, "berbintang");
+          } finally {
+            salinTeksBintang.disabled = false;
+            if (!$("salinTeksDlg").open &&
+                !salinPesanTerkunciPin()) {
+              try { salinTeksBintang.focus(); } catch {}
+            }
+          }
+        });
     }
     const daftarBintang = daftarSalinTautanCuplikan(x.id, x.text);
     let salinBintang = null;

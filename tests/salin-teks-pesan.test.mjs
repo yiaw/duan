@@ -292,13 +292,14 @@ test("permukaan halaman: urutan tombol, dialog tetap, PIN", () => {
   // yang sama, label membedakan dari tautan/kontak
   const bintang = potong("function renderStarred() {",
     '$("starredClearAll")');
-  assert.ok(bintang.includes('salinTeksBintang.textContent = "Salin teks pesan"'));
+  assert.ok(bintang.includes(
+    "labelTampilSalinBerbintang(jenisSalinBintang)"));
   assert.ok(bintang.indexOf("if (salinTeksBintang) row.append") <
     bintang.indexOf("if (salinBintang) row.append"));
   assert.ok(bintang.indexOf("if (salinTeksBintang) row.append") <
     bintang.indexOf("if (salinKontakBintang) row.append"));
   assert.ok(bintang.includes(
-    "bukaSalinTeksPermukaan(x.id, x.text, salinTeksBintang)"));
+    'bukaSalinTeksPermukaan(x.id, x.text,'));
   // alur permukaan tidak menutup dialog berbintang dan
   // mengembalikan fokus ke tombol pemicu
   const alur = potong("async function bukaSalinTeksPermukaan",
