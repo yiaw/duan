@@ -125,7 +125,12 @@ test("permukaan tombol dan urutan di halaman", () => {
     'lewat aplikasi lain di perangkat ini" hidden>Bagikan teks</button>'));
   assert.ok(html.indexOf('id="pinBagikanKontak"') <
     html.indexOf('id="pinBagikanTeks"'));
-  assert.ok(html.includes('bagikanTeksBintang.textContent = "Bagikan teks"'));
+  // Label tombol baris berbintang kini dari jenisnya:
+  // teks biasa tetap "Bagikan teks" (media berketerangan
+  // "Bagikan keterangan", lihat bagikan-keterangan-
+  // berbintang.test.mjs).
+  assert.ok(html.includes(
+    "labelTampilBagikanBerbintang(jenisBagikanBintang)"));
   assert.ok(html.includes(
     '"Bagikan teks lengkap pesan berbintang ini lewat "'));
   assert.ok(html.indexOf("if (kontakBintang) row.append(kontakBintang);") <
