@@ -169,7 +169,7 @@ test("wiring: tombol baris, pratinjau persis, konfirmasi ulang", () => {
   assert.match(html, /id="bagikanTeksPratinjau" hidden/);
   assert.match(html, /white-space:pre-wrap/);
   assert.match(html,
-    /\$\("bagikanTeksPratinjau"\)\.textContent =\s*berbintang \? asli\.text : ""/);
+    /\$\("bagikanTeksPratinjau"\)\.textContent =\s*pratinjau \? asli\.text : ""/);
   assert.match(html,
     /\$\("bagikanTeksPratinjau"\)\.hidden = true/);
   // Berubah sesudah peringatan: peringatan baru tetap
