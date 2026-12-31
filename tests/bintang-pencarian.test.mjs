@@ -255,7 +255,7 @@ test("permukaan pencarian: urutan, cari ulang, dialog tetap", () => {
   assert.deepEqual(urutan, [...urutan].sort((a, b) => a - b));
   const segmen = cari.slice(
     cari.indexOf("// Bintangi/Lepas bintang hasil pencarian"),
-    cari.indexOf("// Salin teks lengkap hasil pencarian"));
+    cari.indexOf("// Salin teks/keterangan hasil pencarian"));
   // tampil hanya bila boleh + PIN tidak terkunci, label
   // aksesibel dua keadaan + aria-pressed
   assert.ok(segmen.includes(
@@ -313,5 +313,6 @@ test("permukaan pencarian: urutan, cari ulang, dialog tetap", () => {
     'tap "Bintangi"/"Lepas bintang" on a ' +
     "chat-search result row, before"));
   assert.ok(readme.includes(
-    "View-once results do not get the star button"));
+    "View-once results do not get the star, pin, or " +
+    "copy/share buttons"));
 });

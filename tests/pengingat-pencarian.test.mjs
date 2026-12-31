@@ -344,7 +344,7 @@ test("permukaan pencarian: urutan, dialog sama, fokus", () => {
   assert.deepEqual(urutan, [...urutan].sort((a, b) => a - b));
   const segmen = cari.slice(
     cari.indexOf("// Pasang/batalkan pengingat hasil"),
-    cari.indexOf("// Salin teks lengkap hasil pencarian"));
+    cari.indexOf("// Salin teks/keterangan hasil pencarian"));
   // tampil hanya bila boleh + PIN tidak terkunci, penanda
   // waktu + tombol batalkan tersendiri (Var)
   assert.ok(segmen.includes(

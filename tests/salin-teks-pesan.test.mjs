@@ -435,24 +435,25 @@ test("hasil pencarian halaman: tombol, dialog tetap, PIN", () => {
   // tombol terpisah di baris hasil, label persis dan
   // aria-label menyebut permukaan hasil pencarian
   assert.ok(cari.includes(
-    'salinTeksCari.textContent = "Salin teks lengkap"'));
+    "labelTampilSalinPencarian(jenisSalinCari)"));
   assert.ok(cari.includes(
-    '"Salin teks lengkap pesan dari hasil pencarian ini "'));
+    "labelAksesSalinPencarian(jenisSalinCari)"));
   assert.ok(cari.includes("barisHasil.append(b);"));
   assert.ok(cari.includes("barisHasil.append(salinTeksCari);"));
   assert.ok(cari.includes("box.append(barisHasil);"));
   // tampil hanya dari pesan asli + PIN tidak terkunci,
   // bukan dari cuplikan hay
   assert.ok(cari.includes(
-    "bolehTampilSalinTeksPermukaan(\n" +
-    "        messages.get(m.id), hay, salinPesanTerkunciPin())"));
+    "jenisSalinPencarian(\n" +
+    "      messages.get(m.id), salinPesanTerkunciPin())"));
   // klik mencari ulang per id lewat alur permukaan yang
   // sama, tanpa menutup dialog pencarian, tanpa mengubah
   // kata kunci/hasil, tanpa peringatan modal (Amun)
   const klik = potong("salinTeksCari.addEventListener",
     "box.append(barisHasil);");
   assert.ok(klik.includes(
-    "bukaSalinTeksPermukaan(m.id, hay, salinTeksCari)"));
+    "bukaSalinTeksPermukaan(m.id, hay,\n" +
+    "              salinTeksCari, \"pencarian\", jenisSalinCari)"));
   assert.ok(klik.includes("e.stopPropagation()"));
   assert.ok(!klik.includes('$("searchDlg").close()'));
   assert.ok(!klik.includes("runSearch"));

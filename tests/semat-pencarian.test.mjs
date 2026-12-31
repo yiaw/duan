@@ -347,7 +347,7 @@ test("permukaan pencarian: urutan, konfirmasi, dialog tetap", () => {
   assert.deepEqual(urutan, [...urutan].sort((a, b) => a - b));
   const segmen = cari.slice(
     cari.indexOf("// Sematkan/Lepas sematan/Ganti sematan hasil"),
-    cari.indexOf("// Salin teks lengkap hasil pencarian"));
+    cari.indexOf("// Salin teks/keterangan hasil pencarian"));
   // tampil hanya bila boleh + PIN tidak terkunci, label
   // aksesibel per keadaan + aria-pressed
   assert.ok(segmen.includes(
@@ -427,6 +427,6 @@ test("permukaan pencarian: urutan, konfirmasi, dialog tetap", () => {
     "cancelling changes nothing and shows no success " +
     "message"));
   assert.ok(readme.includes(
-    "View-once results do not get the star button or " +
-    "the pin button"));
+    "View-once results do not get the star, pin, or " +
+    "copy/share buttons"));
 });
