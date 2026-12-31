@@ -146,8 +146,12 @@ test("permukaan halaman: label, aria-label, penjaga PIN, tanpa kirim", () => {
     '<button class="btn ghost" id="actCopy" ' +
     'aria-label="Salin teks pesan ini ke clipboard perangkat ini">' +
     "Salin teks pesan</button>"));
-  assert.ok(html.includes(
-    '$("actCopy").hidden = !bolehTampilSalinPesan(m, salinPesanTerkunciPin());'));
+  // label dinamis: teks biasa "Salin teks pesan", media
+  // biasa berketerangan "Salin keterangan" (lihat
+  // salin-keterangan-gelembung.test.mjs)
+  assert.ok(html.includes("jenisSalinGelembung(m,"));
+  assert.ok(html.includes('$("actCopy").hidden = !jenisSalinBub;'));
+  assert.ok(html.includes("labelTampilSalinGelembung(jenisSalinBub)"));
   // dialog aksi ikut tertutup saat PIN mengunci
   const kunci = potong("function pinKunci() {", "function pinBukaLayar() {");
   assert.ok(kunci.includes('if ($("msgActions").open) $("msgActions").close();'));
@@ -155,9 +159,14 @@ test("permukaan halaman: label, aria-label, penjaga PIN, tanpa kirim", () => {
   // diteruskan, tanpa sinyal/jaringan
   const klik = potong('$("actCopy").addEventListener("click"',
     '$("actStar").addEventListener("click"');
-  assert.ok(klik.includes("salinTeksPesan(m, {"));
-  assert.ok(klik.includes("navigator.clipboard.writeText(teks)"));
-  assert.ok(klik.includes('document.execCommand("copy")'));
+  // klik mencari ulang pesan asli per id lewat alur bersama
+  // (clipboard + cadangan ada di lingkunganSalinTautan)
+  assert.ok(klik.includes("bukaSalinTeksPermukaan(m.id, m.text, baris,"));
+  assert.ok(klik.includes('"gelembung", jenisAwal)'));
+  const lingkungan = potong("function lingkunganSalinTautan() {",
+    "// Alur salin tautan:");
+  assert.ok(lingkungan.includes("navigator.clipboard.writeText(teks)"));
+  assert.ok(lingkungan.includes('document.execCommand("copy")'));
   assert.ok(!klik.includes("labelTeruskan"));
   assert.ok(!klik.includes("sendSignal"));
   assert.ok(!klik.includes("fetch("));
