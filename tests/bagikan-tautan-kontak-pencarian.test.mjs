@@ -152,13 +152,11 @@ test("userinfo/privat konfirmasi host asli, kontak peringatan wajib", () => {
   assert.equal(peringatan.tombolBatal, "Batal");
 });
 
-test("sekali-lihat/media/PIN tidak dapat di hasil pencarian", () => {
+test("sekali-lihat/PIN tidak dapat, media berketerangan dapat dari keterangan", () => {
   const teks = "https://contoh.id/a mailto:budi@contoh.id";
   for (const lebih of [
     { sekaliLihat: true }, { sekaliDengar: true },
     { sekaliBaca: true }, { deleted: true }, { system: true },
-    { imgId: "foto1" }, { fileName: "a.pdf", imgId: "f1" },
-    { voice: true, imgId: "suara1" },
     { sticker: "🙂" }, { stickerPhoto: true, imgId: "s1" },
     { mediaDibersihkan: true },
     { poll: { q: "?", options: ["a", "b"] } },
@@ -171,6 +169,16 @@ test("sekali-lihat/media/PIN tidak dapat di hasil pencarian", () => {
     assert.deepEqual(
       api.daftarBagikanKontakPencarian(pesan(teks, lebih), false),
       [], JSON.stringify(lebih));
+  }
+  for (const lebih of [{ imgId: "foto1" },
+      { fileName: "a.pdf", imgId: "f1" },
+      { voice: true, imgId: "suara1" }]) {
+    assert.deepEqual(
+      api.daftarBagikanTautanPencarian(
+        pesan(teks, lebih), false).map((x) => x.teks),
+      ["https://contoh.id/a"]);
+    assert.equal(api.daftarBagikanKontakPencarian(
+      pesan(teks, lebih), false).length, 1);
   }
   assert.deepEqual(
     api.daftarBagikanTautanPencarian(pesan(teks), true), []);
@@ -204,9 +212,15 @@ test("cari ulang versi terakhir saat persetujuan, bukan cuplikan", () => {
   assert.equal(
     api.segarBagikanKontakPencarian(diganti, segKontak, false),
     null);
-  // hilang/terhapus/berubah bukan teks/PIN terkunci: null
+  // berubah jadi media berketerangan yang keterangannya
+  // masih memuat segmen sama: tetap segar dari keterangan
+  assert.equal(api.segarBagikanTautanPencarian(
+    pesan("https://contoh.id/lama", { imgId: "foto1" }),
+    segTautan, false).teks, "https://contoh.id/lama");
+  // hilang/terhapus/berubah sekali-lihat/PIN terkunci: null
   for (const asli of [null, pesan("x", { deleted: true }),
-      pesan("https://contoh.id/lama", { imgId: "foto1" }),
+      pesan("https://contoh.id/lama",
+        { imgId: "foto1", mediaDibersihkan: true }),
       pesan("https://contoh.id/lama", { sekaliLihat: true })]) {
     assert.equal(
       api.segarBagikanTautanPencarian(asli, segTautan, false),
@@ -260,13 +274,12 @@ test("permukaan pencarian: urutan tombol, cari ulang, dialog tetap", () => {
   assert.deepEqual(urutan, [...urutan].sort((a, b) => a - b));
   // label + aria-label membedakan permukaan hasil pencarian
   assert.ok(cari.includes(
-    "labelTampilBagikanTautan(daftarBagikanTautanCari)"));
+    "labelTampilBagikanTautanPencarian("));
   assert.ok(cari.includes(
-    "labelTampilBagikanKontak(daftarBagikanKontakCari)"));
+    "labelTampilBagikanKontakPencarian("));
+  assert.ok(cari.includes('"dari keterangan media "'));
   assert.ok(cari.includes(
-    '" tautan di pesan dari hasil pencarian ini "'));
-  assert.ok(cari.includes(
-    '" kontak di pesan dari hasil pencarian ini "'));
+    '"dari hasil pencarian ini " +'));
   assert.equal(cari.split(
     '". Tombol ini di hasil pencarian."').length - 1, 2);
   // klik mencari ulang pesan asli per id, persetujuan

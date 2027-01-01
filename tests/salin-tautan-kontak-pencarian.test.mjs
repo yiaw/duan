@@ -30,6 +30,8 @@ const kode =
 const api = new Function(kode + `
   return { MAKS_SALIN_TAUTAN, MAKS_SALIN_KONTAK,
     daftarSalinTautanPencarian, daftarSalinKontakPencarian,
+    jenisTautanPencarian, labelTampilSalinTautanPencarian,
+    labelTampilSalinKontakPencarian,
     daftarTampilSalinTautan, daftarTampilSalinKontak,
     labelTampilSalinTautan, labelTampilSalinKontak,
     nilaiSalinKontak, rencanaPeringatanSalinTautan,
@@ -141,13 +143,11 @@ test("userinfo/lokal-privat: konfirmasi tujuan sebenarnya, lalu boleh disalin te
   assert.equal(api.rencanaPeringatanSalinTautan(biasa), null);
 });
 
-test("sekali-lihat/media/PIN tidak dapat di hasil pencarian", () => {
+test("sekali-lihat/PIN tidak dapat, media berketerangan dapat dari keterangan", () => {
   const teks = "https://contoh.id/a mailto:budi@contoh.id";
   for (const lebih of [
     { sekaliLihat: true }, { sekaliDengar: true },
     { sekaliBaca: true }, { deleted: true }, { system: true },
-    { imgId: "foto1" }, { fileName: "a.pdf", imgId: "f1" },
-    { voice: true, imgId: "suara1" },
     { sticker: "🙂" }, { stickerPhoto: true, imgId: "s1" },
     { mediaDibersihkan: true },
     { poll: { q: "?", options: ["a", "b"] } },
@@ -161,6 +161,32 @@ test("sekali-lihat/media/PIN tidak dapat di hasil pencarian", () => {
       api.daftarSalinKontakPencarian(pesan(teks, lebih), false), [],
       JSON.stringify(lebih));
   }
+  // media biasa berketerangan: tautan/kontak dari
+  // keterangannya, label menyebut dari keterangan
+  for (const lebih of [{ imgId: "foto1" },
+      { fileName: "a.pdf", imgId: "f1" },
+      { voice: true, imgId: "suara1" }]) {
+    const m = pesan(teks, lebih);
+    assert.equal(api.jenisTautanPencarian(m, false),
+      "keterangan");
+    assert.deepEqual(
+      api.daftarSalinTautanPencarian(m, false)
+        .map((x) => x.teks),
+      ["https://contoh.id/a", "mailto:budi@contoh.id"]);
+    assert.equal(api.daftarSalinKontakPencarian(m, false)
+      .length, 1);
+  }
+  assert.equal(api.jenisTautanPencarian(pesan(teks), false),
+    "teks");
+  assert.equal(api.labelTampilSalinTautanPencarian(
+    api.daftarSalinTautanPencarian(
+      pesan("https://contoh.id/a", { imgId: "f" }), false),
+    "keterangan"), "Salin tautan dari keterangan");
+  assert.equal(api.labelTampilSalinKontakPencarian(
+    api.daftarSalinKontakPencarian(
+      pesan("mailto:a@contoh.id mailto:b@contoh.id",
+        { imgId: "f" }), false),
+    "keterangan"), "Salin kontak dari keterangan…");
   assert.deepEqual(api.daftarSalinTautanPencarian(pesan(teks), true), []);
   assert.deepEqual(api.daftarSalinKontakPencarian(pesan(teks), true), []);
   assert.deepEqual(api.daftarSalinTautanPencarian(null, false), []);
@@ -201,8 +227,8 @@ test("permukaan pencarian: urutan tombol, cari ulang asli, dialog tetap terbuka"
   assert.ok(cari.includes("daftarSalinKontakPencarian(\n          messages.get(m.id)"));
   assert.ok(cari.includes("bukaSalinTautan(segar, salinTautanCari)"));
   assert.ok(cari.includes("bukaSalinKontak(segar, salinKontakCari)"));
-  assert.ok(cari.includes("labelTampilSalinTautan(daftarTautanCari)"));
-  assert.ok(cari.includes("labelTampilSalinKontak(daftarKontakCari)"));
+  assert.ok(cari.includes("labelTampilSalinTautanPencarian(daftarTautanCari,"));
+  assert.ok(cari.includes("labelTampilSalinKontakPencarian(daftarKontakCari,"));
   assert.ok(cari.includes("Cuplikannya tidak disalin."));
   // segmen salin tautan/kontak pencarian tidak menutup
   // dialog pencarian dan tidak menghubungi siapa pun
